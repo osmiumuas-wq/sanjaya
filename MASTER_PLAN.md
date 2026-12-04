@@ -2,11 +2,13 @@
 
 **Master Plan: an autonomous, Buffett-style investing system for Indian equities (NSE and BSE)**
 
-Version 9.0 · 4 December 2026 · Builds on *AI Stock Market Intelligence Platform: Project Blueprint v1.0* (2 December 2026) and Master Plans 1.0 (3 December 2026), 2.0, 3.0, 4.0, 5.0 and 6.0 (4 December 2026)
+Version 10.0 · 5 December 2026 · Builds on *AI Stock Market Intelligence Platform: Project Blueprint v1.0* (2 December 2026) and Master Plans 1.0 (3 December 2026), 2.0, 3.0, 4.0, 5.0 and 6.0 (4 December 2026)
 
 > In the Mahabharata, Sanjaya was given divine sight so he could see the whole battlefield at once and report it truthfully to a king who could not see it himself. This system is built to see the entire Indian market (companies, owners, money flows, policy, world events), to value its businesses as an owner would, to act on its own within a constitution you sign, to report every decision and mistake truthfully on a tamper-evident record, and to keep improving every day without end.
 
 **Status and disclaimer.** This is an engineering and research plan for software you build and control for your own account. It is not investment advice, not a recommendation to buy or sell any security, and not a promise of returns. Every strategy named here is a hypothesis to be tested, not a conclusion. SANJAYA is inspired by investing principles that Warren Buffett and Charlie Munger have explained in public; it is not affiliated with, endorsed by or connected to Warren Buffett or Berkshire Hathaway. Market facts are as of early December 2026 and many come from secondary sources; verify them before relying on them. Before any real money is involved, read [Chapter 16](#16-autonomous-execution-tax-and-compliance) (execution and compliance) and [Chapter 17](#17-learning-engine-ledger-and-gauntlet) (validation).
+
+**Version 10.0 modelling and validation.** Chapter 33 and ADR-072 add issuer statement bridges, ownership attribution, per-share reconstruction, frozen reference classes, competing outcomes, independent labels, blinded synthetic histories and simulator validation. The inventory now contains 93 capabilities.
 
 **Version 9.0 autonomy expansion.** Chapter 32 and ADR-071 add capabilities 74–85 for continuous operation, scoped service authority, durable obligations, verified recovery, resource reservations and outcome reconciliation. The plan contains 85 capabilities, with an explicit unattended A0/A1 acceptance campaign.
 
@@ -56,6 +58,8 @@ Version 9.0 · 4 December 2026 · Builds on *AI Stock Market Intelligence Platfo
 - **40 skills**, a read-only MCP server whose only decision-related tool asks the engine to review a company, and a quarterly **owner's letter** in the spirit of Berkshire's ([Chapter 13](#13-the-skill-pack-and-mcp-interface)).
 
 ## Contents
+
+- [33. Issuer economics and independent validation](#33-issuer-economics-and-independent-validation)
 
 - [32. Autonomous operation with verifiable control](#32-autonomous-operation-with-verifiable-control)
 
@@ -4051,7 +4055,117 @@ An unattended run is complete when every due obligation has a verified outcome o
 The system can keep working across routine outages and interruptions within its tested authority. Exceptional conditions produce a precise pending action and preserved state. Future autonomy improvements enter the same comparison, failure-testing and admission process.
 
 
+## 33. Issuer economics and independent validation
+
+Version 10.0, 5 December 2026. ADR-072 adds capabilities 86–93 following the owner's request for further research. The plan now contains 93 capabilities. This amendment concentrates on issuer accounting, inference from limited histories and independent tests of correctness. Sources were reviewed during 4–5 December 2026. Exact release licences and effective accounting rules remain subject to the admission process.
+
+### 33.1 Linked issuer accounts
+
+**86. Financial statement reconciliation.** Extend E2 and E12 with cross-period bridges among the issuer's balance sheet, income statement and cash-flow statement. Record the reporting entity, consolidation basis, currency, scale, period, source vintage and applicable framework for every term. The bridge returns reconciled, unexplained residual, insufficient evidence or inapplicable, with supporting facts and declared rounding tolerances.
+
+In a synthetic same-scope cash bridge, opening cash 100 plus operating cash 30, investing cash minus 18, financing cash minus 5 and exchange effects 2 equals closing cash 109. Omitting the exchange effect leaves a residual of 2. A missing term stays unresolved. Comparisons across reporting bases require an explicit reconciliation. Cash and cash-equivalent definitions, overdraft treatment and restricted balances follow the applicable issuer disclosures and standard. [Ind AS 7](https://www.mca.gov.in/Ministry/pdf/IndAS7_2020_10112020.pdf)
+
+Add bridges for retained earnings, debt movements and property, plant and equipment where disclosures permit. Each is a named, reviewed equation with a scope predicate. Actuals and forecasts have separate provenance and quality states. Forecast equations must preserve accounting identities, with any financing gap exposed as an assumption requiring evidence. Banks and insurers need sector-specific equations and applicability fixtures.
+
+XBRL validation does not cover every cross-period and cross-dimensional accounting relationship. SANJAYA must test these bridges explicitly in addition to parsing and taxonomy validation. The cited XBRL adoption guidance is a review draft and describes that scope limitation. [XBRL Calculations 1.1 guidance](https://www.xbrl.org/guidance/adopting-calc1-1/)
+
+**87. Consolidation and ownership attribution.** Extend entity identity and group analysis with the dated consolidation perimeter, control basis, acquisition or disposal interval, accounting method and attribution to non-controlling interests. Ownership percentage is one piece of evidence in a control assessment. Preserve the issuer's disclosed basis and unresolved questions.
+
+For a controlled subsidiary owned 80%, synthetic profit of 20 earned entirely after acquisition, with no further adjustments, gives 4 attributable to non-controlling interests and 16 to the parent. An intragroup sale of 10 is eliminated from consolidated turnover in the relevant synthetic fixture. A reported consolidated total already includes its consolidated subsidiaries. The reconstruction records that inclusion to prevent repeated addition. [Ind AS 110](https://www.mca.gov.in/Ministry/pdf/IndAS110_2020_10112020.pdf)
+
+For an equity-accounted associate, opening carrying amount 30 plus the investor's share of earnings 3 minus a distribution received of 1 gives closing amount 32 when other changes are zero. Store the distinction between gross consolidation and equity-method attribution in the data contract. Undisclosed eliminations, unresolved ownership cycles and incompatible periods produce a qualified or unresolved result. [Ind AS 28](https://www.mca.gov.in/Ministry/pdf/Ind_AS28.pdf)
+
+The output is an attribution bridge with source-backed adjustments. Test a mid-period acquisition, changed ownership, loss of control and an associate whose revenue appears in a group presentation. Score false double-counting, unexplained residuals and supported coverage.
+
+**88. Per-share earnings reconstruction.** Extend corporate actions and E12 with a ledger of attributable earnings, date-weighted ordinary shares, basic and diluted denominators, relevant numerator adjustments and comparative restatements. Issuer capital-structure disclosures are analytical inputs. The ledger grants no portfolio authority.
+
+For two equal half-periods with 100 then 120 ordinary shares and attributable earnings of 220, the weighted denominator is 110 and basic EPS is 2. Closing shares alone would produce about 1.8333. A later one-for-one bonus can restate comparable EPS to 1 under the applicable rule, while the earlier published vintage remains available in historical queries. Apply anti-dilution tests to each relevant component and preserve the numerator adjustments. [Ind AS 33](https://www.mca.gov.in/Ministry/pdf/IndAS33_2020_10112020.pdf)
+
+Test unequal issue dates, a split, a bonus issue, treasury shares where applicable, an earnings loss and an instrument with both numerator and denominator effects. The value card must explain the share basis used for each per-share measure. Accounting EPS and a prospective valuation denominator each carry their own definition and reconciliation.
+
+### 33.2 Learning from limited and incomplete evidence
+
+**89. Frozen reference classes.** Extend the Life-Cycle Classifier, Competence Map and Odds Engine with an explicit cohort contract. It records membership rules, decision-time membership, issuer and group identifiers, maturity cut-off, source coverage and the rationale for borrowing information across companies. Reclassification after an outcome cannot rewrite the original cohort.
+
+Compare complete pooling, independent group estimates and hierarchical partial pooling using forward periods and held-out issuer or business-group slices. Report group counts, prior assumptions, shrinkage, interval coverage and calibration for sparse and well-observed groups. One success in one case must retain uncertainty. An incompatible or unseen group requires a declared fallback or abstention. Borrowed evidence cannot bypass existing maturity or promotion gates. Stan and PyMC provide methodological examples and candidate implementations. [Stan pooling case study](https://mc-stan.org/learn-stan/case-studies/pool-binary-trials.html), [PyMC partial pooling](https://www.pymc.io/projects/examples/en/latest/case_studies/hierarchical_partial_pooling.html)
+
+Model admission also requires prior-predictive checks, convergence diagnostics, sensitivity to peer definitions and a common-target comparison with the baseline. Resolve train/test overlap at the issuer and business-group level when that dependence matters. The reference-class record is versioned alongside the forecast.
+
+**90. Competing outcomes and missing-outcome sensitivity.** Extend forecast resolution and disclosure coverage with an explicit estimand, entry time, at-risk population, terminal event definitions, horizon and last verified observation. Separate completion, withdrawal, other competing terminal events, still-open cases and unknown ascertainment in the outcome schema.
+
+If ten cases enter together, six later withdraw and four subsequently complete with all outcomes observed, the completion incidence is 0.4. Treating withdrawals as ordinary independent censoring can distort an absolute completion probability. Cumulative incidences across mutually exclusive causes must sum to at most one. The scikit-survival tutorial supplies a methodological reference. Its GPL-3.0 code requires a separate licence decision before reuse. [Competing-risk guide](https://scikit-survival.readthedocs.io/en/stable/user_guide/competing-risks.html), [Project licence](https://github.com/sebp/scikit-survival/blob/main/COPYING)
+
+For a fixed-horizon binary target with two observed successes, four observed failures and four genuinely missing outcomes, assumption-free bounds for the realised proportion in those ten cohort members are 0.2 to 0.6. Extrapolation to a wider or future population requires sampling assumptions and uncertainty estimates. A threshold of 0.5 remains unresolved under those bounds. Predeclare sensitivity assumptions about outcome-dependent missingness and show when the conclusion changes. Keep pending targets distinct from missing mature targets. These are methodological choices for SANJAYA's endpoints, with applicable business definitions registered before evaluation.
+
+### 33.3 Independent verification
+
+**91. Independent outcome adjudication.** Extend the evaluation registry with the lineage of every ground-truth label. Record source evidence, extraction method, transformation, rule version, adjudicator identity and whether the candidate's output was visible during adjudication. Shared raw evidence is documented, and shared transformations are specifically reviewed for common errors.
+
+Critical numerical labels require a separately derived reference calculation or independently adjudicated raw evidence. Human adjudicators record their initial labels before seeing candidate identity or output. Disagreements retain an unresolved state and remain in the coverage denominator. Freeze the endpoint rules and reference labels before releasing candidate scores.
+
+Test a unit multiplier bug shared by the candidate and a label generator, a transposed table header and a wrong consolidation scope. The independent reference must reject the apparent agreement. Reference-assessment blinding is a methodological precedent from STARD reporting guidance. SANJAYA's specific contract is an engineering inference applied to financial evaluation. [STARD checklist and explanation](https://www.bmj.com/content/351/bmj.h5527)
+
+**92. Blinded synthetic issuer histories.** Extend the adversarial suite with an independent generator of fictional issuer histories, filings, corporate actions and delayed revisions. Before running the ordinary ingestion-to-report pipeline, store the generator version, truth, seed and secret salt in separately access-controlled evaluation storage. Publish a salted cryptographic commitment to that bundle. Keep those materials outside the pipeline's accessible inputs. Reveal the reference and verify the commitment only after outputs are frozen. Adaptive descendants receive fresh seeds and evaluation cohorts.
+
+Test cash balances, ownership attribution, date-weighted shares, split invariance, delayed restatements and known causal nulls. Under unchanged business cash flows, zero frictions and a fixed valuation rule, a two-for-one split halves per-share value and preserves total equity value within declared rounding tolerance. Clock and event schedules are deterministic and replayable. FoundationDB provides a precedent for deterministic failure simulation. [FoundationDB testing](https://apple.github.io/foundationdb/testing.html)
+
+Deliberately introduce named faults in unit scaling, share counts, time filtering and correction propagation. Record which independent check detects each fault. Surviving mutations need a disposition and a strengthened test when they represent a real defect. The reference generator and checker must avoid importing the production helpers whose behaviour they assess. Mutation testing tools are candidates after dependency review. [mutmut documentation](https://mutmut.readthedocs.io/en/latest/)
+
+For Bayesian components, repeat prior-generated datasets and test posterior calibration using predeclared rank diagnostics, autocorrelation handling and power. Simulation-based calibration evaluates inference under the specified generative model. Evidence of Indian-market predictive usefulness still comes from the registered empirical trials. [Stan simulation-based calibration](https://mc-stan.org/docs/stan-users-guide/simulation-based-calibration.html)
+
+**93. Simulator suitability by intended use.** Extend the flight simulator and reverse stress search with a validity record for each horizon, regime, population and output interpretation. Freeze the calibration and evaluation windows, scenario statistics, dependence structure, block-resampling method and acceptance bounds. Compare with a simple block-bootstrap challenger using licensed Indian observations.
+
+Evaluate cross-issuer shock clustering, persistence and joint revenue/margin contractions alongside marginal behaviour. Use independently chosen circular shifts or blocked permutations within declared regime boundaries as a negative control for common-time alignment. Verify that the transformation retains the marginal and serial statistics claimed by the test and materially reduces shared timing. Reject a negative control that destroys the within-issuer persistence required by its intended comparison. A model that passes only the marginal checks cannot be admitted for joint-risk probability estimation.
+
+Report supported, failed or insufficient-evidence status per intended use, with sample sizes and uncertainty. A failed probability model may still produce explicitly hypothetical stress scenarios. Repeated synthetic paths cannot create additional independent historical evidence. ABIDES-Economist provides a research precedent using US economic data, whose local applicability requires separate testing. [ABIDES-Economist](https://arxiv.org/abs/2402.09563)
+
+### 33.4 Applicability and data contracts
+
+A calculation contract records issuer, reporting framework, effective interval, filing family, scope, currency, unit scale, period, source vintage, formula version, inputs, residual, tolerance, status and supporting evidence. A model contract additionally records estimand, reference class, outcome policy and intended-use admission.
+
+Accounting standards cited here supply method evidence. Before implementing a rule, verify the applicable notification, amendments, sector and issuer-specific basis for the filing date. Missing applicability evidence yields an unresolved result. A general taxonomy version cannot establish applicability for every issuer.
+
+Use the existing facts, provenance, snapshot and invalidation infrastructure. Emit a new generation after a correction and invalidate affected ratios, forecasts and dossiers. Preserve every previous published result for replay under its original vintage. The output may be partially supported, with exact coverage and unresolved components shown.
+
+### 33.5 Executable design evidence
+
+The repository includes a small synthetic SQL fixture in proving/issuer-accounting-fixture.sql. It runs in SQLite 3 through Python's standard library and returns independent expected constants, reference calculations and intentionally faulty calculations. It exercises the arithmetic contracts for capabilities 86, 88 and 90.
+
+| Case | Reference result | Deliberately faulty result |
+|---|---|---|
+| Cash bridge residual | 0 | 2 when the exchange effect is omitted |
+| Basic EPS | 2 | Approximately 1.8333 using closing shares |
+| Completion incidence | 0.4 | 1.0 after excluding withdrawn cases |
+
+These examples establish concrete design counterexamples. Full acceptance also needs parsing, period applicability, temporal queries, independent labels and end-to-end pipeline fixtures. Store all inputs and expected outcomes in the future test suite under the relevant capability contract.
+
+### 33.6 Delivery and admission
+
+| Task | Capability | Prerequisites and first acceptance case |
+|---|---|---|
+| M86 | Statement reconciliation | T1.2 semantic facts and temporal snapshots, then the cash bridge and unresolved-residual case |
+| M87 | Consolidation attribution | M86, entity identity and dated ownership evidence, then subsidiary and associate fixtures |
+| M88 | Per-share reconstruction | Corporate-action history and attributable earnings, then issue timing and vintage-preserved bonus adjustment |
+| M91 | Independent adjudication | Evaluation registry and licensed gold set, then the deliberately shared transformation error |
+| M92 | Synthetic histories | M91 and basic parsing/snapshot contracts, then blinded cash, shares and correction examples |
+| M89 | Reference classes | Point-in-time universe, mature targets and independent labels, then sparse and unseen-group tests |
+| M90 | Competing outcomes | Endpoint registry and follow-up evidence, then withdrawal and missing-outcome fixtures |
+| M93 | Simulator suitability | Empirical cohorts and the base simulator, then joint-dependence negative controls |
+
+M91 and the minimal M92 reference checks precede empirical admission of the new models. Advanced synthetic histories wait for their underlying modules. M93's full integration waits for the flight simulator's scheduled delivery. One shared task is actively edited at a time, and the global frontier work-in-progress limit applies across Chapters 26–33.
+
+Each capability uses the existing registered comparison, cost, coverage and rollback requirements. Success metrics include unexplained residuals, attribution errors, per-share errors, calibrated coverage, missed outcomes and sensitivity to absent evidence. Exact arithmetic fixtures require exact or declared rounding-correct results. Predictive improvements need prospective evidence on eligible targets.
+
+### 33.7 Research frontier and evidence boundary
+
+This pass examined issuer accounting, sparse-data inference and validation independence against the existing inventory. Reverse DCF, generic uncertainty decomposition, routine replay and ordinary drift monitoring already have homes in the plan. Their next improvements should update those contracts when evidence identifies a concrete defect.
+
+The eight additions address specific gaps and have counterexamples that can be executed. Their combined superiority, investment value and long-run operational performance remain empirical questions. Further research continues through the registered Invention Engine and evidence-backed ADRs, with each proposal carrying a distinct unmet need and an admission test.
+
+
 ## Appendix A. Version History
+
+**Version 10.0, 5 December 2026.** ADR-072 adds capabilities 86–93 and executable numerical counterexamples.
 
 **Version 9.0, 4 December 2026.** ADR-071 specifies autonomous operations and twelve capabilities, taking the inventory to 85.
 
@@ -4239,6 +4353,7 @@ Short decision records. Each will become a full record in `docs/adr/` during Pha
 | ADR-065 | Performance follows the GIPS methods: time-weighted for SANJAYA and money-weighted for you, after costs and taxes, nominal and real, reproducible from the ledger | Honest, comparable numbers |
 | ADR-066 | Litigation data comes only from official publications and licensed providers, never through a CAPTCHA or against a site's terms | Lawful data only |
 | ADR-067 | The life ledger of your needs sets the reserve and the selling order; withdrawal rates come from Indian data, and a large new need goes through the Owner's Board | Never a forced seller |
+| ADR-072 | Issuer economics and independent validation | Research gaps with executable design evidence |
 | ADR-071 | Autonomous operations with durable obligations and verified effects | Owner-requested continuous operation design |
 | ADR-070 | Add capabilities 58–73 under the existing evidence and safety gates | Owner-requested frontier expansion |
 | ADR-069 | Evidence-driven engineering amendment in Chapter 30 | Owner-requested research review with acceptance tests |

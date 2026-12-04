@@ -4,6 +4,8 @@ Work top to bottom. Tick a box only when the task's tests pass and it is committ
 
 ## Plan review
 
+- [x] P4 Research upgrade through ADR-072 and Chapter 33, capabilities 86–93, with three executable numerical counterexamples.
+
 - [x] P3 Owner-requested autonomous operation design through ADR-071 and Chapter 32, capabilities 74–85.
 
 - [x] P2 Owner-requested frontier expansion through ADR-070 and Chapter 31, capabilities 58–73.
@@ -87,3 +89,16 @@ Start after the prerequisites in Chapter 31.7. The global limit is three frontie
 - [ ] F72 Reproducible research capsules (Chapter 31, capability 72).
 - [ ] F73 Operator attention and degraded operation (Chapter 31, capability 73).
 - [ ] F69 Research budget allocation (Chapter 31, capability 69).
+
+## Issuer economics and validation queue
+
+Use the prerequisite order in Chapter 33.6. Independent labels and the minimal synthetic reference checks precede empirical model admission. Existing foundation and autonomy prerequisites govern scheduling.
+
+- [ ] M86 Financial statement reconciliation (Chapter 33, capability 86).
+- [ ] M87 Consolidation and ownership attribution (Chapter 33, capability 87).
+- [ ] M88 Per-share earnings reconstruction (Chapter 33, capability 88).
+- [ ] M91 Independent outcome adjudication (Chapter 33, capability 91).
+- [ ] M92 Blinded synthetic issuer histories (Chapter 33, capability 92).
+- [ ] M89 Frozen reference classes (Chapter 33, capability 89).
+- [ ] M90 Competing outcomes and missing-outcome sensitivity (Chapter 33, capability 90).
+- [ ] M93 Simulator suitability by intended use (Chapter 33, capability 93).

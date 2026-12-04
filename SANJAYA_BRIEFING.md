@@ -1,12 +1,14 @@
 # Project SANJAYA: complete briefing for discussion
 
+**Version 10.0 issuer economics and validation.** [Chapter 33](MASTER_PLAN.md#33-issuer-economics-and-independent-validation) and [ADR-072](docs/decisions/ADR-072-issuer-economics-and-independent-validation.md) add capabilities 86–93. They cover linked accounts, consolidation, per-share values, reference classes, competing outcomes, independent grading and simulator validity. Three numerical counterexamples have an executable SQL fixture. Full capabilities await implementation.
+
 **Version 9.0 autonomous operation.** [Chapter 32](MASTER_PLAN.md#32-autonomous-operation-with-verifiable-control) and [ADR-071](docs/decisions/ADR-071-autonomous-operation.md) specify capabilities 74–85. Durable obligations, scoped service permissions, resource reservations, recovery and independent outcome verification support continuous operation. The initial 30-day operational campaign supplements all strategy and promotion gates. The plan now contains 85 capabilities.
 
 **Version 8.0 expansion.** [Chapter 31](MASTER_PLAN.md#31-frontier-capabilities-with-measurable-admission-gates) and [ADR-070](docs/decisions/ADR-070-frontier-capabilities.md) add sixteen capabilities, numbered 58–73, with counterexamples and delivery waves. They deepen evidence quality, decision sensitivity, correction handling, experimentation and operator control. Each capability must earn admission through registered tests.
 
 **Version 7.1 amendment.** Read Chapter 30 of [MASTER_PLAN.md](MASTER_PLAN.md#30-evidence-driven-engineering-amendment) and [ADR-069](docs/decisions/ADR-069-evidence-driven-plan-upgrade.md) before using the historical reference below. Version 7.1 selects Valkey and local content-addressed storage, adds public and observed history modes, filing conflict fixtures, sealed evaluation cohorts, mature-target scoring, balanced paper accounting and measured recovery. The amended TASKS.md carries the build order.
 
-Master plan version 9.0, 4 December 2026. This briefing is drawn from the plan itself so that another AI, or a person, can review the project without reading the original 29 chapters and the Chapter 30 amendment. Part 1 is the core and can be pasted on its own. Part 2 is the complete reference: every list and table of the plan, copied from it.
+Master plan version 10.0, 5 December 2026. This briefing is drawn from the plan itself so that another AI, or a person, can review the project without reading the original 29 chapters and amendments in Chapters 30–33. Part 1 is the core and can be pasted on its own. Part 2 is the complete reference: every list and table of the plan, copied from it.
 
 ## Read this first
 
