@@ -94,7 +94,8 @@ input[type=checkbox]{accent-color:var(--red);width:16px;height:16px;margin:0 10p
 <h1>Project SANJAYA</h1>
 <p class="sub">Master plan for an autonomous, Buffett-style investing system for Indian equities on the NSE and BSE</p>
 <p class="lead">In the Mahabharata, Sanjaya was given divine sight to see the whole battlefield at once and report it truthfully. This system does the same for an investor: it sees the entire Indian market, values its businesses as an owner would, places its own orders inside a constitution you sign, and reports every decision and mistake on a tamper-evident record. You own the rules, you can veto any order, and you can stop it at any time. It keeps improving every day, inside rules that never bend.</p>
-<p class="notice">Version 7.0, 4 December 2026. A research and engineering plan for software you build and control for your own account. It is not investment advice or a promise of returns, and every strategy in it is a hypothesis to test. It draws on principles Warren Buffett and Charlie Munger have explained in public and is not affiliated with Warren Buffett or Berkshire Hathaway. Market facts are as of the version date and many come from secondary sources: verify before relying on them, and read <a href="#16-autonomous-execution-tax-and-compliance">chapter 16</a> and <a href="#17-learning-engine-ledger-and-gauntlet">chapter 17</a> before any real money is involved.</p>
+<p class="notice">Version 7.1, 4 December 2026. A research and engineering plan for software you build and control for your own account. It is not investment advice or a promise of returns, and every strategy in it is a hypothesis to test. It draws on principles Warren Buffett and Charlie Munger have explained in public and is not affiliated with Warren Buffett or Berkshire Hathaway. Market facts are as of the version date and many come from secondary sources: verify before relying on them, and read <a href="#16-autonomous-execution-tax-and-compliance">chapter 16</a> and <a href="#17-learning-engine-ledger-and-gauntlet">chapter 17</a> before any real money is involved.</p>
+<p class="notice"><strong>Version 7.1 amendment.</strong> <a href="#30-evidence-driven-engineering-amendment">Chapter 30</a> governs the revised engineering requirements under <a href="docs/decisions/ADR-069-evidence-driven-plan-upgrade.md">ADR-069</a>. Earlier sections preserve the design history. Roadmap dates depend on passing the cumulative acceptance gates.</p>
 <section class="road" aria-labelledby="road-t">
 <h2 id="road-t">Autonomous on paper from week 25, live with a veto window from month 9, autonomous from month 12</h2>
 <div class="row"><div class="lab"><b><span class="n">0</span>Foundation</b><small>Gate: 99.5% reconciliation with a second source; point-in-time tests pass</small></div><div class="trk"><span class="bar go" style="left:0.00%;width:2.88%"></span><span class="when" style="left:calc(2.88% + 4px)">Weeks 1–3, start here</span></div></div>
@@ -8477,6 +8478,479 @@ anchors(day PK, root_hash, anchored_where, anchored_at)   -- external hash ancho
 <h3 id="2910-the-plan-is-complete"><span class="sn">29.10</span> The plan is complete</h3>
 <p>Version 7.0 closes the plan. Every chapter has a place in the build, every invention has a wave and a home, every limit has a type, and every standard has a measure. From here on, the plan changes only through a decision record backed by evidence: the ledger, the Proving Ground or a change in the law. New inventions come from the Invention Engine (invention 16) and enter at G0 like everything else.</p>
 <p>SANJAYA's next version is not a document. It is the first commit: Phase 0, Week 1 (21.1).</p>
+
+<h2 id="30-evidence-driven-engineering-amendment">30. Evidence-driven
+engineering amendment</h2>
+<p>Version 7.1, 4 December 2026. Accepted through <a
+href="docs/decisions/ADR-069-evidence-driven-plan-upgrade.md">ADR-069</a>.
+This chapter governs the changes to Chapters 3, 8, 12, 17Â–21 and 29
+described below. Dates in the roadmap are estimates conditional on
+passing the relevant gates. These requirements are planned work.
+Evidence of implementation belongs in the test reports and ledger.</p>
+<h3 id="301-what-excellence-must-demonstrate">30.1 What excellence must
+demonstrate</h3>
+<p>The first demonstration is a complete, reproducible A0 path from an
+authorised source through extraction, time-aware facts, a deterministic
+baseline and a cited report. The next demonstration is a paper decision
+that can survive crashes, duplicated events and a restore without
+changing its economic result. Each frontier invention then competes on
+matched inputs, elapsed time, total operating cost and a predeclared
+measure of usefulness.</p>
+<p>Publish a scorecard with five independently assessed dimensions.</p>
+<table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Evidence required</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data correctness</td>
+<td>Fixture-level results, coverage by source and era, revision lineage
+and unresolved discrepancies</td>
+</tr>
+<tr>
+<td>Research validity</td>
+<td>Registered trials, exposed holdouts, matured targets, uncertainty
+and comparison with fixed baselines</td>
+</tr>
+<tr>
+<td>Operational reliability</td>
+<td>Crash matrix, duplicate-event tests, restore measurements and
+reconciliation results</td>
+</tr>
+<tr>
+<td>Research usefulness</td>
+<td>Supported claims, numerical correctness, abstention, coverage, cost
+and elapsed time</td>
+</tr>
+<tr>
+<td>Maintainability</td>
+<td>Reproducible environment, dependency licences, upgrade tests and
+operator time</td>
+</tr>
+</tbody>
+</table>
+<p>A failed critical invariant blocks the relevant gate. A weighted
+average cannot conceal it. Any published comparative claim names the
+dataset, contestants, versions, evaluation date and measured scope.</p>
+<h3 id="302-open-source-selection-and-infrastructure">30.2 Open-source
+selection and infrastructure</h3>
+<p>The following choices are engineering decisions informed by upstream
+evidence reviewed on 4 December 2026. Every imported release still needs
+an exact pin, licence text, notices, transitive dependency inventory,
+security review and a local acceptance result. Repository popularity is
+contextual information with an observation date and has no admission
+weight. The star counts in 3.1 are historical estimates requiring fresh
+verification if quoted.</p>
+<table>
+<thead>
+<tr>
+<th>Project or component</th>
+<th>Decision and evidence</th>
+<th>Local acceptance requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PostgreSQL 17 and pgvector</td>
+<td>Keep the operational store. Use base backups and archived WAL for
+recovery. <a
+href="https://www.postgresql.org/docs/17/continuous-archiving.html">PostgreSQL
+recovery documentation</a></td>
+<td>Restore to a selected transaction boundary and reconcile the ledger
+and snapshot manifest</td>
+</tr>
+<tr>
+<td>Valkey</td>
+<td>Select for Phase 0 streams and cache. Its BSD licence fits the
+repository policy. Redis terms depend on version. <a
+href="https://github.com/valkey-io/valkey">Valkey repository</a>, <a
+href="https://redis.io/legal/licenses/">Redis licence history</a></td>
+<td>Redeliver pending messages after a worker crash, enforce idempotent
+consumers, test trimming and replay</td>
+</tr>
+<tr>
+<td>Local raw storage</td>
+<td>Start with content-addressed files, atomic publication and manifests
+in Postgres. MinIO's upstream repository was archived on 25 April 2026.
+<a href="https://github.com/minio/minio">MinIO repository</a></td>
+<td>Interrupted writes remain unpublished, checksum verification detects
+corruption, and restored manifests resolve every referenced object</td>
+</tr>
+<tr>
+<td>SeaweedFS</td>
+<td>Candidate for a later S3 service when local storage becomes
+inadequate. <a href="https://github.com/seaweedfs/seaweedfs">Upstream
+repository</a></td>
+<td>Measure required S3 operations, retention, concurrency and restore
+behaviour before adoption</td>
+</tr>
+<tr>
+<td>pgBackRest</td>
+<td>Candidate for automating PostgreSQL backup and recovery. <a
+href="https://github.com/pgbackrest/pgbackrest">Upstream
+repository</a></td>
+<td>Restore from the second location within the existing one-hour RTO
+and 15-minute RPO</td>
+</tr>
+<tr>
+<td>Qlib</td>
+<td>Keep the registered research baseline behind SANJAYA's point-in-time
+adapter. <a href="https://github.com/microsoft/qlib">Upstream
+repository</a></td>
+<td>Same eligible universe, data availability, costs and target dates as
+every challenger</td>
+</tr>
+<tr>
+<td>Docling</td>
+<td>Keep document conversion as an extraction candidate. Inspect
+model-weight and dependency licences as well as code. <a
+href="https://github.com/docling-project/docling">Upstream
+repository</a></td>
+<td>Preserve page and table coordinates, units and reading order on the
+licensed Indian filing gold set</td>
+</tr>
+<tr>
+<td>Arelle</td>
+<td>Keep the isolated service and pin taxonomy packages with its image
+and configuration. <a
+href="https://arelle.readthedocs.io/en/2.47.2/command_line.html">CLI
+documentation</a></td>
+<td>Offline replay succeeds with the required taxonomy bundle and fails
+clearly if the bundle is missing</td>
+</tr>
+<tr>
+<td>OpenLineage</td>
+<td>Reuse its dataset and run vocabulary when exporting lineage. Initial
+lineage records can live in Postgres. <a
+href="https://openlineage.io/docs/spec/facets/dataset-facets/data_quality_assertions/">Quality
+assertion facets</a></td>
+<td>Trace a reported value to its source object, extraction version,
+snapshot and quality assertions</td>
+</tr>
+<tr>
+<td>OpenSSF Scorecard</td>
+<td>Candidate input to dependency review. Record individual findings and
+reviewer disposition. <a
+href="https://github.com/ossf/scorecard">Upstream repository</a></td>
+<td>Review release provenance, dangerous workflows and dependency
+changes before accepting an upgrade</td>
+</tr>
+<tr>
+<td>XTDB</td>
+<td>Use its temporal model as a design reference. Postgres remains the
+selected implementation. <a
+href="https://docs.xtdb.com/about/time-in-xtdb.html">Temporal
+documentation</a></td>
+<td>Pass the two-cut-off fixtures in 30.3</td>
+</tr>
+<tr>
+<td>Hubverse and scoringutils</td>
+<td>Reuse evaluation concepts for target vintages, common targets and
+missing forecasts. Inspect licences before importing code. <a
+href="https://docs.hubverse.io/en/latest/user-guide/target-data.html">Target
+data</a>, <a
+href="https://epiforecasts.io/scoringutils/reference/get_pairwise_comparisons.html">Common-target
+comparisons</a></td>
+<td>Freeze outcome vintage and report missing submissions before
+comparing challengers</td>
+</tr>
+<tr>
+<td>ALCE and FinLFQA</td>
+<td>Use as research references for claim support and financial question
+answering. Assess corpus rights and Indian filing fit before reuse. <a
+href="https://github.com/princeton-nlp/ALCE">ALCE</a>, <a
+href="https://aclanthology.org/2025.findings-emnlp.908/">FinLFQA</a></td>
+<td>Compare claim support and calculation correctness against a
+table-lookup baseline</td>
+</tr>
+</tbody>
+</table>
+<p>For T0.2, the default development stack is PostgreSQL 17 with
+pgvector, Valkey, Dagster and local raw storage. Amend the Redis and
+MinIO references in 19.1, 19.2 and 21.1 accordingly. S3 migration is
+triggered by measured capacity, availability or operational requirements
+and receives its own decision record.</p>
+<p>For T0.5, a dependency admission record contains purpose, mode of
+integration, exact commit or package version, artifact digest, licence
+and notices, external calls, accessible credentials, upgrade owner,
+fixture results and rollback method. Apply this to executables, OCR
+models, taxonomy packages, container bases and datasets. A separate
+service still requires a licence review. Keep the specific OpenAlgo,
+OpenBB, Arelle and AI-Trader restrictions in AGENTS.md. The
+document-tool list in 19.1 is a candidate list subject to this admission
+process.</p>
+<h3 id="303-public-history-and-observed-history">30.3 Public history and
+observed history</h3>
+<p>Extend 8.3 with two explicit read modes. A public-history query
+reconstructs what had been disseminated by a cut-off. An
+observed-history query reconstructs what SANJAYA had actually accepted
+into a committed snapshot. Each decision records both the public cut-off
+and immutable local snapshot identifier. Queries record the mode in
+their result metadata.</p>
+<p>Each source version records its valid period, dissemination time with
+provenance, receipt time, accepted commit sequence, revision
+relationship and content digest. Preserve timestamp precision and
+timezone. Unknown or ambiguous dissemination time has an explicit
+quality state and is ineligible at a precise public cut-off until
+evidence supplies a timestamp or a conservative upper bound. Receipt
+time cannot silently substitute for dissemination time. Equal-time
+revisions use explicit source revision relationships, with independent
+conflicts quarantined. An observed query also requires successful
+acceptance into its selected snapshot. A replacement hides an older fact
+only when that replacement is visible in the selected mode.</p>
+<p>The snapshot manifest pins the source objects, parser and taxonomy
+versions, schema, transformations, configuration, universe membership,
+calendar and cost schedule. Corrections append a new version. Derived
+values carry their complete dependency set and the latest availability
+constraint among those dependencies.</p>
+<p>Use this synthetic fixture for T0.11.</p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Public time</th>
+<th>Local acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Original filing</td>
+<td>10:00</td>
+<td>10:12</td>
+</tr>
+<tr>
+<td>Corrected filing</td>
+<td>11:00</td>
+<td>11:20</td>
+</tr>
+</tbody>
+</table>
+<p>At 10:05 public history contains the original and observed history
+contains neither. At 11:05 public history contains the correction and
+observed history contains the original. At 11:20 both contain the
+correction. Replaying a decision made at 11:05 after the correction
+arrives reproduces its original inputs and result. Also test equal
+timestamps, out-of-order arrival, backfill, failed parsing and a
+supersession chain.</p>
+<p>Public-history reconstruction is labelled separately in experiment
+metadata because it may assume faster ingestion than SANJAYA achieved.
+The temporal distinction follows established valid-time and system-time
+concepts. <a href="https://docs.xtdb.com/about/time-in-xtdb.html">XTDB
+temporal model</a></p>
+<h3 id="304-filing-semantics-and-numerical-evidence">30.4 Filing
+semantics and numerical evidence</h3>
+<p>A fact's identity includes entity, expanded concept name, period,
+units, explicit and typed dimensions, and relevant language. Preserve
+original text, normalised value, scale, decimals, nil status, source
+identifier and page or cell coordinates. Distinguish standalone and
+consolidated accounts, quarter-only and year-to-date periods, audited
+and unaudited statements, and zero and missing values. Conflicting
+duplicate facts are quarantined from feature production. Consistency
+checks account for reported rounding. <a
+href="https://www.xbrl.org/Specification/oim/REC-2021-10-13%2Berrata-2023-04-19/oim-REC-2021-10-13%2Bcorrected-errata-2023-04-19.html">XBRL
+Open Information Model</a></p>
+<p>A real failure informs the fixture design. Carraro India disclosed
+that its original XBRL described quarterly results as audited while the
+PDF described them as unaudited, and supplied a correction. Build a
+synthetic equivalent with independently timestamped PDF and XBRL
+assertions. Keep the discrepancy visible until a permissible correction
+resolves it. <a
+href="https://nsearchives.nseindia.com/corporate/CARRARO_15072025143020_CIL_Reply_to_NSE_Discrepancy_Financial_Results_XBRL_Signed.pdf">Issuer
+clarification filed with NSE</a></p>
+<p>The initial gold set covers tabular PDFs, scans, multi-page tables,
+changed units, restatements and conflicting formats. Record provenance
+and reuse rights for every example. Two independent annotations resolve
+disputed expected values. Score exact numerical agreement, context
+identity, source localisation, coverage and abstention.</p>
+<p>Every calculated claim records its operands, units, formula, rounding
+policy and snapshot. Every textual claim records supporting evidence and
+whether the evidence entails the full claim. Test the correct document
+with the wrong period, a supported first clause with an unsupported
+second clause, and an unanswerable question. Parser confidence alone
+cannot admit a material numerical fact.</p>
+<h3 id="305-experiments-that-survive-repeated-research">30.5 Experiments
+that survive repeated research</h3>
+<p>Before execution, register a research family and a sealed evaluation
+cohort containing hypothesis, candidate identities, baseline, dataset
+digests, date ranges, metric, coverage floor, outcome-vintage policy,
+trial budget and disclosure rule. Count failed, abandoned and automated
+runs. G6 releases one joint result for the frozen cohort. The first
+disclosure consumes that cohort's holdout for adaptive descendants.</p>
+<p>Detect renamed candidates, overlapping date ranges and inherited
+prompts or features. Record every score exposure. Previously disclosed
+periods remain available for exploratory research, with subsequent
+confirmatory claims requiring fresh prospective evidence. The local
+policy addresses adaptive reuse highlighted by leaderboard research. Its
+statistical guarantees need their own time-series justification. <a
+href="https://proceedings.mlr.press/v37/blum15.html">Blum and
+Hardt</a></p>
+<p>For forecasts, report expected, submitted, abstained, pending,
+matured and unresolvable targets. Freeze target vintage and rules for
+delisting, acquisition, revisions and missing outcomes. Compare methods
+on common eligible targets and report coverage on the full eligible set.
+Dependence-aware intervals use predeclared time blocks. Predeclare the
+minimum independent blocks and power analysis for the actual target and
+metric.</p>
+<p>A five-year forecast remains pending at month 12. A quarterly review
+can assess operational health and input quality while predictive-weight
+changes wait for eligible outcomes. Low coverage prevents a leaderboard
+win. A renamed candidate cannot reopen a consumed holdout. A later
+outcome revision preserves the original score and appends a separately
+labelled rescoring. <a
+href="https://docs.hubverse.io/en/latest/user-guide/target-data.html">Hubverse
+target data</a>, <a
+href="https://epiforecasts.io/scoringutils/articles/handling-missing-forecasts.html">Missing
+forecast handling</a></p>
+<h3 id="306-replay-accounting-and-recovery">30.6 Replay, accounting and
+recovery</h3>
+<p>Paper decisions use a durable event journal with event identity,
+causation identity, schema version, effective time and accepted
+sequence. Commit economic state and its outgoing event through a
+transactional outbox. Consumers deduplicate by stable identity and
+acknowledge only after durable application. Streams can be rebuilt from
+durable records.</p>
+<p>Represent paper cash, positions, fees, taxes, receivables and
+settlement obligations in a balanced journal using decimal monetary
+arithmetic and an explicit rounding policy. Corrections use reversing
+and replacement entries. Reconcile positions and cash independently from
+the event projections. Corporate actions carry entitlements, record and
+effective dates, fractional handling and the source version.</p>
+<p>The paper broker models partial fills, rejection, expiry, halts,
+stale quotes, insufficient settled cash and uncertain acknowledgements.
+Bar data carries an explicit fill assumption and ambiguity range. A high
+or low touching a limit alone is insufficient evidence of executable
+size. Any performance conclusion records its sensitivity to fill and
+cost assumptions.</p>
+<p>The fault matrix covers a crash before commit, after commit before
+publication, after delivery before acknowledgement, duplicate delivery,
+out-of-order updates, missing source objects, corrupted objects and
+restore with a gap in WAL. Recoverable faults must yield identical
+deterministic accounting and decisions. Missing WAL stops recovery at
+the last verified consistent boundary. Missing or corrupt source objects
+prevent certification of affected snapshots. Record the actual loss and
+suspend dependent paper decisions until recovery and reconciliation
+succeed. Lawful deletion under 30.7 similarly marks affected snapshots
+as unavailable for full replay. Preserve recorded model responses and
+their hashes for replay, with fresh model calls treated as new
+trials.</p>
+<p>A restore report records the latest recovered commit, measured data
+loss, elapsed recovery time, object-manifest completeness and ledger
+reconciliation. Test the existing 15-minute RPO and one-hour RTO against
+a realistic dataset. Recovery requirements follow PostgreSQL's
+base-backup and WAL model. <a
+href="https://www.postgresql.org/docs/17/continuous-archiving.html">PostgreSQL
+recovery documentation</a></p>
+<h3 id="307-data-rights-and-source-assertions">30.7 Data rights and
+source assertions</h3>
+<p>The source registry captures permitted purpose, retention,
+redistribution, model-provider upload, derived-data use, contract expiry
+and deletion obligations. Storage retention follows those rights,
+superseding the unconditional Â“keep raw copies foreverÂ” wording in 8.2.
+Where permitted, retain hashes and deletion records to explain why an
+old artifact is unavailable. Reproducibility reports explicitly identify
+unavailable source evidence.</p>
+<p>Vendor access alone does not establish rights for every use. Obtain
+the applicable agreement for O1 and test ingestion, derived features,
+external model processing and reporting against it. <a
+href="https://www.nseindia.com/static/market-data/nse-data-policy">NSE
+data policy</a></p>
+<p>Every operational assertion about market hours, charges, regulation,
+model availability or upstream maintenance carries a primary source,
+observation date, effective date, review date and status. Existing
+secondary-source claims in Chapters 5, 6, 12 and 16 require primary
+verification before becoming executable configuration. A source that
+could not be verified remains unresolved. This research pass provides
+engineering evidence for this amendment, with a full regulatory and
+market-data audit assigned to T0.9.</p>
+<h3 id="308-build-order-and-acceptance">30.8 Build order and
+acceptance</h3>
+<table>
+<thead>
+<tr>
+<th>Task or phase</th>
+<th>Deliverable</th>
+<th>Acceptance evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T0.2</td>
+<td>PostgreSQL, Valkey, Dagster and local raw storage</td>
+<td>Health checks, restart persistence, atomic object publication</td>
+</tr>
+<tr>
+<td>T0.3Â–T0.5</td>
+<td>CI, secrets boundaries and dependency admission</td>
+<td>Reproducible installation, reviewed dependency records and
+forbidden-access tests</td>
+</tr>
+<tr>
+<td>T0.7</td>
+<td>Order-state specification</td>
+<td>Counterexample search for duplicate effects, unknown states and
+bypassed gates</td>
+</tr>
+<tr>
+<td>T0.8Â–T0.10</td>
+<td>Master data, calendar, cost versions and licensed history</td>
+<td>Delistings, identifier changes, source-specific rights and temporal
+fixtures</td>
+</tr>
+<tr>
+<td>T0.11</td>
+<td>Both history modes and snapshot manifests</td>
+<td>All cases in 30.3, including replay after corrections</td>
+</tr>
+<tr>
+<td>T0.12Â–T0.14</td>
+<td>Quality report and first reproducible A0 report</td>
+<td>Reconciliation by field and source, complete critical invariants and
+a restore report</td>
+</tr>
+<tr>
+<td>T1.1Â–T1.4</td>
+<td>Filing extraction and facts</td>
+<td>Gold-set results, conflict quarantine and offline taxonomy
+replay</td>
+</tr>
+<tr>
+<td>Phase 3</td>
+<td>Sealed experiment cohorts and scored baselines</td>
+<td>Reuse detection, maturity accounting, coverage and uncertainty</td>
+</tr>
+<tr>
+<td>Phase 4</td>
+<td>Paper journal and fault matrix</td>
+<td>Balanced accounting and deterministic replay through every fault
+case</td>
+</tr>
+<tr>
+<td>Later frontier waves</td>
+<td>One registered incremental hypothesis per invention</td>
+<td>Matched baseline improvement with cost, coverage and
+uncertainty</td>
+</tr>
+</tbody>
+</table>
+<p>The 99.5% reconciliation gate needs a declared denominator,
+field-specific tolerances, missing-data counts and a breakdown by
+source, era and corporate-action type. Every discrepancy receives a
+disposition. Critical identity, timestamp, balance and permission
+invariants require complete agreement on the accepted dataset.
+Quarantined rows remain visible in coverage statistics.</p>
+<p>For autonomy gates, operational readiness and strategy validation are
+cumulative requirements. The eight clean weeks in 8.6 cannot substitute
+for G7's minimum three months and sufficient resolved predictions. The
+six-month G8 pilot requirement applies before any ramp that depends on
+passing G8. The owner must sign each promotion, with all applicable
+gates satisfied. Projected calendar dates never grant promotion.</p>
+<p>Chapter 29's frontier work keeps its existing work-in-progress limit.
+The immediate next implementation task is T0.2, followed by the amended
+task order. Evidence from each completed step can justify a further
+ADR.</p>
 
 <h2 id="appendix-a-version-history"><span class="num">A</span>Appendix: Version History</h2>
 <p><strong>From the v1 blueprint to Master Plan 1.0.</strong> The v1 blueprint (2 December 2026) is a sound, careful foundation. Nearly everything in it is kept. Version 1.0 of this plan raised the ambition from a research platform to a full intelligence-and-action system without giving up v1's safety principles. The middle column describes where each element stands in version 3.0.</p>

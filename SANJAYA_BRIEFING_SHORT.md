@@ -1,6 +1,8 @@
 # Project SANJAYA: briefing for discussion (short version)
 
-Master plan version 7.0, 4 December 2026. This briefing is drawn from the plan itself so that another AI, or a person, can review the project without reading all 29 chapters. This short version holds Part 1, the core. The complete reference, with every list and table of the plan, is SANJAYA_BRIEFING.md.
+**Current amendment.** Read Chapter 30 of [MASTER_PLAN.md](MASTER_PLAN.md#30-evidence-driven-engineering-amendment) and [ADR-069](docs/decisions/ADR-069-evidence-driven-plan-upgrade.md) before using the historical reference below. Version 7.1 selects Valkey and local content-addressed storage, adds public and observed history modes, filing conflict fixtures, sealed evaluation cohorts, mature-target scoring, balanced paper accounting and measured recovery. The amended TASKS.md carries the build order.
+
+Master plan version 7.1, 4 December 2026. This briefing is drawn from the plan itself so that another AI, or a person, can review the project without reading the original 29 chapters and the Chapter 30 amendment. This short version holds Part 1, the core. The complete reference, with every list and table of the plan, is SANJAYA_BRIEFING.md.
 
 ## Read this first
 
