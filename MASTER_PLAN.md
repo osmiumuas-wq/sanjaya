@@ -2,11 +2,13 @@
 
 **Master Plan: an autonomous, Buffett-style investing system for Indian equities (NSE and BSE)**
 
-Version 11.0 · 5 December 2026 · Builds on *AI Stock Market Intelligence Platform: Project Blueprint v1.0* (2 December 2026) and Master Plans 1.0 (3 December 2026), 2.0, 3.0, 4.0, 5.0 and 6.0 (4 December 2026)
+Version 12.0 · 5 December 2026 · Builds on *AI Stock Market Intelligence Platform: Project Blueprint v1.0* (2 December 2026) and Master Plans 1.0 (3 December 2026), 2.0, 3.0, 4.0, 5.0 and 6.0 (4 December 2026)
 
 > In the Mahabharata, Sanjaya was given divine sight so he could see the whole battlefield at once and report it truthfully to a king who could not see it himself. This system is built to see the entire Indian market (companies, owners, money flows, policy, world events), to value its businesses as an owner would, to act on its own within a constitution you sign, to report every decision and mistake truthfully on a tamper-evident record, and to keep improving every day without end.
 
 **Status and disclaimer.** This is an engineering and research plan for software you build and control for your own account. It is not investment advice, not a recommendation to buy or sell any security, and not a promise of returns. Every strategy named here is a hypothesis to be tested, not a conclusion. SANJAYA is inspired by investing principles that Warren Buffett and Charlie Munger have explained in public; it is not affiliated with, endorsed by or connected to Warren Buffett or Berkshire Hathaway. Market facts are as of early December 2026 and many come from secondary sources; verify them before relying on them. Before any real money is involved, read [Chapter 16](#16-autonomous-execution-tax-and-compliance) (execution and compliance) and [Chapter 17](#17-learning-engine-ledger-and-gauntlet) (validation).
+
+**Version 12.0 evaluation hardening.** Chapter 35 and ADR-074 add six contracts for observable outcomes, interval scoring, selection, guarantee scope, prospective readouts and dependence-aware comparisons. Eleven executable synthetic counterexamples accompany the research. The inventory remains 93 capabilities.
 
 **Version 11.0 literature integration.** Chapter 34 and ADR-073 map 33 books and five Berkshire primary writings to 18 testable contracts. The register states the reading depth and source for each work. The 93-capability inventory is unchanged; implementation and empirical validation remain pending.
 
@@ -63,6 +65,7 @@ Version 11.0 · 5 December 2026 · Builds on *AI Stock Market Intelligence Platf
 
 - [33. Issuer economics and independent validation](#33-issuer-economics-and-independent-validation)
 - [34. Investment literature as testable requirements](#34-investment-literature-as-testable-requirements)
+- [35. Evaluation claims and prospective monitoring](#35-evaluation-claims-and-prospective-monitoring)
 
 - [32. Autonomous operation with verifiable control](#32-autonomous-operation-with-verifiable-control)
 
@@ -2130,6 +2133,8 @@ SANJAYA is personal by default. Sharing anything with other people brings in SEB
 
 ### 17.2 Scoring
 
+Apply Chapter 35 Q01–Q04 to outcome identity, interval scoring, issuance denominators and guarantee scope before interpreting these scores.
+
 | What is scored | Metrics |
 |---|---|
 | Rankings | Information coefficient and rank IC, ICIR, top-minus-bottom spreads, by size, sector and regime |
@@ -2268,6 +2273,8 @@ Version 2 called this chapter the Bharat Arena and filled it with rivals. In ver
 - **Duration.** At least 12 months of live forecasts before any Crown claim; portfolio verdicts need five years. Shorter records are reported as provisional.
 
 ### 18.5 Seasons, reports and adoption
+
+Chapter 35 Q05/Q06 govern inferential readouts, shared claim families and practical-effect bounds. Seasonal reporting does not reset exposure or error budgets; promotion still requires all existing gates.
 
 - **Quarterly seasons.** Each ends with a report card for every contestant and a Crown scorecard for SANJAYA ([3.4](#34-the-crown-standard)).
 - **Champion and challenger.** If an integrated pipeline beats SANJAYA's incumbent component significantly for two consecutive seasons, its weight in the committee rises, and its idea enters the Research Lab to become part of SANJAYA through the gauntlet (Law 13).
@@ -4236,7 +4243,95 @@ Prioritise owner-earnings bounds, growth funding, valuation basis, per-share dil
 
 ---
 
+## 35. Evaluation claims and prospective monitoring
+
+Version 12.0, 5 December 2026. [ADR-074](docs/decisions/ADR-074-evaluation-claims-and-monitoring.md) adds six contracts, Q01–Q06, after reviewing five methodological papers and four open-source project references. The [method register](docs/research/evaluation-methods.md) records access, assumptions, licence observations and deferred work. This amendment strengthens the existing 93 capabilities and Chapters 17, 18, 30–34. Sources support methods; the requirements and synthetic fixtures below are SANJAYA's engineering synthesis.
+
+### 35.1 Q01 — Define the observable claim
+
+Every score requires an `OutcomeContract`: target quantity/event, unit, issuer/group scope, forecast origin, horizon, issue deadline, source, observation-availability rule, outcome vintage, censoring/competing-event policy, eligible population and baseline. Join it to the existing independently adjudicated labels. Distinguish a filed cash-flow outcome, realised market return, business-impairment judgement and intrinsic-value scenario; they answer different questions.
+
+A later share price is not ground truth for an earlier intrinsic-value estimate. A peer model agreeing with that estimate is not an independent outcome. The earlier Crown calibration wording about intrinsic-value intervals must be implemented through explicitly observable component forecasts or a separately labelled proxy with its interpretation and limits. Scenario envelopes retain sensitivity and reconciliation tests; they do not receive empirical coverage labels without an observable target. The existing numerical targets remain targets for the appropriate registered observable quantity.
+
+**Acceptance:** feed a three-year forecast to a twelve-month scorer: status remains pending. Supply a subsequent price as the label for latent intrinsic value: reject the type mismatch. Supply a later restatement: preserve the original score and append the separately labelled vintage. Require independent adjudication before a qualitative impairment label can be scored.
+
+Homes: E11/E12; capabilities 63, 90, 91; L04/L12/L15; Chapters 17.2 and 30.5. Proper scores concern specified realised outcomes. [Gneiting and Raftery](https://doi.org/10.1198/016214506000001437)
+
+### 35.2 Q02 — Score useful precision
+
+Record central interval tail probabilities, numeric bounds, units, model/calibration version and whether the output is a probability interval or a scenario range. Report inclusion rate, width and an unweighted interval score for valid central prediction intervals:
+
+`IS = (upper - lower) + (2 / alpha) * (max(lower - outcome, 0) + max(outcome - upper, 0))`.
+
+Here alpha is the nominal miscoverage fraction; lower/upper correspond to alpha/2 and 1−alpha/2 quantiles. Equal tails need not be numerically symmetric. Lower scores are better. This score complements Brier, CRPS and calibration diagnostics already in the plan. Aggregation weights and any scale normalisation are fixed using permitted training information or outcome-independent metadata before evaluation. Do not sum incomparable currency/unit scores without a declared normalisation.
+
+**Acceptance:** with alpha 0.2 and outcome 10, intervals [9,11] and [0,20] score 2 and 20 although both contain the observation. For outcome 15, [9,11] scores 42. Reject reversed bounds, invalid alpha and NaN; record empty/unbounded outputs explicitly, keeping their counts and any non-finite losses visible rather than silently dropping them. A scorer must not confuse percentage confidence 80 with alpha 0.2 or silently apply an additional weight. Match the declared scoring convention when using a reference library. [scoringutils formula and arguments](https://epiforecasts.io/scoringutils/reference/interval_score.html)
+
+An issued valid empty set misses every resolved outcome; it is not an abstention and has no ordered endpoints for this interval-score formula. A whole-line set contains each finite outcome but has infinite width/raw interval score. A point interval [a,a] is valid, has zero width and contains outcome a. Invalid attempts remain a separate count. Freeze ranking preconditions: this scalar-score ranking requires defined scores for all resolved issued outputs, retains infinite losses, and cannot admit a candidate by deleting undefined outputs. A different set-scoring method requires its own registered comparison. Test the lower-tail miss too: outcome 5 with [9,11] and alpha 0.2 scores 42.
+
+Homes: Chapters 17.2/18.4; capabilities 63, 91, 93; L15. A single low score is a correctness example, not evidence of distributional calibration or investment skill.
+
+### 35.3 Q03 — Separate selection from accuracy
+
+The forecast report has two distinct denominators: issuance fraction = forecasts issued / eligible opportunities, known at the deadline; interval inclusion = contained outcomes / resolved issued forecasts, known later under Q01. Selective risk is the specified mean loss on resolved issued forecasts. Report pending, unavailable and unresolvable outcomes separately. For each predeclared regime/horizon slice show both denominators; post hoc slices remain exploratory.
+
+For these metrics, issued means a valid forecast/set published by the deadline, including formal empty and whole-line sets under Q02. Invalid attempts do not enter the valid-issued denominator but remain in the full eligible count. Inclusion can be defined when the scalar loss is not; report that distinction. A mixed five-case fixture with one empty set, one whole-line set, one correct point interval, one abstention and one invalid attempt has valid issuance 3/5 and inclusion 2/3 on its resolved issued cases; it cannot pass this scalar-score ranking by retaining only the point interval.
+
+Fix rejection thresholds on calibration data. Compare candidates at registered comparable issuance levels and on common matured targets, reporting the size and composition of their intersection. Also evaluate the complete forecast-and-fallback policy on all resolvable eligible targets using a predeclared loss or utility definition. If abstention has no defined fallback score, report that limitation rather than assigning it zero loss. Correct abstention requires a reference predicate; distinguish it from missing, invalid, undelivered and indeterminate work.
+
+**Acceptance:** 80 calm hits and 20 stress misses give 80% overall inclusion but 0% in stress. If the system issues only the 80 calm forecasts, issuance is 80%; stress inclusion is undefined because none were issued. It must not be shown as 0% or 100% accuracy. An all-abstaining candidate cannot win a predictive leaderboard. Missingness and independent-block floors from Chapter 30 still govern comparisons.
+
+Homes: capabilities 61, 63, 77, 84, 90; L12/L18. Selective prediction supplies the risk–coverage framing, not a market guarantee. [Geifman and El-Yaniv](https://proceedings.mlr.press/v97/geifman19a.html)
+
+### 35.4 Q04 — State the guarantee and the feedback clock
+
+Each interval method has a `GuaranteeCard`: exact method/version, target, claim type (marginal, conditional, long-run or empirical), assumptions, calibration window, outcome-revelation order, update recursion, bounded/empty-set conventions and transformations. Name the relevant theorem when claiming a theoretical guarantee. Do not relabel marginal coverage as issuer-conditional coverage, or long-run average control as protection for the next stress episode.
+
+Adaptive conformal updates may only use labels available before the next forecast is frozen. Overlapping multi-year forecasts, delayed disclosures and restatements need horizon-specific reveal logs and independent replay. Clipping widths, dropping unbounded outputs, selecting favourable issuers or changing the update order can alter the guarantee; re-evaluate the resulting procedure. Failure to detect a violation of exchangeability does not establish exchangeability.
+
+**Acceptance:** delay a label beyond three subsequent forecasts; none of their calibration states may contain it. Introduce a regime shift and report rolling and subgroup outcomes without resetting away the failed history. Preserve an unbounded interval as unbounded; the report must show operational usability separately from formal inclusion. If the theorem does not cover the implemented delayed feedback, label results empirical-only until a suitable justification is reviewed.
+
+Homes: capability 63/93; Chapters 30.3/30.5; L15. The ACI paper's long-run result concerns its specified online process. [Gibbs and Candès](https://proceedings.neurips.cc/paper/2021/file/0d441de75945e5acbc865406fc9a2559-Paper.pdf), [MAPIE time-series tutorial](https://mapie.readthedocs.io/en/stable/generated/regression/1-quickstart/plot_ts-tutorial/)
+
+### 35.5 Q05 — Budget comparisons and prospective looks
+
+Register a `ClaimFamily` before score exposure: candidate ancestry, comparisons that could confer the same promotion or superiority claim, endpoints, horizons, slices, exclusions, hierarchy, error target, minimum meaningful effects, planned readouts and stopping/futility rules. Holm adjustment across criteria already exists in Chapter 18; this contract defines its family and timing. Renaming a candidate, restarting a worker or opening another season cannot erase exposure or reset a shared claim's budget.
+
+For a fixed finite family, valid marginal p-values can be Holm-adjusted under arbitrary cross-test dependence. Explicitly choose the method; a software default may implement something different. Uninformative claims remain non-rejections within the frozen family, using the predeclared conservative handling, rather than being removed to shrink it. Exploratory new slices do not retroactively enter confirmatory success.
+
+Use a fixed prospective readout by default. Early fixed-horizon looks are descriptive and recorded; if they influence development or selection, that prospective run becomes exploratory for the adapted claim. A passive dashboard is still a score exposure. Multiple inferential looks require a validated alpha-spending schedule across looks and claims, or an appropriate time-uniform procedure with documented assumptions. An alpha-spending schedule must have total allocation no greater than the registered family budget and valid tests at its permitted readouts. The joint control rule is reviewed before execution. Bounded Brier differences alone do not establish a conditional martingale null. Unsupported dependence or insufficient mature data yields an inconclusive result. The one-shot G6 holdout rule is unchanged.
+
+Persist the readout manifest and budget reservation before disclosure. A stable `(family, look, claim-manifest)` identity has one durable charge and immutable result receipt. A lost response, concurrent request or worker restart returns that receipt rather than creating another look or restoring spent allocation. Uncertain disclosure is conservatively treated as exposed until reconciled.
+
+**Acceptance:** raw p-values (0.01, 0.03, 0.04) in one frozen family have Holm-adjusted values (0.03, 0.06, 0.06); at 5% only the first passes. Two independent true-null tests each of size 5% have a 9.75% probability of at least one rejection; this illustrative calculation does not describe nested cumulative readouts. Test early score inspection, restarted monitors, late labels, missing endpoints, renamed descendants and an exhausted allocation.
+
+Safety suspension remains immediate and does not wait for inferential evidence. A statistical alert can open investigation; it does not itself authorise production promotion or changes to the constitution. Homes: Chapters 17, 18, 30.5; capabilities 51, 69, 70, 81; L12/L14. [Holm](https://www.jstor.org/stable/4615733), [statsmodels method choices](https://www.statsmodels.org/stable/generated/statsmodels.stats.multitest.multipletests.html), [Howard and colleagues](https://doi.org/10.1214/20-AOS1991)
+
+### 35.6 Q06 — Preserve dependence and require practical value
+
+Every comparison carries a `ComparisonContract`: paired forecast keys, common target mask, score direction, sampling unit, issuer/business-group links, temporal overlap, block design, minimum independent information, effect threshold, uncertainty method and resource constraints. Preserve cross-candidate pairing in resampling. Correlated issuers and overlapping horizons are not independent merely because their database rows differ. A library's default block length is not a justification. Where no credible sampling model supports inference, report a descriptive difference and its limitations.
+
+At multiple forecast deadlines, select the last eligible forecast at each registered deadline with weights declared in advance; account for their shared outcome at target/block level. Deterministic economic invariance uses exact or declared rounding comparisons. Stochastic reviewer equivalence needs replicate seeds, an equivalence margin and adequate precision; failure to find a significant difference is not proof of equivalence.
+
+Require both practical-effect and cost/resource gates. Define improvement as baseline loss minus challenger loss, with direction, null, margin and Q05-compatible uncertainty method registered before observation. A claim of improvement beyond delta requires its appropriate lower confidence bound to exceed delta; a point estimate alone cannot pass. Non-inferiority requires the corresponding lower bound to exceed the negative allowed margin. Inconclusive superiority establishes neither non-inferiority nor equivalence. Keep forecasting scores and money in their own units unless a separately justified utility model connects them. No arbitrary subtraction of API rupees from a Brier score. Identical-portfolio checks in L16 require identical flows, valuation times, corporate-action/dividend treatment and the stated gross/net basis.
+
+**Acceptance:** duplicate each original observation 100 times while retaining its identity and cluster membership; deduplication must prevent extra information or a narrower interval. Compare candidates with mismatched target dates: refuse the paired test. Repeat ten deadlines on one outcome: it remains one outcome cluster. Present a tiny statistically detectable benefit below the registered materiality floor: it fails that gate. A full policy may correctly end with no admitted challenger.
+
+Homes: capabilities 59, 70, 89–93; Chapters 17/18/30.5; L11/L12/L16. The existing SPA/Reality Check work can investigate paired loss and block-based implementations such as [arch StepM](https://arch.readthedocs.io/en/stable/multiple-comparison/generated/arch.bootstrap.StepM.html); an API's presence proves neither assumptions nor usefulness.
+
+### 35.7 Delivery and executable counterexamples
+
+Q01 precedes Q02/Q03. Q04 depends on immutable forecast/calibration histories and matured labels. Q05 precedes any confirmatory multi-candidate or repeated-look claim. Q06 depends on source identity, registered cohorts and independent labels. Add these as checks on existing tasks, preserving one active task and the existing invention limit.
+
+The original SQLite [evaluation fixture](proving/evaluation-counterexamples.sql) supplies eleven arithmetic counterexamples, each with an independent expected value and an intentionally faulty calculation. The [Proving Ground instructions](proving/README.md) rerun them. These examples validate scoring and denominator arithmetic only. They do not implement statistical procedures, establish real-market calibration or replace independent method review and prospective A0/A1 evidence.
+
+The source register reviews statsmodels, arch, MAPIE and scoringutils as candidates. Exact-release licences, transitive dependencies and notices remain admission gates. In particular, the inspected scoringutils dependency chain imports GPL-licensed scoringRules despite its own MIT label; keep code integration pending and use independently derived formulas meanwhile. No new dependency or production decision path is introduced by this revision.
+
+---
+
 ## Appendix A. Version History
+
+**Version 12.0, 5 December 2026.** ADR-074 adds six evaluation contracts and eleven executable synthetic counterexamples, informed by methodological papers and upstream projects.
 
 **Version 11.0, 5 December 2026.** ADR-073 integrates 33 books and five Berkshire primary writings through 18 acceptance contracts, with explicit reading-depth and rights records.
 
@@ -4428,6 +4523,7 @@ Short decision records. Each will become a full record in `docs/adr/` during Pha
 | ADR-065 | Performance follows the GIPS methods: time-weighted for SANJAYA and money-weighted for you, after costs and taxes, nominal and real, reproducible from the ledger | Honest, comparable numbers |
 | ADR-066 | Litigation data comes only from official publications and licensed providers, never through a CAPTCHA or against a site's terms | Lawful data only |
 | ADR-067 | The life ledger of your needs sets the reserve and the selling order; withdrawal rates come from Indian data, and a large new need goes through the Owner's Board | Never a forced seller |
+| ADR-074 | Observable evaluation claims and prospective monitoring | Explicit outcomes, denominators, guarantee scope and inferential admission contracts |
 | ADR-073 | Literature evidence and 18 testable integration contracts | Owner-requested book research with source depth, rights and independent validation requirements |
 | ADR-072 | Issuer economics and independent validation | Research gaps with executable design evidence |
 | ADR-071 | Autonomous operations with durable obligations and verified effects | Owner-requested continuous operation design |

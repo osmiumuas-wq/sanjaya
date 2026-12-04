@@ -2,7 +2,7 @@
 
 Two AI assistants build this project: **Claude** (Claude Code) and **ChatGPT** (Codex, or ordinary ChatGPT chat). They take turns on **one** shared task list. The work is never split into "Claude's part" and "ChatGPT's part": whoever is working continues exactly where the last one stopped, and either may be cut off at any moment by a usage limit. The owner decides who works next.
 
-The plan is `MASTER_PLAN.md` (version 11.0, 5 December 2026, amended by ADR-069 through ADR-073). Its short summary is `SANJAYA_BRIEFING_SHORT.md`. The plan is closed: it changes only through decision records in `docs/decisions/`.
+The plan is `MASTER_PLAN.md` (version 12.0, 5 December 2026, amended by ADR-069 through ADR-074). Its short summary is `SANJAYA_BRIEFING_SHORT.md`. The plan is closed: it changes only through decision records in `docs/decisions/`.
 
 ## At the start of every session
 

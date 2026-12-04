@@ -4,6 +4,8 @@ Work top to bottom. Tick a box only when the task's tests pass and it is committ
 
 ## Plan review
 
+- [x] P6 Evaluation research through ADR-074 and Chapter 35: five papers, four project references, six contracts and eleven executable synthetic checks. Production statistical methods and empirical validation remain open.
+
 - [x] P5 Investment literature integration through ADR-073 and Chapter 34: 33 books, five Berkshire primary writings, evidence-depth register and 18 acceptance contracts. Plan integration only; implementation tasks below remain open.
 
 - [x] P4 Research upgrade through ADR-072 and Chapter 33, capabilities 86–93, with three executable numerical counterexamples.
@@ -127,3 +129,14 @@ These checks extend existing tasks and capabilities under Chapter 34; they do no
 - [ ] L16 Gross/net/index-twin reconciliation, attribution and separate impairment labels (34.3).
 - [ ] L17 Out-of-support stress with unestimated probability; extends F64/M93 (34.3).
 - [ ] L18 Verified-outcome/freshness indicators, ambiguous-effect recovery and bounded model learning; extends the autonomy queue (34.4).
+
+## Evaluation integration checks
+
+Chapter 35 extends the existing evaluation and autonomy work. Q01 comes first; Q05 must precede any confirmatory comparison or repeated-look admission claim. Keep one active task. The synthetic SQL examples are design evidence, not completion of these integration checks.
+
+- [ ] Q01 Observable OutcomeContract, horizon/source/vintage typing and independent label checks; integrates M90/M91 and L12/L15 (35.1).
+- [ ] Q02 Raw interval scoring with both tails, units, weighting, empty/point/unbounded sets and ranking eligibility; extends capability 63 and L15 (35.2).
+- [ ] Q03 Issuance, inclusion and selective-risk denominators, matched issuance and full fallback-policy evaluation; includes empty slices and invalid attempts (35.3).
+- [ ] Q04 GuaranteeCard, delayed-feedback replay, horizon-specific calibration and transformation limits; extends F63/M93 (35.4).
+- [ ] Q05 Frozen claim families, full-vector Holm oracle, exposure ledger, prospective readouts and atomic budget receipts; test concurrent/retried/restarted disclosure before confirmatory use (35.5).
+- [ ] Q06 Paired targets, preserved dependence, duplicate/overlap tests, meaningful-effect uncertainty bounds and resource/non-inferiority gates; extends F70/M89–M93 (35.6).
