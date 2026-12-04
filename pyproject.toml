@@ -1,0 +1,53 @@
+[project]
+name = "sanjaya"
+version = "0.1.0"
+description = "SANJAYA: an autonomous, Buffett-style investing system for Indian equities. Personal software; not investment advice."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "pyright>=1.1.390",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sanjaya"]
+
+# Python 3.12 is pinned in .python-version (MASTER_PLAN.md 19.1).
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = ["third_party", "notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.pyright]
+pythonVersion = "3.12"
+include = ["src", "tests"]
+exclude = ["third_party", "notebooks", "**/__pycache__", ".venv"]
+extraPaths = ["src"]
+typeCheckingMode = "standard"
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers"
+markers = [
+    "timetravel: point-in-time and time-travel tests",
+    "dataquality: data-quality tests",
+    "slow: long-running tests",
+]

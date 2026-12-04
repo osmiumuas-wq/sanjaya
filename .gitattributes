@@ -1,0 +1,8 @@
+# One line ending for every agent and every operating system (Windows, WSL2, Codex).
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.pdf binary
+*.parquet binary
+*.duckdb binary

@@ -13,7 +13,7 @@ Work top to bottom. Tick a box only when the task's tests pass and it is committ
 
 Exit gate: at least 99.5% reconciliation with a second source, and point-in-time tests pass.
 
-- [ ] T0.1 Repository skeleton: `pyproject.toml` (uv, Python 3.12), `src/sanjaya/` packages, `tests/`, `config/`, `docs/decisions/`, ruff, pyright and pytest settings, `.env.example` (plan 19.2, 19.11).
+- [x] T0.1 Repository skeleton: `pyproject.toml` (uv, Python 3.12), `src/sanjaya/` packages, `tests/`, `config/`, `docs/decisions/`, ruff, pyright and pytest settings, `.env.example` (plan 19.2, 19.11).
 - [ ] T0.2 Development environment: WSL2 and Docker; `docker-compose.yml` with Postgres 17 and pgvector, Redis, MinIO and Dagster (plan 19.1, 19.6).
 - [ ] T0.3 Continuous integration: GitHub Actions running ruff, pyright and pytest (plan 19.1, 19.7).
 - [ ] T0.4 Secrets handling: settings loader, `.env` ignored by git, no secrets in logs (plan 19.9).
