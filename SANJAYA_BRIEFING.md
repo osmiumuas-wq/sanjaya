@@ -1,8 +1,10 @@
 # Project SANJAYA: complete briefing for discussion
 
-**Current amendment.** Read Chapter 30 of [MASTER_PLAN.md](MASTER_PLAN.md#30-evidence-driven-engineering-amendment) and [ADR-069](docs/decisions/ADR-069-evidence-driven-plan-upgrade.md) before using the historical reference below. Version 7.1 selects Valkey and local content-addressed storage, adds public and observed history modes, filing conflict fixtures, sealed evaluation cohorts, mature-target scoring, balanced paper accounting and measured recovery. The amended TASKS.md carries the build order.
+**Version 8.0 expansion.** [Chapter 31](MASTER_PLAN.md#31-frontier-capabilities-with-measurable-admission-gates) and [ADR-070](docs/decisions/ADR-070-frontier-capabilities.md) add sixteen capabilities, numbered 58–73, with counterexamples and delivery waves. They deepen evidence quality, decision sensitivity, correction handling, experimentation and operator control. Each capability must earn admission through registered tests.
 
-Master plan version 7.1, 4 December 2026. This briefing is drawn from the plan itself so that another AI, or a person, can review the project without reading the original 29 chapters and the Chapter 30 amendment. Part 1 is the core and can be pasted on its own. Part 2 is the complete reference: every list and table of the plan, copied from it.
+**Version 7.1 amendment.** Read Chapter 30 of [MASTER_PLAN.md](MASTER_PLAN.md#30-evidence-driven-engineering-amendment) and [ADR-069](docs/decisions/ADR-069-evidence-driven-plan-upgrade.md) before using the historical reference below. Version 7.1 selects Valkey and local content-addressed storage, adds public and observed history modes, filing conflict fixtures, sealed evaluation cohorts, mature-target scoring, balanced paper accounting and measured recovery. The amended TASKS.md carries the build order.
+
+Master plan version 8.0, 4 December 2026. This briefing is drawn from the plan itself so that another AI, or a person, can review the project without reading the original 29 chapters and the Chapter 30 amendment. Part 1 is the core and can be pasted on its own. Part 2 is the complete reference: every list and table of the plan, copied from it.
 
 ## Read this first
 

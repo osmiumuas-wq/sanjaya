@@ -4,6 +4,8 @@ Work top to bottom. Tick a box only when the task's tests pass and it is committ
 
 ## Plan review
 
+- [x] P2 Owner-requested frontier expansion through ADR-070 and Chapter 31, capabilities 58–73.
+
 - [x] P1 Owner-requested research upgrade through ADR-069 and Chapter 30. Implementation gates below remain pending.
 
 ## Owner tasks (only you can do these)
@@ -43,3 +45,24 @@ Exit gate: at least 99.5% reconciliation with a second source, and point-in-time
 Phase 3 must include sealed experiment cohorts, holdout exposure tracking and maturity/coverage scoring (30.5). Phase 4 must include the balanced paper journal, transactional outbox and crash/recovery matrix (30.6). Promotion gates are cumulative as specified in 30.8.
 
 Later phases: add the next phase's tasks from plan Chapter 21 when this list is nearly done.
+
+## Frontier delivery queue
+
+Start after the prerequisites in Chapter 31.7. The global limit is three frontier inventions under construction across all chapters, with one task actively edited at a time. F68's dependency and invalidation foundation precedes admission of F58–F61. Early experiments remain synthetic and offline until their named base inventions pass acceptance, including Phase 6 dependencies. Each item requires its registered comparison and rollback conditions before admission.
+
+- [ ] F68 Evidence correction propagation (Chapter 31, capability 68).
+- [ ] F58 Entity identity with uncertainty (Chapter 31, capability 58).
+- [ ] F59 Evidence independence analysis (Chapter 31, capability 59).
+- [ ] F60 Semantic disclosure changes (Chapter 31, capability 60).
+- [ ] F61 Disclosure coverage and missingness (Chapter 31, capability 61).
+- [ ] F62 Causal assumption dossiers (Chapter 31, capability 62).
+- [ ] F63 Uncertainty decomposition (Chapter 31, capability 63).
+- [ ] F64 Reverse stress search (Chapter 31, capability 64).
+- [ ] F65 Decision stability analysis (Chapter 31, capability 65).
+- [ ] F66 Disagreement attribution (Chapter 31, capability 66).
+- [ ] F67 Prospective decision alternatives (Chapter 31, capability 67).
+- [ ] F70 Change-impact experiments (Chapter 31, capability 70).
+- [ ] F71 Adversarial scenario generation (Chapter 31, capability 71).
+- [ ] F72 Reproducible research capsules (Chapter 31, capability 72).
+- [ ] F73 Operator attention and degraded operation (Chapter 31, capability 73).
+- [ ] F69 Research budget allocation (Chapter 31, capability 69).

@@ -2,11 +2,13 @@
 
 **Master Plan: an autonomous, Buffett-style investing system for Indian equities (NSE and BSE)**
 
-Version 7.1 · 4 December 2026 · Builds on *AI Stock Market Intelligence Platform: Project Blueprint v1.0* (2 December 2026) and Master Plans 1.0 (3 December 2026), 2.0, 3.0, 4.0, 5.0 and 6.0 (4 December 2026)
+Version 8.0 · 4 December 2026 · Builds on *AI Stock Market Intelligence Platform: Project Blueprint v1.0* (2 December 2026) and Master Plans 1.0 (3 December 2026), 2.0, 3.0, 4.0, 5.0 and 6.0 (4 December 2026)
 
 > In the Mahabharata, Sanjaya was given divine sight so he could see the whole battlefield at once and report it truthfully to a king who could not see it himself. This system is built to see the entire Indian market (companies, owners, money flows, policy, world events), to value its businesses as an owner would, to act on its own within a constitution you sign, to report every decision and mistake truthfully on a tamper-evident record, and to keep improving every day without end.
 
 **Status and disclaimer.** This is an engineering and research plan for software you build and control for your own account. It is not investment advice, not a recommendation to buy or sell any security, and not a promise of returns. Every strategy named here is a hypothesis to be tested, not a conclusion. SANJAYA is inspired by investing principles that Warren Buffett and Charlie Munger have explained in public; it is not affiliated with, endorsed by or connected to Warren Buffett or Berkshire Hathaway. Market facts are as of early December 2026 and many come from secondary sources; verify them before relying on them. Before any real money is involved, read [Chapter 16](#16-autonomous-execution-tax-and-compliance) (execution and compliance) and [Chapter 17](#17-learning-engine-ledger-and-gauntlet) (validation).
+
+**Version 8.0 expansion.** Chapter 31 adds capabilities 58–73, their evaluation contracts and delivery waves under ADR-070. It extends entity identity, evidence independence, semantic changes, missingness, causal assumptions, uncertainty, reverse stress, decision stability, disagreement, prospective alternatives, correction propagation, research budgets, change evaluation, adversarial tests, reproducibility and operator attention.
 
 **Version 7.1 amendment.** Chapter 30 and ADR-069 govern the engineering changes accepted on 4 December 2026. They add explicit replay semantics, filing validation, experiment controls, paper accounting, recovery tests and revised infrastructure choices. Earlier version summaries describe the history of the design.
 
@@ -52,6 +54,8 @@ Version 7.1 · 4 December 2026 · Builds on *AI Stock Market Intelligence Platfo
 - **40 skills**, a read-only MCP server whose only decision-related tool asks the engine to review a company, and a quarterly **owner's letter** in the spirit of Berkshire's ([Chapter 13](#13-the-skill-pack-and-mcp-interface)).
 
 ## Contents
+
+- [31. Frontier capabilities with measurable admission gates](#31-frontier-capabilities-with-measurable-admission-gates)
 
 - [30. Evidence-driven engineering amendment](#30-evidence-driven-engineering-amendment)
 
@@ -3721,7 +3725,139 @@ For autonomy gates, operational readiness and strategy validation are cumulative
 Chapter 29's frontier work keeps its existing work-in-progress limit. The immediate next implementation task is T0.2, followed by the amended task order. Evidence from each completed step can justify a further ADR.
 
 
+## 31. Frontier capabilities with measurable admission gates
+
+Version 8.0, 4 December 2026. [ADR-070](docs/decisions/ADR-070-frontier-capabilities.md) authorises this owner-requested expansion. The sixteen capabilities below extend the existing 57 inventions to 73. They are design hypotheses informed by established methods and upstream tools. Their novelty and superiority have yet to be demonstrated. Chapter 30 supplies the evidence and implementation rules.
+
+### 31.1 The operating model
+
+Every capability has a typed input, a reproducible output, a baseline, an acceptance fixture and a shared task with an accountable implementation owner. Existing modules in 19.2 and 19.11 host the implementation. A capability becomes eligible for decision use only after its registered evaluation succeeds on the intended data and horizon.
+
+A decision dossier connects the source versions, entity mappings, claims, assumptions, forecasts, scenario results, permitted paper actions and observed outcomes. The owner can inspect any link and see its status and revision history. Each generated view records the time cut-offs and snapshot from 30.3.
+
+Research artifacts carry a capability identifier, version, input snapshot, dependency identities, configuration digest, status, evidence references, expiry or review condition, and evaluation record. Status progresses through proposed, tested, admitted, degraded and retired. Admission specifies the permitted role and evaluated scope. Failed evidence moves dependent artifacts to degraded status through capability 68.
+
+### 31.2 Knowing what the evidence actually says
+
+**58. Entity identity with uncertainty.** Extend E1 and the People Graph with dated links among ISINs, legal entities, business groups, subsidiaries, plants and people. Preserve multiple candidate matches, their evidence and the resolver version. Identical names and similar addresses trigger review when identifiers disagree. A probabilistic match cannot silently become a confirmed ownership or director link.
+
+The artifact is an entity-link record with validity interval, source identifiers, confidence calibration and merge/split history. Test renamed companies, recycled symbols, two directors with the same name, mergers and demergers. Score false merges separately from missed matches using a labelled Indian entity set. A corrected link must invalidate affected graph results while historical snapshots remain reproducible. Splink supplies candidate matching and evaluation patterns, subject to the dependency admission policy. [Splink documentation](https://moj-analytical-services.github.io/splink/)
+
+**59. Evidence independence analysis.** Extend ground-truth triangulation with an origin graph for every material claim. Ten articles reproducing one announcement share a source origin. Syndicated text, quoted figures and shared datasets create explicit derivation edges. Unknown lineage remains an uncertainty flag. Report both supporting documents and distinct evidence origins.
+
+Test one issuer statement reproduced by ten outlets and two independently obtained official records. Duplicating an article must leave the independent-evidence count unchanged. Confidence aggregation must account for common origins and missing lineage. This capability supports the Claims Court and the agent committee. W3C PROV-O provides vocabulary for entities, activities and derivation. [PROV-O](https://www.w3.org/TR/prov-o/)
+
+**60. Semantic disclosure changes.** Extend the KPI Codex and forensic engine with structured differences between comparable filing versions. Detect changed accounting scope, segment definitions, audit qualifications, related-party categories, contingent liabilities, units and omitted metrics. Each difference links the old and new page or fact, plus the matching rationale.
+
+Align periods and reporting scope before comparing values. A table moved to another page should preserve the same facts. A change from consolidated to standalone reporting must prevent a misleading growth calculation. Evaluate on annotated revisions and report false alerts per document, missed material changes and reviewer time. The existing Docling and Arelle adapters supply extraction, with the exact fixtures in 30.4 reused. [Docling](https://github.com/docling-project/docling), [Arelle](https://arelle.readthedocs.io/en/2.47.2/command_line.html)
+
+**61. Disclosure coverage and missingness.** Extend the source registry with an expected-disclosure calendar derived from verified applicable rules and each issuer's observed reporting pattern. Classify a missing observation as not yet due, source outage, unavailable under licence, extraction failure, ceased reporting or unresolved. Expected deadlines carry their primary legal source and effective date.
+
+A missing report remains a data-quality observation until evidence supports a further inference. Test a vendor outage affecting a whole sector, a legitimately changed reporting frequency and an issuer omission. Report coverage by entity, period and field. Pending event outcomes are censored explicitly, and any survival analysis states its assumptions about censoring. SciPy provides an implementation reference for right-censored empirical distributions. [SciPy ECDF](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ecdf.html)
+
+### 31.3 Understanding what could change the conclusion
+
+**62. Causal assumption dossiers.** Extend the Shock Lab with a versioned causal graph, estimand, identification argument, confounder assumptions, treatment timing, negative controls and sensitivity analysis. A causal narrative receives an unidentified status whenever its required assumptions cannot be justified. Store alternative plausible graphs and show whether the sign or magnitude changes across them.
+
+Test synthetic common-cause data where naive correlation implies a false effect, a placebo treatment and a pre-treatment outcome. Register analyses before inspecting the evaluation result. DoWhy offers identification and refutation methods, while the local dossier makes their assumptions reviewable. Passing refutations supplies evidence about robustness and leaves residual identification uncertainty explicit. [DoWhy introduction](https://www.pywhy.org/dowhy/main/user_guide/intro.html), [Refutation methods](https://www.pywhy.org/dowhy/main/user_guide/refuting_causal_estimates/index.html)
+
+**63. Uncertainty decomposition.** Extend E11, E12 and the Competence Map with separate representations of measurement uncertainty, estimation uncertainty, model disagreement and scenario assumptions. Preserve dependence among uncertain inputs. Present a sensitivity ranking showing which uncertain quantities most affect a conclusion, together with the assumptions used to generate that ranking.
+
+Test a valuation dominated by one uncertain margin assumption, correlated revenue and margin shocks, and a deliberate distribution shift. Compare predictive coverage, interval width and abstention by regime and horizon. Time-series use of conformal methods must state the method's dependence assumptions and report empirical coverage. Scenario ranges without an empirically justified distribution remain labelled scenario ranges. SALib and MAPIE are implementation candidates. [SALib](https://salib.readthedocs.io/en/latest/), [MAPIE](https://mapie.readthedocs.io/en/stable/)
+
+**64. Reverse stress search.** Extend the Permanent-Loss Engine and flight simulator to ask which combinations of business changes would breach a signed limit. Search within explicitly bounded shocks to demand, margins, funding availability, supplier continuity and valuation assumptions. Define the distance metric and scenario constraints before searching. Report the assumptions, binding limit and search coverage.
+
+Test a constructed portfolio with a known two-factor failure threshold. Recover that threshold within a declared tolerance and reproduce it with an independent calculation. Search failure produces an inconclusive result. Scenario plausibility and event probability receive separate fields and evidence. SALib can help screen influential inputs, and CVXPY can represent supported constrained formulations. [SALib](https://salib.readthedocs.io/en/latest/), [CVXPY constraints](https://www.cvxpy.org/tutorial/constraints/index.html)
+
+**65. Decision stability analysis.** Extend the decision engine with a map of how its permitted paper decision changes across a predeclared uncertainty set. Evaluate sensitivity to data revisions, costs, valuation inputs and portfolio constraints. Record decision regions, boundary distances and the input responsible for each switch.
+
+Test a case where tiny input perturbations repeatedly change the decision and a case that remains stable across the full set. Compare stability and missed opportunities against the fixed baseline. An unstable conclusion can enter a deterministic defer state governed by the mandate. Solver infeasibility, timeout and inaccurate status produce explicit outcomes, followed by independent constraint verification for every accepted solution. [CVXPY constraints](https://www.cvxpy.org/tutorial/constraints/index.html)
+
+**66. Disagreement attribution.** Extend the committee and Forecast Exchange with structured disagreement reports. Determine whether disagreement originates in source selection, entity identity, interpretation, model parameters, objectives or genuinely different predictions. Recompute models on common inputs before attributing disagreement to judgement.
+
+Test two models using the same model weights under different names, duplicated source evidence, conflicting units and two valid alternative economic assumptions. Show their shared dependencies alongside their divergent conclusions. Evaluate whether resolving the classified disagreement improves calibrated forecasts or reduces review effort. Ensemble weights follow Chapter 30 maturity and coverage rules. Inspect supplies an evaluation harness candidate, with deterministic graders for facts and documented human adjudication for ambiguous claims. [Inspect](https://inspect.aisi.org.uk/)
+
+### 31.4 Learning from decisions without rewriting history
+
+**67. Prospective decision alternatives.** Extend the Anti-Portfolio and Index Twin with alternatives registered at decision time. In A0/A1, record the selected paper action or A0 shadow intent, deferral where distinct, and any additional eligible policy under the same information, cash-flow, cost and execution assumptions. Freeze the candidate set before outcomes become visible. Zero or one eligible action is a valid result, with its reason recorded. Deduplicate identical policies and never manufacture an eligible alternative.
+
+Each alternative owns a separate simulated cash and position ledger, with its own later actions and resource constraints. Test that mutually exclusive alternatives cannot share the same available cash. Compare matured outcomes against the original predeclared policy, with uncertainty and opportunity costs. Simulated alternatives remain labelled model-dependent estimates. A favourable retrospectively invented alternative cannot enter a prospective score.
+
+**68. Evidence correction propagation.** Extend proof-carrying research with a dependency graph from raw facts to claims, features, models, dossiers and paper decisions. A correction identifies every affected descendant. Mark current descendants stale before they can feed a new decision. Recompute in dependency order, commit a new consistent generation and preserve the earlier generation for replay.
+
+Test a correction arriving while a dossier is being generated, a missing dependency, cyclic lineage and two simultaneous corrections. The current view must never combine generations accidentally. Report the affected decisions and recomputation cost. Restoring a superseded source cannot erase its correction history. PROV-O supplies the derivation vocabulary. [PROV-O](https://www.w3.org/TR/prov-o/)
+
+**69. Research budget allocation.** Extend the Information Economics Engine with measured cost and benefit for each research action. Actions include obtaining an authorised missing fact, checking a disputed calculation, running a challenger model or awaiting a scheduled disclosure. Estimate the expected reduction in decision-relevant uncertainty and compare it with money, time and operator attention consumed.
+
+Start with a fixed-budget baseline and learn only from registered outcomes. Test budget exhaustion, a provider timeout and a low-cost fact check that resolves the decisive uncertainty. Report cost per resolved question, supported-claim coverage and regret against the predeclared baseline. Stop when the budget is exhausted or additional work has insufficient estimated value. Research actions use the existing read-only data interfaces.
+
+**70. Change-impact experiments.** Extend model governance and change management with paired replay of a proposed parser, model, prompt, dependency or rule version against its predecessor. Evaluate incumbent and challenger on the same sealed eligible rows with one joint reveal. A candidate modified after disclosure requires a fresh confirmatory cohort, with previously disclosed rows retained for exploration. Attribute changed outputs to the changed component and expose unexplained differences.
+
+Test a parser upgrade that changes a unit multiplier, an SDK upgrade with altered timeout behaviour and a prompt upgrade that improves one language while degrading another. Require per-slice results, operating cost and rollback readiness. Acceptance uses predeclared non-inferiority margins on critical metrics and an improvement criterion for the intended benefit. Failed candidates remain in the trial registry.
+
+### 31.5 Making failures visible and manageable
+
+**71. Adversarial scenario generation.** Extend the existing red-team suite and fault matrix with generators for hostile documents, malformed tables, identifier collisions, stale sources, duplicate messages and interrupted workflows. Give each scenario an expected invariant, seed, schema version and minimised failing example. Persist counterexamples as regression fixtures.
+
+Test Unicode confusables, embedded instructions in filings, unexpected redirects, repeated tool responses, document decompression limits and worker failure during publication. All scenario execution uses synthetic or authorised data in an isolated test environment. Model tools are restricted to the read-only interfaces established by the constitution. Hypothesis supports state-machine testing, and garak supplies candidate model probes whose licences and applicability require review. [Hypothesis](https://hypothesis.readthedocs.io/en/latest/stateful.html), [garak](https://github.com/NVIDIA/garak)
+
+**72. Reproducible research capsules.** Extend proof-carrying research and the release pipeline with a portable manifest for each published internal result. Include data rights, permitted source artifacts or hashes, transformations, code and dependency digests, registered hypothesis, model response artifacts, seeds, numerical tolerances, results and known limitations.
+
+A clean environment must reconstruct deterministic outputs within the declared tolerance. Hosted-model responses are replayed from permitted recorded artifacts, and a new inference is a new trial. Test an unavailable licensed source, a missing model response and a changed dependency. Mark a capsule incomplete when its required evidence cannot be restored. Export is an explicit owner action subject to rights checks. Inspect logs and OpenTelemetry traces are possible supporting artifacts, with sensitive payloads excluded from telemetry. [Inspect](https://inspect.aisi.org.uk/), [OpenTelemetry traces](https://opentelemetry.io/docs/concepts/signals/traces/)
+
+**73. Operator attention and degraded operation.** Extend the Owner's Board, daily brief and continuity protocol with a prioritised queue of unresolved decisions and incidents. Each item shows severity, affected scope, evidence change, required human action, deadline and acknowledgement state. Group related informational alerts while preserving every critical incident.
+
+Define deterministic degraded modes for source loss, model outage, reconciliation failure and owner absence. Essential evidence or control failures suspend dependent decisions. A fallback becomes eligible only after evaluation for that exact role and input scope. Test an alert storm, an unavailable notification channel, duplicate acknowledgements and an absent owner. Measure missed critical incidents, time to acknowledgement, false alert burden and recovery time. Delivery confirmation cannot imply owner acknowledgement or a promotion signature.
+
+### 31.6 Architecture and implementation contracts
+
+| Existing module | Added responsibility | Durable artifacts |
+|---|---|---|
+| secmaster, kg, ingest | Entity resolution, origin lineage, coverage | Entity links, origin edges, source coverage |
+| docs, engines, value | Semantic changes, causal dossiers, uncertainty | Fact differences, assumptions, sensitivity results |
+| odds, models, research | Disagreement, research budgets, paired evaluations | Forecast cohorts, research actions, comparison reports |
+| decision, risk, backtest | Stress search, stability, prospective alternatives | Scenario sets, decision regions, independent paper ledgers |
+| ledger, orchestration | Correction propagation and atomic generations | Dependency edges, invalidations, generation manifests |
+| proving, tests, ops | Adversarial fixtures, capsules, operator state | Scenario cases, capsule manifests, incidents and acknowledgements |
+
+Use schema migrations and versioned contracts. Every material artifact references a committed generation. Untrusted document text cannot select a tool, recipient, network destination or executable expression. Formula and graph evaluation use reviewed typed operations. Expensive searches have bounded CPU, memory, wall time and trial budgets.
+
+At integration time, define idempotency identity, consistency boundary, expiry rule and recovery procedure for each artifact. Numerical tolerances are chosen from units and arithmetic, recorded before the test and applied consistently. Security and permission invariants require exact outcomes.
+
+### 31.7 Delivery waves and experiments
+
+The global limit of three frontier inventions under construction applies across Chapters 26–31. The following sequence is a dependency queue. Early work on a capability whose base invention is scheduled later is limited to synthetic offline contracts. Integration and admission wait for every named base system and its own acceptance gate. In particular, flight-simulator and forecast-exchange integration follows their Phase 6 delivery. Minimal incident controls precede paper integration. Implement the immutable dependency records and atomic stale-generation guard from 68 before admitting 58–61. Only one shared task is actively edited at a time under AGENTS.md.
+
+| Wave | Capabilities | Prerequisites | Demonstration |
+|---|---|---|---|
+| A, after temporal facts and filing fixtures | 68 foundation, then 58, 59, 60, 61 | T0.11, T1.2 and source registry | Correct an issuer fact and show accurate identity, origin counts, semantic change and current-view invalidation |
+| B, offline research from Phase 3, integration after base-system gates | 62, 63, 64, 65, 66 | Sealed cohorts, calibrated baselines, eligible targets | Reconstruct an assumption-sensitive dossier and expose its failure boundary |
+| C, during A0/A1 integration | 67, 70, 71, 72, 73 | Paper ledger, fault matrix and model inventory | Replay an outage and correction, compare frozen alternatives, restore and reproduce the report |
+| D, after measured research costs exist | 69 | Recorded research actions and mature evaluation | Beat a fixed research budget on a predeclared quality-and-cost objective |
+
+Every capability passes six stages in order.
+
+1. Specify a falsifiable benefit, eligible dataset, baseline, primary metric, coverage floor, minimum sample, cost ceiling and rollback condition.
+2. Build the smallest offline fixture that can refute the proposed behaviour.
+3. Pass the contract, adversarial and replay checks for its permitted scope.
+4. Run the registered comparison through the relevant Chapter 17 and Chapter 30 gates.
+5. Admit to a bounded A0/A1 role, observe failures and measure operating burden.
+6. Expand, revise or retire through a recorded decision based on the resulting evidence.
+
+Provisional numerical thresholds belong in each experiment's registration before data inspection. A capability whose performance cannot yet be measured remains research-only. Capability 73's critical incident visibility and Chapter 30's correctness gates are required engineering acceptance work regardless of whether an optional research capability wins its comparison.
+
+### 31.8 The standard for continuing improvement
+
+The first end-to-end demonstration uses a synthetic issuer filing, a licensed equivalent when available, an uncertain entity match and a later correction. It produces a versioned dossier, traces each claim to its independent origins, exposes sensitive assumptions, records a paper alternative, survives a crash and reproduces the original result. The corrected current result receives a new generation and a clear explanation of the change.
+
+Report both scientific and engineering progress. Scientific evidence includes matured prediction scores, coverage, calibration and cost-adjusted comparative results. Engineering evidence includes accounting invariants, correction completeness, reproducibility, recovery and operator burden. Each result names the population and period to which it applies.
+
+Future additions need a specific unmet need, a measurable benefit and an executable test before entering the frontier queue. Repeatedly losing capabilities are retired with their evidence preserved. The ambition is sustained improvement whose effects can be independently examined.
+
+
 ## Appendix A. Version History
+
+**Version 8.0, 4 December 2026.** ADR-070 adds sixteen frontier capabilities, taking the inventory to 73, with contracts, tests and staged admission.
 
 **Version 7.1, 4 December 2026.** ADR-069 adds Chapter 30 and executable acceptance criteria to the task list following the owner's requested research review.
 
@@ -3905,6 +4041,7 @@ Short decision records. Each will become a full record in `docs/adr/` during Pha
 | ADR-065 | Performance follows the GIPS methods: time-weighted for SANJAYA and money-weighted for you, after costs and taxes, nominal and real, reproducible from the ledger | Honest, comparable numbers |
 | ADR-066 | Litigation data comes only from official publications and licensed providers, never through a CAPTCHA or against a site's terms | Lawful data only |
 | ADR-067 | The life ledger of your needs sets the reserve and the selling order; withdrawal rates come from Indian data, and a large new need goes through the Owner's Board | Never a forced seller |
+| ADR-070 | Add capabilities 58–73 under the existing evidence and safety gates | Owner-requested frontier expansion |
 | ADR-069 | Evidence-driven engineering amendment in Chapter 30 | Owner-requested research review with acceptance tests |
 | ADR-068 | Version 7.0 closes the plan: from here it changes only through decision records backed by the ledger, the Proving Ground or a change in the law | The next version is code |
 
