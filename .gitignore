@@ -1,0 +1,33 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Data and runtime output
+data/
+*.parquet
+*.duckdb
+logs/
+mlruns/
+
+# Tools and OS
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Local AI tool settings
+.claude/settings.local.json
