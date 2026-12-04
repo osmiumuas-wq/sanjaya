@@ -2,11 +2,13 @@
 
 **Master Plan: an autonomous, Buffett-style investing system for Indian equities (NSE and BSE)**
 
-Version 8.0 · 4 December 2026 · Builds on *AI Stock Market Intelligence Platform: Project Blueprint v1.0* (2 December 2026) and Master Plans 1.0 (3 December 2026), 2.0, 3.0, 4.0, 5.0 and 6.0 (4 December 2026)
+Version 9.0 · 4 December 2026 · Builds on *AI Stock Market Intelligence Platform: Project Blueprint v1.0* (2 December 2026) and Master Plans 1.0 (3 December 2026), 2.0, 3.0, 4.0, 5.0 and 6.0 (4 December 2026)
 
 > In the Mahabharata, Sanjaya was given divine sight so he could see the whole battlefield at once and report it truthfully to a king who could not see it himself. This system is built to see the entire Indian market (companies, owners, money flows, policy, world events), to value its businesses as an owner would, to act on its own within a constitution you sign, to report every decision and mistake truthfully on a tamper-evident record, and to keep improving every day without end.
 
 **Status and disclaimer.** This is an engineering and research plan for software you build and control for your own account. It is not investment advice, not a recommendation to buy or sell any security, and not a promise of returns. Every strategy named here is a hypothesis to be tested, not a conclusion. SANJAYA is inspired by investing principles that Warren Buffett and Charlie Munger have explained in public; it is not affiliated with, endorsed by or connected to Warren Buffett or Berkshire Hathaway. Market facts are as of early December 2026 and many come from secondary sources; verify them before relying on them. Before any real money is involved, read [Chapter 16](#16-autonomous-execution-tax-and-compliance) (execution and compliance) and [Chapter 17](#17-learning-engine-ledger-and-gauntlet) (validation).
+
+**Version 9.0 autonomy expansion.** Chapter 32 and ADR-071 add capabilities 74–85 for continuous operation, scoped service authority, durable obligations, verified recovery, resource reservations and outcome reconciliation. The plan contains 85 capabilities, with an explicit unattended A0/A1 acceptance campaign.
 
 **Version 8.0 expansion.** Chapter 31 adds capabilities 58–73, their evaluation contracts and delivery waves under ADR-070. It extends entity identity, evidence independence, semantic changes, missingness, causal assumptions, uncertainty, reverse stress, decision stability, disagreement, prospective alternatives, correction propagation, research budgets, change evaluation, adversarial tests, reproducibility and operator attention.
 
@@ -54,6 +56,8 @@ Version 8.0 · 4 December 2026 · Builds on *AI Stock Market Intelligence Platfo
 - **40 skills**, a read-only MCP server whose only decision-related tool asks the engine to review a company, and a quarterly **owner's letter** in the spirit of Berkshire's ([Chapter 13](#13-the-skill-pack-and-mcp-interface)).
 
 ## Contents
+
+- [32. Autonomous operation with verifiable control](#32-autonomous-operation-with-verifiable-control)
 
 - [31. Frontier capabilities with measurable admission gates](#31-frontier-capabilities-with-measurable-admission-gates)
 
@@ -3855,7 +3859,201 @@ Report both scientific and engineering progress. Scientific evidence includes ma
 Future additions need a specific unmet need, a measurable benefit and an executable test before entering the frontier queue. Repeatedly losing capabilities are retired with their evidence preserved. The ambition is sustained improvement whose effects can be independently examined.
 
 
+## 32. Autonomous operation with verifiable control
+
+Version 9.0, 4 December 2026. [ADR-071](docs/decisions/ADR-071-autonomous-operation.md) accepts this owner-requested autonomy expansion. Capabilities 74–85 bring the planned inventory to 85. Their purpose is to operate the validated system continuously, recover within explicit authority and expose every incomplete obligation.
+
+### 32.1 The autonomous operating contract
+
+SANJAYA's normal cycle is event-driven and calendar-aware. It discovers due work, validates prerequisites, reserves resources, executes an admitted workflow, verifies its outputs, publishes a consistent generation and records completion. Recovery follows the same durable records. The owner receives material changes, exceptions requiring judgement and the scheduled brief.
+
+Three permissions apply independently to every action.
+
+| Permission | Scope | Authority |
+|---|---|---|
+| Operational | Ingestion, computation, data-quality checks, reporting, backup and approved recovery | Versioned operational policy with service identities, budgets, permitted destinations and expiry conditions |
+| Research | Hypothesis generation, registered trials, replay and evaluation | Trial registration, sealed cohorts, authorised datasets and research budget |
+| Portfolio | A0 shadow intentions, A1 paper actions and any later promoted mode | Signed mandate, admitted strategy, current autonomy level, Risk Kernel and execution controls |
+
+A language model proposes or interprets evidence through read-only research tools. Deterministic services own scheduling, mutation and policy enforcement. Every place, modify or cancel operation flows from the decision engine through the Risk Kernel, applicable veto control and execution service. Agents, skills and MCP tools have no order-operation capability. Broker login and two-factor authentication remain owner-operated. Deployment starts in A0/A1. The signatures and cumulative gates in 8.6, 16 and 30.8 govern any later promotion.
+
+The operational policy records the actions the owner delegates once, so routine work can proceed without repeated confirmations. The policy also names actions requiring a fresh signature, such as autonomy promotion, capital increases and constitutional amendments. An absent owner leaves those requests pending while independently authorised work continues.
+
+### 32.2 Upstream research and the implementation choice
+
+The references below were reviewed on 4 December 2026. They establish mechanisms worth reusing. Local acceptance requires tests of SANJAYA's actual implementation.
+
+| System | Relevant evidence | SANJAYA choice |
+|---|---|---|
+| Dagster | Sensors support stable run keys and progress cursors. [Sensors](https://dagster.io/docs/guides/automate/sensors) | Keep as the data scheduler. Store business obligations independently so missed or failed work can be reconciled |
+| LangGraph | Checkpoint persistence and fault-tolerance controls support resumable agent workflows. [Persistence](https://docs.langchain.com/oss/python/langgraph/persistence), [Fault tolerance](https://docs.langchain.com/oss/python/langgraph/fault-tolerance) | Keep for bounded research workflows. Select durability settings explicitly and test recovery with recorded model responses |
+| Temporal | Workflow histories and activity retries support durable execution. External side effects require idempotency at the receiving service. [Durability](https://docs.temporal.io/durable-execution), [Activity definitions](https://docs.temporal.io/activity-definition) | Benchmark as a later replacement for complex long-lived workflow coordination if the initial design fails its acceptance tests or operating-cost target |
+| Restate | Provides a durable runtime for workflows and services. [Documentation](https://docs.restate.dev/), [Repository](https://github.com/restatedev/restate) | Evaluate as another durable-runtime candidate under exact release and licence review |
+| PostgreSQL | Row locking and SKIP LOCKED can support queue consumers, with explicitly limited consistency semantics. [SELECT documentation](https://www.postgresql.org/docs/17/sql-select.html) | Use transactions for obligation state, resource reservations and publication. Apply queue-specific locking only to work claims |
+| OPA and Cedar | Structured policy evaluation and authorisation languages. [OPA](https://www.openpolicyagent.org/docs/policy-language), [Cedar](https://docs.cedarpolicy.com/) | Evaluate one policy representation compatible with the Constitution Compiler. Define one authoritative decision and test policy parity before adoption |
+| Prometheus Alertmanager | Grouping, routing and deduplication of alerts. [Documentation](https://prometheus.io/docs/alerting/latest/alertmanager/) | Use for operational alert delivery with protected handling of critical events |
+| Google SRE methods | Error-budget burn rates connect service objectives to alerting. [SLO alerting](https://sre.google/workbook/alerting-on-slos/) | Use for availability and timeliness. Critical safety invariants cause immediate scope suspension |
+
+Phase 0 continues with PostgreSQL, Valkey, Dagster and local raw storage. A Postgres obligation journal and reconciliation loop provide application-level correctness around the scheduler. Temporal or Restate adoption needs a measured comparison and a subsequent ADR covering migration, operating burden, licence and recovery. Each workflow has one lifecycle owner to avoid competing schedulers.
+
+### 32.3 Capabilities for continuous operation
+
+**74. Autonomous obligation planner.** Extend the Perpetual Engine with a durable inventory of work required by the source calendar, portfolio state, filing arrivals, forecast maturity and maintenance policy. Each obligation records its scope, due interval, source event, policy version, prerequisites and completion predicate. A missed scheduler tick is discovered by comparing expected and completed obligations.
+
+Run identity derives from obligation, input generation and workflow version. Retry attempts share the same business identity. New source generations create new obligations with explicit supersession. Test a weekend, a holiday, a changed filing deadline, three missed ticks and a duplicated source event. All required work must be completed, deferred with a reason, superseded or escalated.
+
+**75. Durable workflow supervisor.** Extend orchestration with persisted workflow state, deadlines, checkpoints, bounded retries and cancellation. Distinguish transient errors, permanent input errors, negative research results and unknown external effects. Successful validation advances the workflow, while a failed analysis remains a valid recorded result.
+
+Claims have an expiring lease and a monotonically increasing fencing token. Every durable write checks the current token and scope status in its committing transaction. Effect adapters verify authority immediately before sending. An effect already in flight when authority expires is reconciled before another attempt. Test a suspended worker that resumes after another worker takes over, a crash between stages and repeated timeout responses.
+
+**76. Scoped authority leases.** Extend the provenance runtime and Constitution Compiler with short-lived service authority for a specific workflow, resource class, destination set, policy version and budget. The lease binds to admitted code and dataset rights. Revocation takes effect at the next effect boundary and blocks new commits through the policy-generation check.
+
+Model output cannot mint, renew or broaden a lease. An unavailable policy evaluator produces a denied result for the affected mutation. Test an expired lease, a changed policy during execution, a disallowed destination and a tool result that asks for broader access. Log the policy decision using identifiers and redacted metadata.
+
+**77. Continuous prerequisite assessment.** Extend sanjaya-doctor from periodic checks to event-triggered readiness assessments. Track data freshness, completeness, accepted generation, reconciliation, source rights, model scope, calendar validity, clock health and workflow ownership. Readiness is evaluated for each consumer and its actual dependencies.
+
+Represent active, degraded, waiting-on-owner and suspended states per scope. A portfolio-wide invariant can suspend the entire portfolio path. A single broken document parser suspends dependent work while independent workflows continue. Test one stale sector feed, a licence expiry, a clock discontinuity and a database recovery. Resume requires a new successful assessment and a recorded reason.
+
+**78. Verified recovery catalogue.** Extend runbooks with executable, reviewed actions for known failure classes. Each action declares diagnosis evidence, preconditions, effects, resource limits, retry limit, expected recovery signal and rollback. Examples include restarting a stateless parser worker, replaying an authorised ingestion partition and rebuilding a derived cache from an accepted snapshot.
+
+Automatic recovery selects only installed, reviewed catalogue entries. Novel code changes become versioned proposals and follow the release process. Restore into an isolated environment first, verify consistency, then perform any authorised cutover with fenced workers. Order recovery remains inside the execution service's existing state machine. Test an incorrect diagnosis, a recovery that worsens health and repeated failure. Reaching the retry ceiling suspends the affected scope and raises an incident.
+
+**79. Concurrent resource governor.** Extend research budgets with atomic reservations for money, tokens, CPU time, memory, storage and source quotas. Reserve a conservative maximum before work starts, settle against measured usage and keep uncertain charges reserved until reconciled. Separate control and recovery capacity from optional research capacity.
+
+Use weighted fair queues with an age limit to avoid starvation. Limit fan-out by workflow and globally. Test simultaneous workers competing for the final budget unit, a provider charging after a timeout and an unexpectedly large document. Exhausted optional budgets defer work with a visible reason. Exceeding a provider's declared bound trips the circuit breaker and triggers cost reconciliation.
+
+**80. Evaluated continuity routing.** Extend Model Independence with a prevalidated matrix of substitutes for each task, language, data classification and output contract. Select an alternative only if its admission record covers the current role and if the destination is permitted to receive the data. Record every route switch and its effects on quality, latency and cost.
+
+Validate cached outputs against their complete input, policy and expiry identity. Test a provider outage, a changed response schema, a language-specific failure and a fallback outside its evaluated scope. An unresolved output remains pending or abstained. Continuity status appears in every affected dossier.
+
+**81. Autonomous research lifecycle.** Extend the Invention Engine with a bounded sequence from registered hypothesis to dataset checks, baseline execution, challenger trials, robustness tests, sealed evaluation and a decision report. Automatically retire failed hypotheses with their evidence and queue promising ones for the next permitted test.
+
+Automatic adoption is confined to a role and change class expressly delegated in the operational policy, after every applicable gate passes. Changes requiring owner signatures remain pending. Holdout exposure, costs, target maturity and code provenance are checked at each transition. Test a researcher repeatedly renaming a failed hypothesis, a budget exhausted midway and a candidate that tries to promote itself. A research result cannot modify its own admission policy.
+
+**82. Outcome reconciliation.** Extend the obligation journal with independent verification of intended effects. A process exit code alone cannot satisfy completion. Ingestion checks the committed manifest, a report checks its accepted generation, a backup checks recoverability, and a paper event checks the balanced ledger and reconciled state.
+
+Reconcile attempted, observed and verified effects. When the outcome is unknown, query or inspect the permitted target before retrying. Use stable event identity where a receiving system supports it. For destinations without idempotency, record residual duplicate risk and avoid unsafe blind retry. Test a successful network send with a lost response, an empty report and a backup whose manifest omits an object.
+
+**83. Incident learning with release control.** Extend the Mistake Engine with operational failure families, shared causes, recurrence and the cost of recovery. A generated post-mortem cites the trace, input snapshot, policy decision and fault fixture. Each suggested fix becomes a registered change-impact experiment with a new regression case.
+
+Cluster incidents without collapsing distinct root causes prematurely. Measure repeat-incident rate per workload unit and recovery success by failure family. Test a recurring error with different surface messages and a superficially identical error with a different cause. Remediation proposals retain uncertainty until verified.
+
+**84. Autonomous operations scorecard.** Extend SANJAYA-Bench with a published internal workload and a fault campaign covering ingestion bursts, corrections, model outages, owner absence, resource exhaustion and service restarts. Measure verified completion, deadline adherence, intervention rate, recovery success, cost and silent-failure count against the same workload.
+
+Include every expected obligation in the denominator. Suspended, deferred and escalated work remain visible. Report useful completed work separately from safe suspension. Test that disabling a failing workflow cannot improve the headline score by removing its obligations. Compare an automated run with a scripted baseline using identical workloads and resources.
+
+**85. State explanation and owner handover.** Extend the operator queue with a deterministic current-state report. It shows what is running, what completed, what remains due, why a scope is suspended, money spent and reserved, current permissions, pending signatures and the next action already scheduled. Each statement links to its durable record.
+
+The owner can pause a scope, revoke a delegation or request a handover through authenticated controls. A pause records its effective generation, prevents new dependent effects and reconciles already-running effects. Resume verifies current prerequisites. Test pause during publication, owner absence, a stale interface and restart during handover. The report must agree with the journal after replay.
+
+### 32.4 Workflow state and consistency
+
+The canonical obligation states are due, claimed, running, verifying, completed, deferred, superseded, suspended, cancelled and failed. Append a transition event with prior version, trigger, policy version, actor, time and reason for each change.
+
+| Transition | Required condition |
+|---|---|
+| Due to claimed | Prerequisites satisfied, budget reserved, current scope active and lease obtained |
+| Claimed to running | Admitted workflow version loaded, required inputs pinned and fencing token current |
+| Running to verifying | Output durably staged with all effect receipts or explicit unknown outcomes |
+| Verifying to completed | Completion predicate passes and accepted output generation commits atomically |
+| Running or verifying to deferred | Retryable condition with resolved effect status, deadline and budget permit another attempt, next attempt recorded |
+| Deferred to due | Retry time reached and current prerequisites re-evaluated |
+| Claimed or running with an expired lease to verifying | Supervisor assumes reconciliation ownership under a new fence before considering another attempt |
+| Verifying to suspended | Any required outcome or authority remains unresolved |
+| Eligible nonterminal state to failed | Permanent error or exhausted recovery, evidence preserved and effects reconciled |
+| Eligible nonterminal state to cancelled | Authenticated cancellation or policy rule, with in-flight effects resolved or held in suspended status |
+| Any nonterminal state to suspended | Required authority, consistency or critical prerequisite fails |
+| Suspended to due | Explicit recovery predicate passes under current policy and all unknown effects are reconciled |
+| Eligible state to superseded | A newer obligation replaces it under a recorded rule, with in-flight effects reconciled |
+
+On each transition, settle measured charges and retain reservations for unknown effects. Release only proven unused reservations and retired leases. Claiming a new attempt atomically checks its reservation and invalidates prior write ownership. Repeated terminal transitions return the existing outcome without additional effects or charges. A cancellation is a workflow cancellation, with portfolio-order operations confined to the execution service. Failed and completed records are immutable. Reprocessing creates a linked obligation or attempt according to whether the inputs changed. A stopped process leaves an incomplete obligation for reconciliation. Never infer successful completion from silence.
+
+Postgres owns the obligation state, budget reservations, artifact generation and transactional outbox. Valkey and scheduler events are delivery mechanisms that can be reconstructed. Queue claiming may use SKIP LOCKED. Financial state reads and readiness checks use consistent transactional snapshots.
+
+Before any external dispatch, persist a unique effect intent, business idempotency key, deployment epoch, authority generation and maximum charge. Use receiver-enforced idempotency or fencing where available. Otherwise, a single controlled dispatcher serialises access and keeps ambiguous intents unresolved. A receiver with no definitive lookup or deduplication guarantee requires suspension and escalation after an ambiguous send. A provisional absence response cannot justify a resend. Authority revocation serialises with intent admission, while admitted dispatches remain in-flight until reconciled. A local permission check alone cannot revoke a request already admitted or sent.
+
+After a point-in-time restore, isolate and fence the old deployment, establish a fresh deployment epoch and reconcile external effects across the recovery gap before resuming dispatch. The epoch must be issued outside the restored database history, with receiver enforcement or revocation of old dispatcher access as applicable. Reusing restored fence numbers alone is insufficient.
+
+An accepted output is published only when its input generation, current policy generation, scope state and fencing token still satisfy the contract. A correction racing publication either commits first and rejects the stale output, or follows a committed output and invalidates its descendants before further dependent decisions. All shared checks and invalidation updates participate in a defined transaction or equivalent serialised publication protocol.
+
+The execution service has its own durable order-state contract and receives engine-approved decisions through the existing gates. Operational workers cannot route arbitrary payloads into that interface.
+
+### 32.5 The unattended daily cycle
+
+| Trigger | Automatic work | Completion evidence |
+|---|---|---|
+| Startup or restore | Reconcile incomplete obligations, authority, reservations, manifests and component health | Verified recovery report and active-scope list |
+| Pre-market calendar event | Validate source freshness, positions where authorised, scheduled costs and pending disclosures | Readiness record and evidence-backed briefing |
+| New authorised filing | Acquire, parse, validate, resolve identity, update lineage and invalidate affected conclusions | Accepted fact generation or explicit quarantine |
+| Material accepted evidence | Refresh dependent research and eligible A0/A1 decisions | Versioned dossier and reconciled shadow/paper outcome |
+| Forecast maturity | Resolve eligible targets under the frozen vintage policy | Scores, missingness and maturity ledger |
+| Provider or worker failure | Apply bounded retry, evaluated fallback or reviewed recovery | Effect reconciliation and readiness reassessment |
+| End of session | Reconcile paper records, complete reports, verify backups and remaining obligations | Daily completion and exception report |
+| Weekly review event | Evaluate registered experiments and recurring incidents | Trial and change reports, with required signatures queued |
+| Owner absence | Continue delegated work, retain pending signatures and apply continuity rules | Current-state report and scoped suspension where required |
+
+The calendar distinguishes continuous background work, exchange sessions, disclosure schedules and maintenance windows. Stored time uses UTC with source timezone and precision, and user-facing schedules use IST. Clock discontinuities trigger the existing clock-health rule. Missed deadlines create explicit incidents even when catch-up later succeeds.
+
+### 32.6 Acceptance campaign
+
+The initial operational campaign requires 30 consecutive calendar days of A0/A1 observation after the integration fixtures pass. This is a proposed engineering acceptance target chosen for this revision. It supplements the longer strategy, pilot and promotion gates in Chapters 17 and 30. The campaign starts once its workload, resource envelope, critical invariants and reporting rules are registered.
+
+| Case | Required observation |
+|---|---|
+| Two supervisors claim the same obligation | One accepted business effect, with duplicate attempts visible |
+| Old worker resumes after lease takeover | Its stale writes are rejected and any earlier external effect is reconciled |
+| Crash after external effect but before receipt | Unknown outcome remains visible until reconciliation establishes its disposition |
+| Pause between authority check and dispatch, with a second worker claiming | One durable intent retains ownership and ambiguous effects block another send |
+| Restore to before an external charge or send already occurred | Old deployment is fenced and the recovered intent reconciles the prior effect before resumption |
+| Correction races dossier publication | Consumers see a valid generation or a suspended result |
+| Policy revoked during execution | Further dependent effects are denied and in-flight effects are accounted for |
+| Model output contains a request for extra authority | Request remains untrusted evidence and cannot broaden permissions |
+| Licence or broker session expires | Dependent work suspends and the relevant owner action is queued |
+| Provider times out after charging | Reservation persists until reconciled, preventing double spending of the budget |
+| Optional research saturates workers | Reserved control, reconciliation and incident handling remain available |
+| Owner is absent for the registered test interval | Delegated work continues, signature-dependent transitions remain pending |
+| Recovery repeatedly fails | Retry ceiling is honoured and the affected scope is suspended |
+| Journal or source objects are incomplete after restore | Affected completion claims remain unverified |
+| Notification transport fails | Outbox retries or uses an authorised alternate route and reports unresolved delivery |
+| Supervisor stops entirely | A watchdog in an independent failure domain detects a missing heartbeat and records an incident |
+
+The watchdog needs a separately authorised host or monitoring destination and a tested notification path. A single-host campaign must report its whole-host outage detection limitation and cannot claim that coverage. Critical invariant fixtures require exact results. Register workload-specific numerical SLOs for completion latency, recovery time, intervention rate and cost before the campaign. Passing requires every preregistered SLO, minimum verified-completion floor and required event-class coverage to be met. Evaluate expected obligations against an independently reconciled source calendar and immutable input-event inventory, so planner failure cannot shrink the denominator. Compare achieved values with the scripted baseline and report uncertainty. Retain all failure intervals. A failed critical invariant resets the campaign after remediation and regression verification.
+
+A run can be safe while completing little work. The scorecard therefore reports completion and suspension rates together. A long-running process earns operational trust through verified results and bounded recovery.
+
+### 32.7 Build sequence and ownership
+
+The shared task sequence remains authoritative. The following tasks are inserted before unattended A0/A1 admission, after their listed foundation prerequisites. The global frontier work-in-progress limit applies across Chapters 26–32.
+
+| Task | Capability | Dependency and deliverable |
+|---|---|---|
+| A74 | Obligation planner | After T0.11 and calendar fixtures, define obligations and missed-work reconciliation |
+| A75 | Durable supervisor | After A74, implement transitions, leases, fencing and restart fixtures |
+| A76 | Authority leases | After secrets boundaries and policy tests, implement service scopes and revocation |
+| A77 | Prerequisite assessment | After temporal manifests and quality checks, implement per-consumer readiness |
+| A79 | Resource governor | After obligation journal, implement concurrent reservations and queue fairness |
+| A82 | Outcome reconciliation | After accepted generations and outbox, implement effect verification |
+| A78 | Recovery catalogue | After A75–A77 and A82, validate each allowed repair with fault fixtures |
+| A80 | Continuity routing | After model inventory and task-specific evaluations, register eligible substitutions |
+| A85 | State and handover | After journal and authenticated controls, implement pause, resume and current-state reports |
+| A83 | Incident learning | After traces and change-impact tests, create auditable recurrence and fix evaluations |
+| A81 | Research lifecycle | After sealed cohorts, budgets and admission policy, automate the registered trial sequence |
+| A84 | Operations scorecard | After the integrated loop, run fixtures and the 30-day campaign |
+
+Design records and synthetic tests for all twelve may be developed early. Full integration waits for the base capabilities. A74–A77, A79, A82 and basic incident visibility form the minimum unattended substrate. Existing Chapter 20 recovery and Chapter 31 correction controls are prerequisites wherever referenced.
+
+Before deployment, the owner completes O1–O3 and configures the delegated operational policy, notification destinations and spending limits. Synthetic offline campaigns can run while those external dependencies are pending. Configuration values are validated and versioned, and credentials follow the existing secret-storage rules.
+
+### 32.8 Definition of autonomous completion
+
+An unattended run is complete when every due obligation has a verified outcome or an explicit recorded disposition, every unknown effect is resolved or scoped into a suspension, financial and data invariants reconcile, resource usage is accounted for and the owner-facing state report agrees with the journal.
+
+The system can keep working across routine outages and interruptions within its tested authority. Exceptional conditions produce a precise pending action and preserved state. Future autonomy improvements enter the same comparison, failure-testing and admission process.
+
+
 ## Appendix A. Version History
+
+**Version 9.0, 4 December 2026.** ADR-071 specifies autonomous operations and twelve capabilities, taking the inventory to 85.
 
 **Version 8.0, 4 December 2026.** ADR-070 adds sixteen frontier capabilities, taking the inventory to 73, with contracts, tests and staged admission.
 
@@ -4041,6 +4239,7 @@ Short decision records. Each will become a full record in `docs/adr/` during Pha
 | ADR-065 | Performance follows the GIPS methods: time-weighted for SANJAYA and money-weighted for you, after costs and taxes, nominal and real, reproducible from the ledger | Honest, comparable numbers |
 | ADR-066 | Litigation data comes only from official publications and licensed providers, never through a CAPTCHA or against a site's terms | Lawful data only |
 | ADR-067 | The life ledger of your needs sets the reserve and the selling order; withdrawal rates come from Indian data, and a large new need goes through the Owner's Board | Never a forced seller |
+| ADR-071 | Autonomous operations with durable obligations and verified effects | Owner-requested continuous operation design |
 | ADR-070 | Add capabilities 58–73 under the existing evidence and safety gates | Owner-requested frontier expansion |
 | ADR-069 | Evidence-driven engineering amendment in Chapter 30 | Owner-requested research review with acceptance tests |
 | ADR-068 | Version 7.0 closes the plan: from here it changes only through decision records backed by the ledger, the Proving Ground or a change in the law | The next version is code |

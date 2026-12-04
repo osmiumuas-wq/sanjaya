@@ -4,6 +4,8 @@ Work top to bottom. Tick a box only when the task's tests pass and it is committ
 
 ## Plan review
 
+- [x] P3 Owner-requested autonomous operation design through ADR-071 and Chapter 32, capabilities 74–85.
+
 - [x] P2 Owner-requested frontier expansion through ADR-070 and Chapter 31, capabilities 58–73.
 
 - [x] P1 Owner-requested research upgrade through ADR-069 and Chapter 30. Implementation gates below remain pending.
@@ -45,6 +47,25 @@ Exit gate: at least 99.5% reconciliation with a second source, and point-in-time
 Phase 3 must include sealed experiment cohorts, holdout exposure tracking and maturity/coverage scoring (30.5). Phase 4 must include the balanced paper journal, transactional outbox and crash/recovery matrix (30.6). Promotion gates are cumulative as specified in 30.8.
 
 Later phases: add the next phase's tasks from plan Chapter 21 when this list is nearly done.
+
+## Autonomous operation delivery queue
+
+Schedule these tasks after their Chapter 32.7 prerequisites and before unattended A0/A1 admission. Early synthetic contracts may precede base-system delivery. Required base work from the frontier queue takes precedence over a blocked integration. Keep one active task and the global three-invention work-in-progress limit. O1–O3, configured delegation and budgets are required for external operation.
+
+- [ ] A74 Autonomous obligation planner (Chapter 32, capability 74).
+- [ ] A75 Durable workflow supervisor (Chapter 32, capability 75).
+- [ ] A76 Scoped authority leases (Chapter 32, capability 76).
+- [ ] A77 Continuous prerequisite assessment (Chapter 32, capability 77).
+- [ ] A79 Concurrent resource governor (Chapter 32, capability 79).
+- [ ] A82 Outcome reconciliation (Chapter 32, capability 82).
+- [ ] A78 Verified recovery catalogue (Chapter 32, capability 78).
+- [ ] A80 Evaluated continuity routing (Chapter 32, capability 80).
+- [ ] A85 State explanation and owner handover (Chapter 32, capability 85).
+- [ ] A83 Incident learning with release control (Chapter 32, capability 83).
+- [ ] A81 Autonomous research lifecycle (Chapter 32, capability 81).
+- [ ] A84 Autonomous operations scorecard (Chapter 32, capability 84).
+
+A84 requires integration fixtures, independent expected-work accounting, registered SLO and coverage floors, and 30 consecutive days of operational observation. All longer strategy and promotion gates continue to apply.
 
 ## Frontier delivery queue
 

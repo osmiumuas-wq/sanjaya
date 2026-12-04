@@ -1,16 +1,16 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 4 December 2026, by chatgpt (P2 frontier expansion finished)
+Last updated: 4 December 2026, by chatgpt (P3 autonomy design finished)
 
 ## Current task
 
-P1 and P2 owner-requested plan upgrades completed. T0.2 Development environment is next.
+P1–P3 owner-requested plan upgrades completed. T0.2 Development environment is next.
 
 ## Done
 
 - Shared workflow set up: `AGENTS.md` (rules), `HANDOFF.md` (this file), `TASKS.md` (task list), `RESUME_PROMPT.md` (prompts to paste), `.gitignore`.
-- The plan: `MASTER_PLAN.md`, version 8.0 with Chapters 30–31 and accepted ADR-069/ADR-070. Summaries: `SANJAYA_BRIEFING_SHORT.md` and `SANJAYA_BRIEFING.md`.
+- The plan: `MASTER_PLAN.md`, version 9.0 with Chapters 30–32 and accepted ADR-069/ADR-070/ADR-071. Summaries: `SANJAYA_BRIEFING_SHORT.md` and `SANJAYA_BRIEFING.md`.
 - Git repository on branch `main`; the commit identity is set for this repository only (the owner's astracad identity).
 - T0.1 Repository skeleton: `pyproject.toml` (uv; Python 3.12 pinned in `.python-version`; ruff, pyright and pytest settings); 28 packages under `src/sanjaya/` from plan 19.2 and 19.11, plus 5 ingest connectors, each with a docstring saying what it is for; top-level folders with READMEs; test families under `tests/`; a decision-record template in `docs/decisions/`; `.env.example` with no secrets and no setting for broker login secrets; `.gitattributes` (LF line endings for every agent); `README.md`.
 
@@ -18,13 +18,15 @@ P1 and P2 owner-requested plan upgrades completed. T0.2 Development environment 
 
 - P2 added sixteen frontier capabilities (58–73), primary-source references, typed artifacts, acceptance cases and staged delivery. Builder review corrected dependency timing, stale-generation guards, paired cohorts and empty alternative sets. Synced the HTML edition, briefings, task queue and plan references.
 
+- P3 added autonomous operational capabilities 74–85, obligation transitions, effect-intent and restore reconciliation, service authority, resource budgets and a registered 30-day observation campaign. Reviewed Dagster, LangGraph, Temporal, Restate, PostgreSQL, OPA, Cedar, Prometheus and SRE methods. Builder review fixed retry/terminal transitions, ambiguous dispatch, restore epochs and completion floors. Synced tasks, briefings and HTML.
+
 ## In progress
 
 Nothing.
 
 ## Next step
 
-Run `uv sync` to establish Python 3.12, then implement T0.2 using PostgreSQL 17 with pgvector, Valkey, Dagster and local content-addressed raw storage. Read Chapters 30–31 and ADR-069/ADR-070 first. Downloads were authorised by the owner's request to install what is needed. Test restart persistence and atomic object publication.
+Run `uv sync` to establish Python 3.12, then implement T0.2 using PostgreSQL 17 with pgvector, Valkey, Dagster and local content-addressed raw storage. Read Chapters 30–32 and ADR-069/ADR-070/ADR-071 first. Downloads were authorised by the owner's request to install what is needed. Test restart persistence and atomic object publication.
 
 ## Waiting on the owner
 
@@ -44,3 +46,5 @@ Run `uv sync` to establish Python 3.12, then implement T0.2 using PostgreSQL 17 
 - Chapter 30 acceptance fixtures are planned requirements and still need implementation. Exact dependency pins and a full primary-source market/regulatory audit remain T0.5 and T0.9 work.
 
 P2 verification also checked all sixteen capability IDs, their task entries, local document links and HTML amendment synchronisation. Existing tests passed on Python 3.14.7. The frontier capabilities are planned and await implementation and benchmark evidence.
+
+P3 verification checked twelve capability IDs, task entries, local links, HTML synchronisation and the corrected control contracts. Ruff and Pyright passed, and 51 existing tests passed on Python 3.14.7. New autonomy requirements await implementation and operational evidence. The 30-day campaign is an initial engineering target, cumulative with longer existing gates.
