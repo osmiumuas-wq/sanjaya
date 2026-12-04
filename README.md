@@ -2,8 +2,10 @@
 
 An autonomous, Buffett-style investing system for Indian equities (NSE and BSE), built for its owner's own account. It is not investment advice, and it is not affiliated with Warren Buffett or Berkshire Hathaway.
 
-- **The plan:** `MASTER_PLAN.md` (version 10.0, amended through ADR-069 through ADR-072); short summary in `SANJAYA_BRIEFING_SHORT.md`.
+- **The plan:** `MASTER_PLAN.md` (version 11.0, amended by ADR-069 through ADR-073); short summary in `SANJAYA_BRIEFING_SHORT.md`.
 - **How the AIs work on it:** `AGENTS.md` (rules), `HANDOFF.md` (where work stopped), `TASKS.md` (the task list), `RESUME_PROMPT.md` (prompts to paste).
+
+Literature sources and reading depth: [investment literature register](docs/research/investment-literature.md). Chapter 34 maps them to testable build contracts.
 
 ## Checks
 

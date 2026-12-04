@@ -1,16 +1,16 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 5 December 2026, by chatgpt (P4 modelling and validation upgrade finished)
+Last updated: 5 December 2026, by chatgpt (P5 investment literature integration finished)
 
 ## Current task
 
-P1–P4 owner-requested plan upgrades completed. T0.2 Development environment is next.
+P1–P5 owner-requested plan upgrades completed. T0.2 Development environment is next.
 
 ## Done
 
 - Shared workflow set up: `AGENTS.md` (rules), `HANDOFF.md` (this file), `TASKS.md` (task list), `RESUME_PROMPT.md` (prompts to paste), `.gitignore`.
-- The plan: `MASTER_PLAN.md`, version 10.0 with Chapters 30–33 and accepted ADR-069 through ADR-072. Summaries: `SANJAYA_BRIEFING_SHORT.md` and `SANJAYA_BRIEFING.md`.
+- The plan: `MASTER_PLAN.md`, version 11.0 with Chapters 30–34 and accepted ADR-069 through ADR-073. Summaries: `SANJAYA_BRIEFING_SHORT.md` and `SANJAYA_BRIEFING.md`.
 - Git repository on branch `main`; the commit identity is set for this repository only (the owner's astracad identity).
 - T0.1 Repository skeleton: `pyproject.toml` (uv; Python 3.12 pinned in `.python-version`; ruff, pyright and pytest settings); 28 packages under `src/sanjaya/` from plan 19.2 and 19.11, plus 5 ingest connectors, each with a docstring saying what it is for; top-level folders with READMEs; test families under `tests/`; a decision-record template in `docs/decisions/`; `.env.example` with no secrets and no setting for broker login secrets; `.gitattributes` (LF line endings for every agent); `README.md`.
 
@@ -22,13 +22,15 @@ P1–P4 owner-requested plan upgrades completed. T0.2 Development environment is
 
 - P4 added capabilities 86–93 covering issuer accounting, consolidation, per-share values, reference classes, competing outcomes, independent labels and simulation validation. Added proving/issuer-accounting-fixture.sql and executed three synthetic counterexamples. Builder review corrected finite-cohort bounds, secret seed commitments and dependence-preserving negative controls. Synced tasks, briefings and HTML.
 
+- P5 researched 33 books and five primary Berkshire writings. Added docs/research/investment-literature.md with author/editor attribution, source links and reading depth, Chapter 34 contracts L01–L18, ADR-073 and integration tasks. Synced MASTER_PLAN.html, curriculum links, both briefings and version references. The capability count stays 93. The contracts strengthen existing owner-economics, valuation, judgement, evaluation and autonomous-operation designs.
+
 ## In progress
 
 Nothing.
 
 ## Next step
 
-Run `uv sync` to establish Python 3.12, then implement T0.2 using PostgreSQL 17 with pgvector, Valkey, Dagster and local content-addressed raw storage. Read Chapters 30–33 and ADR-069 through ADR-072 first. Downloads were authorised by the owner's request to install what is needed. Test restart persistence and atomic object publication.
+Run `uv sync` to establish Python 3.12, then implement T0.2 using PostgreSQL 17 with pgvector, Valkey, Dagster and local content-addressed raw storage. Read Chapters 30–34 and ADR-069 through ADR-073 first. Literature checks L01–L18 attach to their existing implementation prerequisites; they are not a separate parallel build. Downloads were authorised by the owner's request to install what is needed. Test restart persistence and atomic object publication.
 
 ## Waiting on the owner
 
@@ -54,3 +56,7 @@ P3 verification checked twelve capability IDs, task entries, local links, HTML s
 P4 verification on 5 December 2026 passed Ruff, formatting, Pyright and 51 existing tests on Python 3.14.7. Eight capability IDs and task entries, local links and HTML corrections were checked. The three SQL examples matched independent constants and rejected all three intentionally faulty calculations. Full capabilities and empirical performance remain unimplemented/unverified.
 
 To rerun the SQL design evidence from the repository root, use Python's sqlite3 module to execute proving/issuer-accounting-fixture.sql and check each row: reference_value equals expected within 1e-9, and faulty_value differs by more than 1e-9. The fixture contains synthetic data only.
+
+P5 verification on 5 December 2026 passed Ruff, formatting (64 files), Pyright and all 51 existing tests on Python 3.14.7. Structural checks verified 38 source records (33 books plus five primary writings), all 18 contract/task mappings, six Chapter 34 sections, 31 local links and six illustrative arithmetic cases. HTML amendment/navigation/history and git diff --check passed. These checks validate documentation consistency and the unchanged skeleton, not the planned literature capabilities.
+
+P5 reading boundary: evidence ranges from selected primary passages to publisher/author overviews; B09 and B16 are discovery-only. No complete-book reading, exhaustive investor-library review or book corpus ingestion is claimed. Full method texts or separately documented derivations, independent reference implementations and empirical trials remain required. Three research agents supplied read-only findings; the requested second review pass hit their usage limit and did not complete. The parent performed the final local consistency review, corrected capability references and checked Berkshire PDF pagination. Further independent method review belongs to implementation admission.

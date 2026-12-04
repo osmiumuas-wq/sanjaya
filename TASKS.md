@@ -4,6 +4,8 @@ Work top to bottom. Tick a box only when the task's tests pass and it is committ
 
 ## Plan review
 
+- [x] P5 Investment literature integration through ADR-073 and Chapter 34: 33 books, five Berkshire primary writings, evidence-depth register and 18 acceptance contracts. Plan integration only; implementation tasks below remain open.
+
 - [x] P4 Research upgrade through ADR-072 and Chapter 33, capabilities 86–93, with three executable numerical counterexamples.
 
 - [x] P3 Owner-requested autonomous operation design through ADR-071 and Chapter 32, capabilities 74–85.
@@ -43,7 +45,7 @@ Exit gate: at least 99.5% reconciliation with a second source, and point-in-time
 - [ ] T1.1 Filings pipeline v0.
 - [ ] T1.2 XBRL results parser v0 for the Nifty 500. Pin taxonomy bundles, replay offline and test dimensions, units, nil/zero, duplicates and PDF/XBRL corrections (plan 30.4).
 - [ ] T1.3 The first annual reports parsed.
-- [ ] T1.4 The first point-in-time fundamentals and the Coffee Can screen.
+- [ ] T1.4 The first point-in-time fundamentals and the Coffee Can screen. Apply Chapter 34 L13: annual-condition, missing-filing and delisted-cohort fixtures; an average cannot substitute for each required year.
 - [ ] T1.5 Plugin skeleton with `sanjaya-stock360` v0.
 
 Phase 3 must include sealed experiment cohorts, holdout exposure tracking and maturity/coverage scoring (30.5). Phase 4 must include the balanced paper journal, transactional outbox and crash/recovery matrix (30.6). Promotion gates are cumulative as specified in 30.8.
@@ -102,3 +104,26 @@ Use the prerequisite order in Chapter 33.6. Independent labels and the minimal s
 - [ ] M89 Frozen reference classes (Chapter 33, capability 89).
 - [ ] M90 Competing outcomes and missing-outcome sensitivity (Chapter 33, capability 90).
 - [ ] M93 Simulator suitability by intended use (Chapter 33, capability 93).
+
+## Literature integration checks
+
+These checks extend existing tasks and capabilities under Chapter 34; they do not create a parallel build or increase the 93-capability inventory. Use the existing phase prerequisites and one active task. L01 comes first. Numerical methods need directly inspected lawful method text or a separately documented derivation, then an independent oracle. Completing a synthetic example alone does not complete the integration task. All empirical trials remain registered.
+
+- [ ] L01 Versioned LiteratureClaim, rights, provenance and source-depth checks; MethodDisagreement records; author/editor, unsupported-claim and untrusted-instruction fixtures (13, 25, 30.7, 34.1, 34.5).
+- [ ] L02 Owner-earnings interval and unavailable-maintenance fixtures, integrated with M86/E12 (34.2).
+- [ ] L03 Growth/reinvestment/cash consistency, with explicit sector and timing assumptions (34.2).
+- [ ] L04 Cash-flow and discount-rate basis checks, enterprise/equity bridge and inflation handling (34.2).
+- [ ] L05 Equity, cash-classification and diluted per-share reconciliations with clean controls; extends M86–M88 (34.2).
+- [ ] L06 Relevant-market boundaries and group exposure; unknown-denominator fixture (34.2).
+- [ ] L07 Thesis-driver-horizon trace, repricing invariance and adverse-evidence revision; extends F60/F65/F68 (34.2).
+- [ ] L08 Source/incentive dependence and authorised field-evidence tests; extends F59 and UPSI controls (34.2).
+- [ ] L09 Separate reported, intangible-adjusted, going-concern and liquidation scenarios (34.2).
+- [ ] L10 Multiple inverse-valuation solutions and observed-consensus provenance (34.2).
+- [ ] L11 Masked economic-equivalence, repeatability and independent accuracy checks; extends M91/M92 (34.3).
+- [ ] L12 Outcome-blinded process grades and common-deadline forecast revision scoring (34.3).
+- [ ] L13 Annual-screen, frozen-cohort, missingness and survivorship checks; T1.4/M89/M90 (34.3).
+- [ ] L14 Label-interval purge, embargo-boundary and training-only preprocessing fixtures (17, 30.5, 34.3).
+- [ ] L15 Rolling-origin forecasts with fixed simple baselines, matching horizons and maturity masks (34.3).
+- [ ] L16 Gross/net/index-twin reconciliation, attribution and separate impairment labels (34.3).
+- [ ] L17 Out-of-support stress with unestimated probability; extends F64/M93 (34.3).
+- [ ] L18 Verified-outcome/freshness indicators, ambiguous-effect recovery and bounded model learning; extends the autonomy queue (34.4).

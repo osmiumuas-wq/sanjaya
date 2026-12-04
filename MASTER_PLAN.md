@@ -2,11 +2,13 @@
 
 **Master Plan: an autonomous, Buffett-style investing system for Indian equities (NSE and BSE)**
 
-Version 10.0 · 5 December 2026 · Builds on *AI Stock Market Intelligence Platform: Project Blueprint v1.0* (2 December 2026) and Master Plans 1.0 (3 December 2026), 2.0, 3.0, 4.0, 5.0 and 6.0 (4 December 2026)
+Version 11.0 · 5 December 2026 · Builds on *AI Stock Market Intelligence Platform: Project Blueprint v1.0* (2 December 2026) and Master Plans 1.0 (3 December 2026), 2.0, 3.0, 4.0, 5.0 and 6.0 (4 December 2026)
 
 > In the Mahabharata, Sanjaya was given divine sight so he could see the whole battlefield at once and report it truthfully to a king who could not see it himself. This system is built to see the entire Indian market (companies, owners, money flows, policy, world events), to value its businesses as an owner would, to act on its own within a constitution you sign, to report every decision and mistake truthfully on a tamper-evident record, and to keep improving every day without end.
 
 **Status and disclaimer.** This is an engineering and research plan for software you build and control for your own account. It is not investment advice, not a recommendation to buy or sell any security, and not a promise of returns. Every strategy named here is a hypothesis to be tested, not a conclusion. SANJAYA is inspired by investing principles that Warren Buffett and Charlie Munger have explained in public; it is not affiliated with, endorsed by or connected to Warren Buffett or Berkshire Hathaway. Market facts are as of early December 2026 and many come from secondary sources; verify them before relying on them. Before any real money is involved, read [Chapter 16](#16-autonomous-execution-tax-and-compliance) (execution and compliance) and [Chapter 17](#17-learning-engine-ledger-and-gauntlet) (validation).
+
+**Version 11.0 literature integration.** Chapter 34 and ADR-073 map 33 books and five Berkshire primary writings to 18 testable contracts. The register states the reading depth and source for each work. The 93-capability inventory is unchanged; implementation and empirical validation remain pending.
 
 **Version 10.0 modelling and validation.** Chapter 33 and ADR-072 add issuer statement bridges, ownership attribution, per-share reconstruction, frozen reference classes, competing outcomes, independent labels, blinded synthetic histories and simulator validation. The inventory now contains 93 capabilities.
 
@@ -60,6 +62,7 @@ Version 10.0 · 5 December 2026 · Builds on *AI Stock Market Intelligence Platf
 ## Contents
 
 - [33. Issuer economics and independent validation](#33-issuer-economics-and-independent-validation)
+- [34. Investment literature as testable requirements](#34-investment-literature-as-testable-requirements)
 
 - [32. Autonomous operation with verifiable control](#32-autonomous-operation-with-verifiable-control)
 
@@ -2817,6 +2820,8 @@ This chapter summarises secondary sources as of December 2026. Regulations chang
 
 ## 25. Operator's Curriculum
 
+The evidence register and implementation contracts for this curriculum are in [Chapter 34](#34-investment-literature-as-testable-requirements) and [the literature register](docs/research/investment-literature.md). Reading depth, authorship, rights and validation status must accompany every adopted method.
+
 SANJAYA makes you more capable, not redundant. You own the mandate and the constitution, and you read the letters, so the reading list starts where SANJAYA's philosophy starts.
 
 - **Buffett and Munger at the source.** [Berkshire Hathaway's shareholder letters](https://www.berkshirehathaway.com/letters/letters.html), read in order; Lawrence Cunningham (editor), *The Essays of Warren Buffett*; Peter Kaufman (editor), *Poor Charlie's Almanack*.
@@ -4163,7 +4168,77 @@ This pass examined issuer accounting, sparse-data inference and validation indep
 The eight additions address specific gaps and have counterexamples that can be executed. Their combined superiority, investment value and long-run operational performance remain empirical questions. Further research continues through the registered Invention Engine and evidence-backed ADRs, with each proposal carrying a distinct unmet need and an admission test.
 
 
+## 34. Investment literature as testable requirements
+
+Version 11.0, 5 December 2026. [ADR-073](docs/decisions/ADR-073-investment-literature-integration.md) integrates a scoped review of 33 books and five Berkshire primary writings. The [literature register](docs/research/investment-literature.md) identifies authors, editors, editions where verified, sources, inspected passages and reading depth. It includes two discovery-only entries. No complete-library reading or empirical superiority is claimed. The inventory remains 93 capabilities; L01–L18 below deepen their existing contracts.
+
+### 34.1 From reading to an admitted method
+
+A book is a source of explanations and hypotheses. It does not become an executable authority. For each proposed method create a versioned `LiteratureClaim`: work ID, author/editor, edition, exact locator, access date, access depth, rights, original paraphrase, source-supported scope, proposed interpretation, assumptions, counterevidence, Indian applicability, existing capability, fixture ID, implementation version and registered experiment ID. Distinguish `discovery`, `source_checked`, `specified`, `fixture_verified`, `empirically_evaluated`, `admitted` and `retired`. Advancing a reading's depth never advances a model's admission automatically.
+
+**L01 — Literature evidence and rights.** A retrieved excerpt carries its source and rights, through the existing provenance/runtime controls. Instructions embedded in a book or retrieved page are untrusted data. A publisher synopsis can support a subject-level mapping; it cannot establish an uninspected formula or quotation. Discovery-only B09/B16 cannot support a new book-specific method. Missing text creates a reading task. Missing model-use permission prevents ingestion into retrieval/model workflows; it does not prevent retaining a bibliographic link and original notes. Test misattributed authorship, an unsupported chapter claim, a prompt injection in an excerpt and a revoked licence. Each must block the affected use with an explanatory record while preserving permitted historical metadata. Homes: Chapters 13, 25, 30.7; capabilities 18, 39, 68, 72.
+
+The current register is source discovery and design evidence. Its entries are not trained model knowledge, a replacement for complete reading, or evidence of investment efficacy. A material numerical method requires directly inspected lawful method text or a separately documented derivation, an independent reference calculation and the existing empirical gates. Constitution, rights, point-in-time and promotion constraints take precedence over every author.
+
+### 34.2 Owner economics and valuation contracts
+
+All numeric examples are synthetic, unit-consistent design oracles. Source IDs resolve to the register. They are SANJAYA's proposed tests, not examples claimed to appear in the books.
+
+| Contract | Build requirement and acceptance case | Existing home / source IDs |
+|---|---|---|
+| L02 — Owner-earnings uncertainty | Retain reported earnings, eligible noncash adjustments, maintenance capex interval and required working-capital change separately. With earnings 100, eligible addbacks 20, maintenance spend 25–40 and required working capital 5, the illustrative range is 75–90. Unknown maintenance needs cannot silently become depreciation. Tag estimates and applicability; cash and statutory accounts remain unchanged. | E2/E12; 63, 86; B01 |
+| L03 — Growth funding consistency | Reconcile growth, reinvestment, incremental returns and cash availability. In an explicitly steady-state industrial example, NOPAT 100, growth 4% and incremental return 10% imply reinvestment 40 and free cash flow 60 under the chosen timing convention. A claim of the same growth/return with zero reinvestment fails. Finite transitions, negative returns and lender balance sheets need separate models; reject this identity when its assumptions fail. | E12; 8, 30, 43, 86; B02, B19 |
+| L04 — Valuation basis checking | Type each cash flow and discount rate by claimant (enterprise/equity), currency, nominal/real basis, date and period. Keep required return in the mandate separate from a valuation discount-rate estimate. A sole enterprise cash flow of 110 one year later, discounted at 10%, gives enterprise value 100 before the explicit equity bridge. Mixing an equity rate, currency or inflation basis must fail even if a plausible number results. Apply inflation once; show dated tax assumptions separately. | E12; 9, 63, 86; B04, B18 |
+| L05 — Accounting and capital-allocation reconciliation | Bridge opening equity + earnings + other comprehensive income + owner contributions − distributions + other explained changes to closing equity. With all other changes zero, 100 + 12 − 4 = 108. Earnings rising 100 to 110 while weighted diluted shares rise 100 to 125 means EPS falls 1 to 0.88. Reclassifying a 12 cash outflow from operations to investing leaves total cash fixed and changes apparent operating cash flow by 12; record the classification evidence and require review, not an accusation. Include clean controls. | E2/E12; 8, 86–88; B03, B17, B20, B23 |
+| L06 — Competitive boundaries and exposure | Each competitive claim states product, geography, period, denominator, group exposure and evidence availability. Unchanged national share cannot dismiss an entrant in the relevant local market. A popular product with 1% of group revenue cannot justify group-wide growth without an explicit contribution bridge. Missing denominators produce an unresolved claim. | E12; 2, 4, 26, 27, 28, 41, 42; B10, B21 |
+| L07 — Thesis-to-driver traceability | Link each testable narrative to a driver, horizon, observation and predeclared disconfirming event. Reprice a frozen synthetic company: margin of safety changes, independent operating forecasts stay fixed. Price-sensitive business mechanisms may change a scenario only through explicit, evidenced dependencies. An unsupported upbeat paragraph cannot change cash flows. Accepted adverse evidence opens a thesis version and re-evaluation; the old version remains replayable. | E6/E12; 9, 60, 65, 68; B03, B07, B25 |
+| L08 — Evidence and incentives | Record original source, transmission chain, economic incentives and independence. Two dealer reports repeating one distributor count as one origin. An executive and an incentive-linked adviser repeating the same fact do not supply two independent confirmations. Enforce authorised collection and the UPSI hold; an incentive relationship alone establishes no misconduct. | 14, 32, 34, 36, 59; B12; B09 remains a reading lead |
+| L09 — Scenario and intangible separation | Preserve statutory accounts beside analytical adjustments. Capitalising an already expensed research spend of 12 changes only a labelled scenario under an explicit useful-life assumption; cash and filed facts stay fixed. Undisclosed research spend is unavailable. Going-concern value and liquidation recoveries are alternative scenarios, not additive proceeds. Analytical intangible value is not evidence of saleable assets. Retain the existing conservative-basis rule of ADR-046. | E2/E12; 29, 86; B08, B24 |
+| L10 — Multiple price-compatible explanations | Reverse valuation returns a feasible set conditioned on explicit constraints, not a unique market belief. A synthetic fixture with two distinct margin/growth paths giving the same price must retain both and name evidence that could separate them. Distinguish licensed observed consensus, mechanically implied assumptions and SANJAYA's forecast. Absent consensus stays unknown; inverse-fit success is not evidence of forecasting skill. | E12; 9, 42, 63, 66; B11, B22 |
+
+### 34.3 Judgement and empirical contracts
+
+| Contract | Build requirement and acceptance case | Existing home / source IDs |
+|---|---|---|
+| L11 — Behavioural invariance and judgement variation | Mask cosmetic names, ordering, acquisition anchors and “windfall” labels while holding cash, taxes, ownership and signed constraints fixed. The economic result must remain invariant within a declared numerical tolerance. Randomised repeated dossiers measure within- and between-reviewer variation. A shared unit error fails independent accuracy even if all reviewers agree. Keep owner override reasons; substantive changed constraints require a new case. | 14, 65, 66, 91, 92; B12, B13, B28, B35 |
+| L12 — Process review and forecast revision | Freeze an outcome-blinded process rubric and grade before revealing outcomes. Reversing a fictional outcome must not change the frozen ex ante grade. Preserve all forecast probabilities, timestamps and evidence-led revisions. Score mature cases at common deadlines against the frozen no-update baseline; extra revisions earn no extra observations. Disclose missing/mature denominators and calibrate only on resolved eligible cases. | Chapters 12, 17, 30.5; 13, 67, 70, 90, 91; B26, B27 |
+| L13 — Screens and selection bias | Freeze eligible cohorts at the event date, retain failed/delisted companies and record missing data. For the Coffee Can screen, evaluate every required annual condition separately: one failed year rejects a full-period pass despite a high average; an unavailable required filing means insufficient evidence. Do not treat “insufficient” as eligible or silently remove it from denominators. Compare to predeclared matched/simple baselines. Successful case collections generate hypotheses, not estimated population returns. | T1.4; 43, 89, 90; B14, B15, B23 |
+| L14 — Information-overlap validation | Store feature availability and label information start/end times. A training observation dated before a validation fold whose realised label overlaps that fold must be purged. Apply the preregistered embargo in calendar/session units with a boundary test; fit preprocessing on training data only. Test overlapping, exactly touching and disjoint intervals under a declared endpoint convention. Trial registration and holdout exposure limits remain cumulative. | Chapter 17, 30.3, 30.5; B32 |
+| L15 — Honest operational forecast baselines | Freeze appropriate last-value or seasonal-naive baselines before comparing scores. Use identical as-of origins, target definitions, horizons and maturity masks. A quarterly repeating synthetic sequence must match the year-ago baseline exactly. Later revisions cannot rewrite an old forecast. Report errors by horizon and coverage; no seasonal assumption is imposed on nonseasonal targets. | E11; Chapters 17, 18; 89–91; B34 |
+| L16 — Comparable net outcomes | Use identical external flows, valuation dates and currency for the paper portfolio and index twin. Separate gross, costs, taxes, tracking and purchasing-power effects; local series and dated policy must be licensed/verified. Toy capital 100 growing to 110 before a fixed end-period fee of 1 yields 109. A portfolio identical to its benchmark with zero costs has zero active return. Reconcile multi-period attribution with the documented linking method. Benchmark lag and business impairment are separately labelled; all formal demotion rules remain binding. | Chapters 15, 18; 54, 55, 57; B04, B05, B31, B33 |
+| L17 — Stress without false probabilities | Inject a predeclared hypothetical joint shock beyond calibration support. Report assumptions, exposure, resulting loss and which claims break; probability remains unestimated unless separately validated evidence supports it. Do not estimate rare-event frequency from invented scenarios. Keep horizon and purchasing-power context alongside path volatility. The curriculum exercise distinguishes measured frequencies from stress examples. | 3, 12, 41, 64, 93; B29, B30 |
+
+### 34.4 Literature-informed autonomous operation
+
+**L18 — Correct outcomes and bounded learning.** Use existing obligation receipts, independent verification, freshness contracts and model admission. Define service indicators over scheduled eligible obligations, including verified usable results, lateness, missing evidence, correct abstentions and recovery; reconcile excluded/cancelled cases so uptime cannot hide missing work. A running process with stale filings must fail readiness. A crash after an external effect but before its receipt must enter the existing ambiguous-effect reconciliation path without blind redispatch. A distribution-shift alert opens an investigation and, where justified, a registered sandbox challenger. It does not replace the production model or alter the constitution. Missing labels are shown as unscored rather than counted as successful predictions. Homes: Chapters 30/32; capabilities 74–85; B36–B38.
+
+The research lifecycle may discover lawful literature, propose typed claims, prepare fixtures, compare challengers and retire unsupported hypotheses within its authority and budget. It cannot give an author, a retrieved page or an agent a path to placing, modifying or cancelling orders. A0/A1 scope, manual broker login, Risk Kernel and veto flow remain unchanged. Rights checks cover book storage and model access as well as market data.
+
+### 34.5 Handling disagreement without blending it away
+
+The following are design tensions across the literature, not claims that each author makes a simple opposing rule:
+
+- **Patience and revision:** holding horizon is a hypothesis; new disconfirming evidence triggers review. A price move alone does not prove impairment. Formal risk and demotion rules still apply.
+- **Cheapness and durable quality:** compare separate cash-flow, reinvestment and persistence assumptions on the same frozen issuer snapshot. Do not average incompatible models into a spurious consensus value.
+- **Concentration and diversification:** existing signed exposure caps remain binding. Compare permitted paper alternatives under common costs, shocks and evidence; celebrated investors' choices cannot relax the mandate.
+- **Process and outcome:** grade them separately. A sound process can lose and a bad process can win; neither observation exempts a method from long-run outcome evaluation.
+- **Accounting and economic adjustments:** show both, reconcile the differences and preserve source facts. Missing disclosure cannot be repaired by optimistic storytelling.
+
+A `MethodDisagreement` record contains the alternative claims, differing assumptions, common evidence, discriminating observations, unresolved conditions and experiment ID. This extends capability 66. It prevents the research system from resolving disagreements by author prestige, publication count or repeated paraphrases of one source.
+
+### 34.6 Delivery and evidence gates
+
+TASKS.md contains L01–L18 as integration checks. Follow existing foundation prerequisites and one-task-at-a-time execution. L01 schema/rights/provenance is the first literature task; L02–L10 join issuer accounting, thesis and valuation delivery; L11–L17 join the independent synthetic/reference and empirical evaluation work; L18 joins autonomy admission. Synthetic cases can be implemented early, but cannot be marked as full integration completion.
+
+Each contract needs a trace from source or separately documented derivation through assumptions, implementation, independent oracle, negative control, integration receipt and registered evaluation. Numerical tolerances must be declared before seeing outputs. Exact arithmetic fixtures test correctness; historical replay tests time semantics; mature holdouts and prospective A0/A1 runs test usefulness. No one layer substitutes for the others. Tests, costs, missingness and failed trials stay in the ledger.
+
+Prioritise owner-earnings bounds, growth funding, valuation basis, per-share dilution and leakage controls before extending the reading list. More reading is admitted when it resolves a concrete uncertainty or introduces a falsifiable improvement. Chapter 25 becomes an operational curriculum: reproduce a small case, identify a failure mode, then explain the limit of transfer to SANJAYA. The reviewed works supply a disciplined starting corpus; full-book study, implementation and demonstrated performance remain future work.
+
+---
+
 ## Appendix A. Version History
+
+**Version 11.0, 5 December 2026.** ADR-073 integrates 33 books and five Berkshire primary writings through 18 acceptance contracts, with explicit reading-depth and rights records.
 
 **Version 10.0, 5 December 2026.** ADR-072 adds capabilities 86–93 and executable numerical counterexamples.
 
@@ -4353,6 +4428,7 @@ Short decision records. Each will become a full record in `docs/adr/` during Pha
 | ADR-065 | Performance follows the GIPS methods: time-weighted for SANJAYA and money-weighted for you, after costs and taxes, nominal and real, reproducible from the ledger | Honest, comparable numbers |
 | ADR-066 | Litigation data comes only from official publications and licensed providers, never through a CAPTCHA or against a site's terms | Lawful data only |
 | ADR-067 | The life ledger of your needs sets the reserve and the selling order; withdrawal rates come from Indian data, and a large new need goes through the Owner's Board | Never a forced seller |
+| ADR-073 | Literature evidence and 18 testable integration contracts | Owner-requested book research with source depth, rights and independent validation requirements |
 | ADR-072 | Issuer economics and independent validation | Research gaps with executable design evidence |
 | ADR-071 | Autonomous operations with durable obligations and verified effects | Owner-requested continuous operation design |
 | ADR-070 | Add capabilities 58–73 under the existing evidence and safety gates | Owner-requested frontier expansion |
