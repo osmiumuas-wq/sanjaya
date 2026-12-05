@@ -1,7 +1,7 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 5 December 2026, by antigravity (T1.2 offline XBRL results parser v0 and Chapter 30.4 tests)
+Last updated: 5 December 2026, by antigravity (T1.3 offline annual report parser, CARO/note extractor and risk diff)
 
 ## Current task
 
@@ -9,7 +9,9 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## Done
 
-- T1.2 offline XBRL results parser v0: added `src/sanjaya/ingest/exchange/xbrl.py` (`TaxonomyBundle` with SHA-256 pinning, `DEFAULT_IND_AS_BUNDLE`, `parse_xbrl_results`, `check_income_consistency`, `reconcile_xbrl_and_pdf_assertions`, `accept_xbrl_results`, `PdfAssertion`) and `tests/unit/test_xbrl.py` (`6` tests). Parses standard-library XML with explicit `DOCTYPE`/`ENTITY` rejection (no un-admitted dependency changes under T0.5), preserves entity/period spans (`quarter`, `half_year`, `nine_months`, `annual`, `instant`), explicit and typed dimensions, divided units (`INR/shares`), `scale` and `decimals` rounding tolerances, distinguishes `0` from `xsi:nil="true"`, quarantines conflicting duplicate facts and Carraro cross-format XBRL/PDF mismatches in `TimeMachine`, and restores clean visibility on corrective supersession. Nifty 500 production taxonomy files and live filings still await exchange data supply (`O1`).
+- T1.3 offline annual report parser v0: added `src/sanjaya/ingest/exchange/annual_report.py` (`PageText`, `segment_annual_report`, `parse_annual_report`, `diff_risk_sections`, `score_gold_annotation`, `accept_annual_report`) and `tests/unit/test_annual_report.py` (`3` tests). Implements E6 section localisation (MD&A, Auditor's Report, RPT, Contingent Liabilities, Risk Factors), auditor opinion & CARO clause extraction, cross-year changed unit normalisation (`units`/`thousands`/`lakhs`/`crores` -> INR), YoY risk-clause diff, Chapter 30.4 gold scoring (agreement, page localisation, coverage, abstention), and quarantine on adverse/disclaimer opinions. Runs cleanly without admitting `docling` (`T0.5`); live PDF/OCR ingestion awaits `docling` disposition and real annual reports.
+
+- T1.2 offline XBRL results parser v0: added `src/sanjaya/ingest/exchange/xbrl.py` (`TaxonomyBundle` with SHA-256 pinning, `DEFAULT_IND_AS_BUNDLE`, `parse_xbrl_results`, `check_income_consistency`, `reconcile_xbrl_and_pdf_assertions`, `accept_xbrl_results`, `PdfAssertion`) and `tests/unit/test_xbrl.py` (`5` tests). Parses standard-library XML with explicit `DOCTYPE`/`ENTITY` rejection (no un-admitted dependency changes under T0.5), preserves entity/period spans (`quarter`, `half_year`, `nine_months`, `annual`, `instant`), explicit and typed dimensions, divided units (`INR/shares`), `scale` and `decimals` rounding tolerances, distinguishes `0` from `xsi:nil="true"`, quarantines conflicting duplicate facts and Carraro cross-format XBRL/PDF mismatches in `TimeMachine`, and restores clean visibility on corrective supersession. Nifty 500 production taxonomy files and live filings still await exchange data supply (`O1`).
 
 - T1.1 offline corporate filings pipeline v0: added `src/sanjaya/ingest/exchange/filings.py` (`FilingMetadata`, `archive_filing`, `restore_filing`, `accept_filing`, `is_red_flag_category`, `detect_filing_discrepancy`, `check_filing_discrepancies`) and `tests/unit/test_filings.py` (`5` tests). Archives raw filings and receipts via `ObjectStore`, validates `SecurityMaster` ISIN/exchange identity, enforces `observed_at >= disseminated_at`, flags forensic red-flag categories (`auditor_change`, `regulatory_order`, `pledge`, `credit_rating`), quarantines conflicting filings from `TimeMachine.as_of(..., mode="public")` (`quality="ambiguous"`, `known_at=None`) while preserving `disseminated_at` in `fact_payload`, and reproduces the Chapter 30.4 Carraro cross-format audited/unaudited conflict and corrective supersession fixture. Aligned `config/postgres-init.sql` `timemachine.source_versions.quality` constraint (`'exact'`, `'bounded'`, `'ambiguous'`) with `src/sanjaya/time_machine.py`. Live exchange announcement feed connectors remain unimplemented.
 
@@ -107,7 +109,7 @@ T0.12 is complete. T0.14's source-independent reconciliation core (`src/sanjaya/
 
 ## Next step
 
-While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), continue building non-data-blocked offline software from `TASKS.md` in order: next is **`T1.3` / `T1.4` (point-in-time fundamentals and Coffee Can screen with Chapter 34 `L13` annual-condition, missing-filing and delisted-cohort checks)** followed by **`T1.5` (`sanjaya-stock360` v0)**. Keep pure Python / repo dependencies cleanly under `pyproject.toml` without adding un-admitted libraries or guessing live vendor schemas. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
+While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), continue building non-data-blocked offline software from `TASKS.md` in order: next is **`T1.4` (point-in-time fundamentals and Coffee Can screen in `src/sanjaya/engines/`, applying Chapter 34 `L13`: separate annual conditions over 10 years, missing-filing insufficient-evidence handling, and delisted-cohort retention)** followed by **`T1.5` (`sanjaya-stock360` v0)**. Keep pure Python / repo dependencies cleanly under `pyproject.toml` without adding un-admitted libraries or guessing live vendor schemas. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
 
 ## Waiting on the owner
 
