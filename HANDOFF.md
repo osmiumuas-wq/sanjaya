@@ -1,11 +1,11 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 5 December 2026, by deepseek (T0.5 dependency admission finished)
+Last updated: 5 December 2026, by deepseek (T0.6 decision records finished)
 
 ## Current task
 
-P1–P6 plan upgrades and T0.1–T0.5 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.6 decision records are next. No candidate dependency is admitted to runtime.
+P1–P6 plan upgrades and T0.1–T0.6 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.7, the first TLA+ specification, is next. No candidate dependency is admitted to runtime.
 
 ## Done
 
@@ -42,13 +42,17 @@ P1–P6 plan upgrades and T0.1–T0.5 implementation completed. T0.3 hosted exec
 - T0.5 review: the inherited step could not run its own tests — `pytest` could not import `scripts/` and Ruff flagged import order in that test module. Both were configuration defects and are fixed. Fresh review then reproduced two fail-closed gaps with failing tests before fixing them: wheel licence evidence could be deleted together with its catalogue entry, and the runtime-lock guard compared raw package names, so a differently written candidate name evaded it. Release metadata must now also name the pinned package.
 - T0.5 verification: Windows Python 3.12.14 — Ruff, formatting (83 files), Pyright, 108 tests and the verifier pass. Linux Python 3.12 against a read-only source mount — the verifier and the 13 evidence tests pass; the full suite was not rerun on Linux in this session. No candidate was installed or imported, no package version changed, no service, image or volume was touched, and Arelle keeps its separate-unmodified-service boundary.
 
+- T0.6: wrote ADR-001 to ADR-068 in `docs/decisions/` from MASTER_PLAN.md Appendix B, each with status, context, decision and consequences. Exactly the supersessions the plan records are marked: ADR-006 and ADR-012 by ADR-021, ADR-011 by ADR-020, ADR-016 by ADR-025 and ADR-026. ADR-069 to ADR-074 are indexed with them, so the log holds 74 records.
+- T0.6: `docs/decisions/README.md` indexes every record by number, title and status, generated from the files so titles and supersessions cannot drift from the text. `tests/unit/test_decision_log.py` fails closed when the plan's 74 rows, the files and the index disagree, or when a record loses one of its four sections; the index check failed first against the unlinked README.
+- T0.6 verification: Windows Python 3.12.14 — Ruff, formatting (152 files), Pyright (0 errors), 111 tests and the dependency verifier pass. No source module, dependency, service, image or volume changed; `third_party/` is untouched, so no catalogue digest moved.
+
 ## In progress
 
 Nothing half-written. Production integrations and the later foundation tasks remain unimplemented. The local development stack is running and contains synthetic probe data only.
 
 ## Next step
 
-Begin T0.6: write decision records ADR-001 to ADR-068 as files in `docs/decisions/`, following the existing template and plan Appendix B. Record only decisions the plan or the owner actually took, each with its plan reference and status; do not invent one to fill a number. Keep every `third_party/` candidate unadmitted and leave the running stack and its volumes alone.
+Begin T0.7: the first TLA+ specification of the order state machine (plan 26.5, invention 19). Read plan 26.5 and ADR-034 first: the kernel's two implementations must be written from the specification, so the deliverable is the states, transitions, invariants and the counterexamples the specification must reject. Keep A0/A1 only, leave the running stack and its volumes alone, and keep every `third_party/` digest unchanged. If a model checker is needed, choose and record it deliberately rather than adding a runtime dependency.
 
 ## Waiting on the owner
 
@@ -59,6 +63,8 @@ Begin T0.6: write decision records ADR-001 to ADR-068 as files in `docs/decision
 - O6: confirm the agent name for a third assistant. AGENTS.md names only `claude` and `chatgpt`; this session used `deepseek:` in the commit and in this file so as not to claim either identity. Amend the convention, or say which prefix the next agent should use.
 
 ## Problems
+
+- T0.6 records are reasoning, not evidence or legal opinion. ADR-019's constitution, ADR-045's restricted list, ADR-049's licence-to-flow mapping, ADR-058's reconciliation and ADR-059's duress and key-custody protocol are designs that still need the tests, professional review and owner signatures the plan specifies. A record's status says what the plan decided, not that any of it is implemented.
 
 - T0.5 admission evidence is a Git-reviewed integrity record, not a signature, legal opinion or security audit. The verifier proves internal coherence, file coverage, lock freshness and continued non-admission; the REVIEW.md prose is reviewed by people, not parsed. It cannot certify licence compatibility, bundled native notices, vulnerabilities or artifact safety. Qlib stays blocked; Docling's native and model artifacts and Arelle's taxonomy bundles remain unadmitted. The application inventory is metadata only: certifi, psycopg, psycopg2-binary and tqdm still need an owner licence disposition before any distributed or bundled release.
 

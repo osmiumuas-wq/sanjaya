@@ -34,7 +34,7 @@ Exit gate: at least 99.5% reconciliation with a second source, and point-in-time
 - [x] T0.3 Continuous integration: GitHub Actions workflow for ruff, formatting, pyright and pytest (plan 19.1, 19.7). Locally validated on Windows/Linux; first hosted run remains O5.
 - [x] T0.4 Secrets handling: explicit settings loader, `.env` ignored by git, application-owned log redaction and safe failures (plan 19.9). Synthetic leakage tests pass; independent third-party handlers and wider infrastructure controls require later admission.
 - [x] T0.5 Pin the first upstream projects under `third_party/` with review notes: pykiteconnect, docling, Arelle, Qlib (plan 3.2, 19.11, 30.2). Record exact pins, licences, transitive dependencies, external calls, tests and rollback. All four remain unadmitted: three review-only, Qlib blocked on its `gym` resolution. The offline verifier and its 13 fail-closed tests pass.
-- [ ] T0.6 Decision records ADR-001 to ADR-068 as files in `docs/decisions/` (plan Appendix B).
+- [x] T0.6 Decision records ADR-001 to ADR-068 as files in `docs/decisions/` (plan Appendix B). All 68 are written with status, context, decision and consequences, marked superseded only where the plan marks them; ADR-069 to ADR-074 are indexed beside them. A fail-closed test keeps the plan's register, the files and the index in agreement.
 - [ ] T0.7 First TLA+ specification of the order state machine (plan 26.5, invention 19).
 - [ ] T0.8 Security master, trading calendar and corporate actions (engine E1; plan 21.1, week 2).
 - [ ] T0.9 Session calendar and cost tables covering every change in plan 6.7, each with its primary source link, effective date, review date and unresolved status where applicable (plan 6.4, 6.7, 30.7).
