@@ -13,12 +13,13 @@ or replace an independent statement reconciliation.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from sanjaya.ingest.exchange.eod import IST
 
@@ -32,6 +33,7 @@ BridgeStatus = Literal[
 ]
 OwnerEarningsStatus = Literal["estimated", "insufficient_evidence", "inapplicable"]
 ZERO = Decimal("0")
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 class AccountingError(ValueError):
@@ -44,10 +46,25 @@ def _require_finite(name: str, value: Decimal | None) -> None:
         raise AccountingError(f"{name} must be finite")
 
 
+def _require_non_negative(name: str, value: Decimal | None) -> None:
+    """Reject negative values on explicitly unsigned outflow/charge terms."""
+    if value is not None and value < ZERO:
+        raise AccountingError(f"{name} must be non-negative")
+
+
+def _clean_text(name: str, value: str) -> str:
+    if _CONTROL_CHAR_RE.search(value):
+        raise ValueError(f"{name} cannot contain control characters")
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError(f"{name} cannot be blank")
+    return cleaned
+
+
 class AccountingScopeMeta(BaseModel):
     """Mandatory Chapter 33.1 provenance metadata for statement reconciliation."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     issuer_id: str = Field(min_length=1)
     basis: AccountingScope
@@ -60,6 +77,15 @@ class AccountingScopeMeta(BaseModel):
     framework: str = Field(min_length=1)
     sector: IssuerSector = "industrial"
     rounding_tolerance: Decimal = Field(default=ZERO, ge=0)
+
+    @field_validator("issuer_id", "currency", "unit_scale", "source_vintage", "framework")
+    @classmethod
+    def _validate_clean_strings(cls, value: str, info: object) -> str:
+        field_name = getattr(info, "field_name", "field")
+        cleaned = _clean_text(str(field_name), value)
+        if field_name == "currency" and len(cleaned) < 3:
+            raise ValueError("currency must be at least 3 characters")
+        return cleaned
 
     @model_validator(mode="after")
     def _check_dates(self) -> Self:
@@ -87,6 +113,27 @@ class BridgeResult:
     terms: tuple[tuple[str, Decimal | None], ...]
     detail: str
 
+    def __post_init__(self) -> None:
+        if not self.bridge_name.strip():
+            raise AccountingError("bridge_name must be non-empty")
+        _require_finite("expected_closing", self.expected_closing)
+        _require_finite("reported_closing", self.reported_closing)
+        _require_finite("residual", self.residual)
+        _require_finite("rounding_tolerance", self.rounding_tolerance)
+        if self.rounding_tolerance < ZERO:
+            raise AccountingError("rounding_tolerance cannot be negative")
+        if self.status in {"reconciled", "unexplained_residual"}:
+            if (
+                self.expected_closing is None
+                or self.reported_closing is None
+                or self.residual is None
+            ):
+                raise AccountingError(f"status={self.status} requires computed closing/residual")
+            if self.missing_fields:
+                raise AccountingError(f"status={self.status} cannot list missing_fields")
+        elif self.status == "insufficient_evidence" and not self.missing_fields:
+            raise AccountingError("insufficient_evidence requires at least one missing_field")
+
 
 def _evaluate_bridge(
     bridge_name: str,
@@ -95,11 +142,14 @@ def _evaluate_bridge(
     terms: dict[str, Decimal | None],
     signed_weights: dict[str, Decimal],
     reported_closing: Decimal | None,
+    non_negative_terms: frozenset[str] = frozenset(),
     inapplicable_sectors: frozenset[IssuerSector] = frozenset(),
 ) -> BridgeResult:
     terms_tuple = tuple(terms.items())
     for name, value in terms.items():
         _require_finite(name, value)
+        if name in non_negative_terms:
+            _require_non_negative(name, value)
     _require_finite("closing", reported_closing)
 
     if meta.sector in inapplicable_sectors:
@@ -228,6 +278,7 @@ def reconcile_equity_bridge(
             "other_changes": Decimal("1"),
         },
         reported_closing=closing_equity,
+        non_negative_terms=frozenset({"owner_contributions", "distributions"}),
     )
 
 
@@ -260,6 +311,7 @@ def reconcile_retained_earnings_bridge(
             "other_changes": Decimal("1"),
         },
         reported_closing=closing_retained_earnings,
+        non_negative_terms=frozenset({"dividends"}),
     )
 
 
@@ -304,6 +356,9 @@ def reconcile_ppe_bridge(
             "fx_and_other": Decimal("1"),
         },
         reported_closing=closing_ppe,
+        non_negative_terms=frozenset(
+            {"additions", "acquisitions", "disposals", "depreciation", "impairment"}
+        ),
     )
 
 
@@ -333,6 +388,7 @@ def reconcile_debt_bridge(
             "fx_and_other": Decimal("1"),
         },
         reported_closing=closing_debt,
+        non_negative_terms=frozenset({"borrowings", "repayments"}),
         inapplicable_sectors=frozenset({"bank", "insurer"}),
     )
 
@@ -352,6 +408,22 @@ class OwnerEarningsEstimate:
     owner_earnings_high: Decimal | None
     statutory_accounts_unchanged: bool = True
     detail: str = ""
+
+    def __post_init__(self) -> None:
+        _require_finite("reported_earnings", self.reported_earnings)
+        _require_finite("eligible_noncash_addbacks", self.eligible_noncash_addbacks)
+        _require_finite("maintenance_capex_low", self.maintenance_capex_low)
+        _require_finite("maintenance_capex_high", self.maintenance_capex_high)
+        _require_finite("required_working_capital_change", self.required_working_capital_change)
+        _require_finite("owner_earnings_low", self.owner_earnings_low)
+        _require_finite("owner_earnings_high", self.owner_earnings_high)
+        if not self.statutory_accounts_unchanged:
+            raise AccountingError("statutory_accounts_unchanged must remain True")
+        if self.status == "estimated":
+            if self.owner_earnings_low is None or self.owner_earnings_high is None:
+                raise AccountingError("estimated owner earnings require low and high bounds")
+            if self.owner_earnings_low > self.owner_earnings_high:
+                raise AccountingError("owner_earnings_low cannot exceed owner_earnings_high")
 
 
 def compute_owner_earnings(
@@ -377,6 +449,17 @@ def compute_owner_earnings(
         ("required_working_capital_change", required_working_capital_change),
     ):
         _require_finite(name, value)
+
+    if maintenance_capex_low is not None and maintenance_capex_low < ZERO:
+        raise AccountingError("maintenance_capex interval must satisfy 0 <= low <= high")
+    if maintenance_capex_high is not None and maintenance_capex_high < ZERO:
+        raise AccountingError("maintenance_capex interval must satisfy 0 <= low <= high")
+    if (
+        maintenance_capex_low is not None
+        and maintenance_capex_high is not None
+        and maintenance_capex_high < maintenance_capex_low
+    ):
+        raise AccountingError("maintenance_capex interval must satisfy 0 <= low <= high")
 
     if meta.sector in {"bank", "nbfc", "insurer"}:
         return OwnerEarningsEstimate(
@@ -411,8 +494,6 @@ def compute_owner_earnings(
                 "depreciation cannot substitute silently"
             ),
         )
-    if maintenance_capex_low < 0 or maintenance_capex_high < maintenance_capex_low:
-        raise AccountingError("maintenance_capex interval must satisfy 0 <= low <= high")
 
     gross = reported_earnings + eligible_noncash_addbacks - required_working_capital_change
     low = gross - maintenance_capex_high
@@ -441,6 +522,12 @@ class PerShareDilutionCheck:
     share_dilution_ratio: Decimal
     eps_fell_despite_earnings_rise: bool
 
+    def __post_init__(self) -> None:
+        _require_finite("prior_eps", self.prior_eps)
+        _require_finite("current_eps", self.current_eps)
+        _require_finite("earnings_change_ratio", self.earnings_change_ratio)
+        _require_finite("share_dilution_ratio", self.share_dilution_ratio)
+
 
 def check_earnings_vs_per_share_dilution(
     *,
@@ -466,7 +553,11 @@ def check_earnings_vs_per_share_dilution(
     current_eps = current_earnings / current_diluted_shares
     earnings_ratio = (current_earnings - prior_earnings) / abs(prior_earnings)
     share_ratio = (current_diluted_shares - prior_diluted_shares) / prior_diluted_shares
-    diverged = current_earnings > prior_earnings and current_eps < prior_eps
+    diverged = (
+        current_diluted_shares > prior_diluted_shares
+        and current_earnings > prior_earnings
+        and current_eps < prior_eps
+    )
     return PerShareDilutionCheck(
         prior_eps=prior_eps,
         current_eps=current_eps,
@@ -478,7 +569,7 @@ def check_earnings_vs_per_share_dilution(
 
 @dataclass(frozen=True)
 class ReclassificationReview:
-    """L05 operating-versus-investing cash reclassification warning for human review."""
+    """L05 operating-versus-investing/financing cash reclassification warning for human review."""
 
     classification_shift_suspected: bool
     review_required: bool
@@ -487,6 +578,13 @@ class ReclassificationReview:
     total_cash_flow_delta: Decimal
     classification_evidence: str | None
     note: str
+
+    def __post_init__(self) -> None:
+        _require_finite("ocf_delta", self.ocf_delta)
+        _require_finite("icf_delta", self.icf_delta)
+        _require_finite("total_cash_flow_delta", self.total_cash_flow_delta)
+        if self.classification_shift_suspected != self.review_required:
+            raise AccountingError("review_required must match classification_shift_suspected")
 
 
 def detect_cash_reclassification(
@@ -500,7 +598,7 @@ def detect_cash_reclassification(
     classification_evidence: str | None = None,
     tolerance: Decimal = ZERO,
 ) -> ReclassificationReview:
-    """Flag offsetting OCF/ICF restatements leaving total cash flow unchanged (L05).
+    """Flag offsetting OCF/ICF or OCF/FCF restatements leaving net cash unchanged (L05).
 
     The flag requests a review; it does not assert misconduct. The supplied evidence is
     recorded on the result, and its absence is stated rather than inferred.
@@ -517,36 +615,56 @@ def detect_cash_reclassification(
         ("restated_fcf", restated_fcf),
     ):
         _require_finite(name, value)
-    if classification_evidence is not None and not classification_evidence.strip():
-        raise AccountingError("classification_evidence cannot be empty")
+    cleaned_evidence: str | None = None
+    if classification_evidence is not None:
+        if _CONTROL_CHAR_RE.search(classification_evidence):
+            raise AccountingError("classification_evidence cannot contain control characters")
+        cleaned_evidence = classification_evidence.strip()
+        if not cleaned_evidence:
+            raise AccountingError("classification_evidence cannot be empty")
 
     ocf_delta = restated_ocf - prior_ocf
     icf_delta = restated_icf - prior_icf
+    fcf_delta = restated_fcf - prior_fcf
     total_prior = prior_ocf + prior_icf + prior_fcf
     total_restated = restated_ocf + restated_icf + restated_fcf
     total_delta = total_restated - total_prior
 
-    offsetting = (
+    ocf_icf_offset = (
         abs(ocf_delta) > tolerance
         and abs(icf_delta) > tolerance
         and (ocf_delta * icf_delta) < 0
         and abs(total_delta) <= tolerance
-        and abs(restated_fcf - prior_fcf) <= tolerance
+        and abs(fcf_delta) <= tolerance
     )
-    if offsetting:
-        evidence_note = classification_evidence or "not supplied"
+    ocf_fcf_offset = (
+        abs(ocf_delta) > tolerance
+        and abs(fcf_delta) > tolerance
+        and (ocf_delta * fcf_delta) < 0
+        and abs(total_delta) <= tolerance
+        and abs(icf_delta) <= tolerance
+    )
+    offsetting = ocf_icf_offset or ocf_fcf_offset
+    if ocf_icf_offset:
+        evidence_note = cleaned_evidence or "not supplied"
         note = (
             f"OCF changed by {ocf_delta} offset by ICF {icf_delta} with net cash fixed; "
             f"review required; classification evidence: {evidence_note}"
         )
+    elif ocf_fcf_offset:
+        evidence_note = cleaned_evidence or "not supplied"
+        note = (
+            f"OCF changed by {ocf_delta} offset by FCF {fcf_delta} with net cash fixed; "
+            f"review required; classification evidence: {evidence_note}"
+        )
     else:
-        note = "no offsetting OCF/ICF reclassification detected"
+        note = "no offsetting OCF/ICF or OCF/FCF reclassification detected"
     return ReclassificationReview(
         classification_shift_suspected=offsetting,
         review_required=offsetting,
         ocf_delta=ocf_delta,
         icf_delta=icf_delta,
         total_cash_flow_delta=total_delta,
-        classification_evidence=classification_evidence,
+        classification_evidence=cleaned_evidence,
         note=note,
     )

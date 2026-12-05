@@ -1,13 +1,20 @@
 # HANDOFF: where the work stands
 
-Working now: antigravity (5 December 2026, 18:22 IST)
-Last updated: 5 December 2026, by antigravity (Hardening Passes 1–2: ledger, restore, Postgres, doctor, filings, XBRL, annual report)
+Working now: antigravity (5 December 2026, 18:29 IST)
+Last updated: 5 December 2026, by antigravity (Hardening Pass 3: fundamentals, accounting, MCP/Stock360, literature L01)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- Security, type-safety and silent-failure hardening (Pass 3):
+  - `src/sanjaya/engines/fundamentals.py`: enforced timezone-aware `as_of`, rejected `bool` integers and non-finite bounds, added temporal `superseded_at` visibility, required same-basis `(curr, prev)` pairs in `evaluate_coffee_can` (refusing cross-basis YoY growth), required explicit `cash_open`/`cash_close` in `compute_roce`, separated confirmed distressed/hurdle failures from `insufficient_evidence`, avoided averaging mixed ROCE/ROE metrics, and added dataclass invariants.
+  - `src/sanjaya/engines/accounting.py`: rejected blank/control-character scope and evidence strings, enforced unsigned non-negative charges (`depreciation`, `impairment`, `disposals`, `additions`, `acquisitions`, `dividends`, `distributions`, `borrowings`, `repayments`), validated `maintenance_capex` intervals before early returns, fixed loss-regime buyback false positives in `check_earnings_vs_per_share_dilution`, added OCF-vs-FCF reclassification detection in `detect_cash_reclassification`, and added result dataclass invariants.
+  - `src/sanjaya/mcp/registry.py` & `src/sanjaya/mcp/stock360.py`: added bounded strict JSON verification and in-memory payload tamper re-hashing in `verify_state_envelope`, rejected naive `now`/`latest_filing_at` and future-dated envelopes, expanded NFKC + confusable token blocking across both tool names and descriptions, blocked path traversal in `load_plugin_manifest`, kept `snapshot_id` separate from `local_snapshot_id`, enforced `observed_at` filtering in observed mode, excluded superseded and conflicting filings, redacted untrusted instructions from citations, parsed ISO-8601 `as_of` strings, populated `input_hashes`, and regenerated `skills/sanjaya-stock360/schemas/stock360-v0.schema.json`.
+  - `src/sanjaya/research/literature.py`: populated all 38 canonical works (`B01`–`B38`) and editor tables from `docs/research/investment-literature.md`, hardened `detect_untrusted_instructions` against zero-width/homoglyph/markdown/ChatML/Llama obfuscation, scanned all claim free-text fields, replaced `"passage"` substring heuristic with explicit `independent_derivation_ref`, blocked inactive rights flags and transitions out of `retired`.
+  - Verified full suite (`420 passed`), Ruff format/check, Pyright, dependency evidence, and `git diff --check`.
 
 - Security, type-safety and silent-failure hardening (Passes 1–2):
   - `src/sanjaya/ledger/audit.py`: forbid float/Decimal/NaN payloads, enforce `StrictInt`, `hide_input_in_errors=True`, verify chain on init, enforce genesis and anti-self-link invariants, wrap entry failures into `AuditChainError`.

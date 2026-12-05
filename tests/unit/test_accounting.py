@@ -446,3 +446,60 @@ def test_ppe_bridge_missing_depreciation_is_insufficient() -> None:
     )
     assert result.status == "insufficient_evidence"
     assert result.missing_fields == ("depreciation",)
+
+
+def test_accounting_hardening_loss_buyback_ocf_fcf_and_unsigned_charges() -> None:
+    # Blank or control-character scope strings are rejected.
+    with pytest.raises(ValidationError):
+        _meta(issuer_id="   ")
+    with pytest.raises(ValidationError):
+        _meta(framework="Ind AS\nInject")
+
+    # Unsigned charges reject negative values that would flip bridge signs.
+    with pytest.raises(AccountingError, match="depreciation must be non-negative"):
+        reconcile_ppe_bridge(
+            _meta(),
+            opening_ppe=Decimal("100"),
+            additions=Decimal("20"),
+            acquisitions=Decimal("0"),
+            disposals=Decimal("0"),
+            depreciation=Decimal("-5"),
+            impairment=Decimal("0"),
+            closing_ppe=Decimal("125"),
+        )
+
+    # Inverted maintenance_capex interval fails even for inapplicable lender sectors.
+    with pytest.raises(AccountingError, match="0 <= low <= high"):
+        compute_owner_earnings(
+            _meta(sector="bank"),
+            reported_earnings=Decimal("100"),
+            eligible_noncash_addbacks=Decimal("10"),
+            maintenance_capex_low=Decimal("30"),
+            maintenance_capex_high=Decimal("10"),
+            required_working_capital_change=None,
+        )
+
+    # Loss-regime share buyback does NOT trigger false dilution alarm.
+    loss_buyback = check_earnings_vs_per_share_dilution(
+        prior_earnings=Decimal("-100"),
+        prior_diluted_shares=Decimal("100"),
+        current_earnings=Decimal("-80"),
+        current_diluted_shares=Decimal("50"),
+    )
+    assert loss_buyback.prior_eps == Decimal("-1")
+    assert loss_buyback.current_eps == Decimal("-1.6")
+    assert loss_buyback.eps_fell_despite_earnings_rise is False
+
+    # Offsetting OCF <-> FCF shift with fixed ICF and net cash is flagged.
+    fcf_shift = detect_cash_reclassification(
+        prior_ocf=Decimal("40"),
+        prior_icf=Decimal("-10"),
+        prior_fcf=Decimal("-20"),
+        restated_ocf=Decimal("55"),
+        restated_icf=Decimal("-10"),
+        restated_fcf=Decimal("-35"),
+        classification_evidence="note 18: interest paid moved from OCF to FCF",
+    )
+    assert fcf_shift.classification_shift_suspected is True
+    assert fcf_shift.review_required is True
+    assert "FCF" in fcf_shift.note

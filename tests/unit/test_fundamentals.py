@@ -10,6 +10,7 @@ import pytest
 
 from sanjaya.engines.fundamentals import (
     AnnualFundamental,
+    FundamentalsError,
     cash_conversion,
     compute_roce,
     compute_roe,
@@ -303,4 +304,120 @@ def test_invalid_fundamental_timestamps_refused() -> None:
             known_at=datetime(2025, 3, 30, 10, 0, tzinfo=IST),
             revenue=Decimal("100"),
             pat=Decimal("10"),
+        )
+
+
+def test_fundamentals_hardening_cross_basis_temporal_supersession_and_distressed_rejection() -> (
+    None
+):
+    master = _cohort_master()
+    as_of = datetime(2015, 6, 1, 9, 0, tzinfo=IST)
+
+    # 1. Cross-basis pair (FY2013 standalone vs FY2014 consolidated) must NOT compute fake growth.
+    standalone_2013 = AnnualFundamental(
+        isin=ISIN_AVG_FAIL,
+        exchange="NSE",
+        fiscal_year=2013,
+        period_start=date(2012, 4, 1),
+        period_end=date(2013, 3, 31),
+        basis="standalone",
+        known_at=datetime(2013, 5, 25, 16, 0, tzinfo=IST),
+        revenue=Decimal("1000"),
+        ebit=Decimal("250"),
+        pat=Decimal("180"),
+        equity_open=Decimal("800"),
+        equity_close=Decimal("1000"),
+        debt_open=Decimal("100"),
+        debt_close=Decimal("100"),
+        cash_open=Decimal("0"),
+        cash_close=Decimal("0"),
+    )
+    consolidated_2014 = AnnualFundamental(
+        isin=ISIN_AVG_FAIL,
+        exchange="NSE",
+        fiscal_year=2014,
+        period_start=date(2013, 4, 1),
+        period_end=date(2014, 3, 31),
+        basis="consolidated",
+        known_at=datetime(2014, 5, 25, 16, 0, tzinfo=IST),
+        revenue=Decimal("2000"),
+        ebit=Decimal("500"),
+        pat=Decimal("360"),
+        equity_open=Decimal("800"),
+        equity_close=Decimal("1000"),
+        debt_open=Decimal("100"),
+        debt_close=Decimal("100"),
+        cash_open=Decimal("0"),
+        cash_close=Decimal("0"),
+    )
+    cross_eval = evaluate_coffee_can(
+        master,
+        [standalone_2013, consolidated_2014],
+        isin=ISIN_AVG_FAIL,
+        exchange="NSE",
+        as_of=as_of,
+        end_fiscal_year=2014,
+        years=1,
+    )
+    assert cross_eval.disposition == "insufficient_evidence"
+    assert "cross-basis" in cross_eval.yearly_checks[0].reason
+
+    # 2. Missing cash_open/cash_close returns None from compute_roce (no silent zero substitution).
+    no_cash = consolidated_2014.model_copy(update={"cash_open": None, "cash_close": None})
+    assert compute_roce(no_cash) is None
+
+    # 3. Temporal superseded_at preserves earlier vintage before superseded_at and hides it after.
+    orig_2014 = consolidated_2014.model_copy(
+        update={
+            "superseded_at": datetime(2015, 2, 1, 12, 0, tzinfo=IST),
+            "revenue": Decimal("1800"),
+        }
+    )
+    before_sup = select_point_in_time_fundamentals(
+        [orig_2014], isin=ISIN_AVG_FAIL, as_of=datetime(2015, 1, 15, 12, 0, tzinfo=IST)
+    )
+    after_sup = select_point_in_time_fundamentals(
+        [orig_2014], isin=ISIN_AVG_FAIL, as_of=datetime(2015, 2, 2, 12, 0, tzinfo=IST)
+    )
+    assert 2014 in before_sup
+    assert 2014 not in after_sup
+
+    # 4. Distressed negative equity rejects lender rather than classifying insufficient_evidence.
+    distressed_bank_2013 = standalone_2013.model_copy(
+        update={"sector_kind": "bank", "basis": "consolidated"}
+    )
+    distressed_bank_2014 = consolidated_2014.model_copy(
+        update={
+            "sector_kind": "bank",
+            "equity_open": Decimal("-100"),
+            "equity_close": Decimal("-200"),
+            "pat": Decimal("-50"),
+        }
+    )
+    distressed_eval = evaluate_coffee_can(
+        master,
+        [distressed_bank_2013, distressed_bank_2014],
+        isin=ISIN_AVG_FAIL,
+        exchange="NSE",
+        as_of=as_of,
+        end_fiscal_year=2014,
+        years=1,
+    )
+    assert distressed_eval.disposition == "rejected"
+    assert distressed_eval.failed_years == (2014,)
+
+    # 5. Naive as_of and bool years are rejected cleanly.
+    with pytest.raises(FundamentalsError, match="timezone-aware"):
+        select_point_in_time_fundamentals(
+            [consolidated_2014], isin=ISIN_AVG_FAIL, as_of=datetime(2015, 1, 1, 9, 0)
+        )
+    with pytest.raises(FundamentalsError, match="not bool"):
+        evaluate_coffee_can(
+            master,
+            [consolidated_2014],
+            isin=ISIN_AVG_FAIL,
+            exchange="NSE",
+            as_of=as_of,
+            end_fiscal_year=2014,
+            years=True,
         )

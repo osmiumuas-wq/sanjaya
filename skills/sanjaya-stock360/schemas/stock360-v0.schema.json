@@ -4,9 +4,20 @@
       "additionalProperties": false,
       "description": "Verifiable provenance reference for one assertion in a Stock 360 dossier.",
       "properties": {
-        "detail": {
+        "source_type": {
+          "enum": [
+            "security_master",
+            "time_machine",
+            "filing",
+            "annual_report",
+            "fundamental"
+          ],
+          "title": "Source Type",
+          "type": "string"
+        },
+        "ref_id": {
           "minLength": 1,
-          "title": "Detail",
+          "title": "Ref Id",
           "type": "string"
         },
         "known_at": {
@@ -22,20 +33,9 @@
           "default": null,
           "title": "Known At"
         },
-        "ref_id": {
+        "detail": {
           "minLength": 1,
-          "title": "Ref Id",
-          "type": "string"
-        },
-        "source_type": {
-          "enum": [
-            "security_master",
-            "time_machine",
-            "filing",
-            "annual_report",
-            "fundamental"
-          ],
-          "title": "Source Type",
+          "title": "Detail",
           "type": "string"
         }
       },
@@ -51,13 +51,33 @@
       "additionalProperties": false,
       "description": "Point-in-time disclosure and governance counts known by ``as_of``.",
       "properties": {
-        "audit_opinions_seen": {
-          "default": [],
-          "items": {
-            "type": "string"
-          },
-          "title": "Audit Opinions Seen",
-          "type": "array"
+        "visible_filings": {
+          "minimum": 0,
+          "title": "Visible Filings",
+          "type": "integer"
+        },
+        "red_flag_filings": {
+          "minimum": 0,
+          "title": "Red Flag Filings",
+          "type": "integer"
+        },
+        "quarantined_filings": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Quarantined Filings",
+          "type": "integer"
+        },
+        "latest_filing_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Filing Id"
         },
         "latest_disseminated_at": {
           "anyOf": [
@@ -72,27 +92,20 @@
           "default": null,
           "title": "Latest Disseminated At"
         },
-        "latest_filing_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Latest Filing Id"
-        },
-        "red_flag_filings": {
-          "minimum": 0,
-          "title": "Red Flag Filings",
-          "type": "integer"
-        },
-        "visible_filings": {
-          "minimum": 0,
-          "title": "Visible Filings",
-          "type": "integer"
+        "audit_opinions_seen": {
+          "default": [],
+          "items": {
+            "enum": [
+              "unqualified",
+              "qualified",
+              "adverse",
+              "disclaimer",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "title": "Audit Opinions Seen",
+          "type": "array"
         }
       },
       "required": [
@@ -106,6 +119,12 @@
       "additionalProperties": false,
       "description": "Latest point-in-time fundamental metrics visible at ``as_of``.",
       "properties": {
+        "fiscal_year": {
+          "maximum": 2099,
+          "minimum": 1990,
+          "title": "Fiscal Year",
+          "type": "integer"
+        },
         "basis": {
           "enum": [
             "consolidated",
@@ -113,6 +132,67 @@
           ],
           "title": "Basis",
           "type": "string"
+        },
+        "sector_kind": {
+          "enum": [
+            "general",
+            "bank",
+            "nbfc"
+          ],
+          "title": "Sector Kind",
+          "type": "string"
+        },
+        "revenue": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Revenue"
+        },
+        "pat": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Pat"
+        },
+        "roce": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Roce"
+        },
+        "roe": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Roe"
         },
         "cash_conversion_ratio": {
           "anyOf": [
@@ -153,71 +233,6 @@
           },
           "title": "Coffee Can Missing Years",
           "type": "array"
-        },
-        "fiscal_year": {
-          "title": "Fiscal Year",
-          "type": "integer"
-        },
-        "pat": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "string"
-            }
-          ],
-          "title": "Pat"
-        },
-        "revenue": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "string"
-            }
-          ],
-          "title": "Revenue"
-        },
-        "roce": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Roce"
-        },
-        "roe": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Roe"
-        },
-        "sector_kind": {
-          "enum": [
-            "general",
-            "bank",
-            "nbfc"
-          ],
-          "title": "Sector Kind",
-          "type": "string"
         }
       },
       "required": [
@@ -235,74 +250,6 @@
   "additionalProperties": false,
   "description": "Read-only, non-advisory point-in-time view of one Indian equity as of ``as_of``.",
   "properties": {
-    "as_of": {
-      "format": "date-time",
-      "title": "As Of",
-      "type": "string"
-    },
-    "citations": {
-      "default": [],
-      "items": {
-        "$ref": "#/$defs/Citation"
-      },
-      "title": "Citations",
-      "type": "array"
-    },
-    "company_name": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Company Name"
-    },
-    "exchange": {
-      "enum": [
-        "NSE",
-        "BSE"
-      ],
-      "title": "Exchange",
-      "type": "string"
-    },
-    "filings": {
-      "$ref": "#/$defs/FilingTriageSummary"
-    },
-    "fundamentals": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/FundamentalSnapshotSummary"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null
-    },
-    "history_mode": {
-      "enum": [
-        "public",
-        "observed"
-      ],
-      "title": "History Mode",
-      "type": "string"
-    },
-    "isin": {
-      "title": "Isin",
-      "type": "string"
-    },
-    "listed_on_as_of": {
-      "title": "Listed On As Of",
-      "type": "boolean"
-    },
-    "notice": {
-      "default": "Point-in-time research summary only; no investment advice, recommendation or order action.",
-      "title": "Notice",
-      "type": "string"
-    },
     "schema_name": {
       "const": "sanjaya.stock360",
       "default": "sanjaya.stock360",
@@ -315,17 +262,30 @@
       "title": "Schema Version",
       "type": "string"
     },
-    "series_on_as_of": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
+    "isin": {
+      "title": "Isin",
+      "type": "string"
+    },
+    "exchange": {
+      "enum": [
+        "NSE",
+        "BSE"
       ],
-      "default": null,
-      "title": "Series On As Of"
+      "title": "Exchange",
+      "type": "string"
+    },
+    "as_of": {
+      "format": "date-time",
+      "title": "As Of",
+      "type": "string"
+    },
+    "history_mode": {
+      "enum": [
+        "public",
+        "observed"
+      ],
+      "title": "History Mode",
+      "type": "string"
     },
     "snapshot_id": {
       "anyOf": [
@@ -339,6 +299,30 @@
       "default": null,
       "title": "Snapshot Id"
     },
+    "local_snapshot_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Local Snapshot Id"
+    },
+    "company_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Company Name"
+    },
     "symbol_on_as_of": {
       "anyOf": [
         {
@@ -351,12 +335,56 @@
       "default": null,
       "title": "Symbol On As Of"
     },
+    "series_on_as_of": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Series On As Of"
+    },
+    "listed_on_as_of": {
+      "title": "Listed On As Of",
+      "type": "boolean"
+    },
+    "fundamentals": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FundamentalSnapshotSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "filings": {
+      "$ref": "#/$defs/FilingTriageSummary"
+    },
     "unavailable_sections": {
       "items": {
         "type": "string"
       },
       "title": "Unavailable Sections",
       "type": "array"
+    },
+    "citations": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Citation"
+      },
+      "title": "Citations",
+      "type": "array"
+    },
+    "notice": {
+      "const": "Point-in-time research summary only; no investment advice, recommendation or order action.",
+      "default": "Point-in-time research summary only; no investment advice, recommendation or order action.",
+      "title": "Notice",
+      "type": "string"
     }
   },
   "required": [
