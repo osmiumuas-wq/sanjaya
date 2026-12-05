@@ -51,3 +51,25 @@ jobs:
 
       - name: Run tests
         run: uv run --no-sync pytest
+
+  formal:
+    name: Order state machine / TLC
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The runner image ships Java 21; the script needs Java 11 or later.
+      - name: Fetch the pinned TLA+ tools
+        run: |
+          mkdir -p formal/tools
+          curl --fail --silent --show-error --location \
+            --output formal/tools/tla2tools.jar \
+            https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+
+      # The script verifies the jar against formal/tools.lock.json first.
+      - name: Model-check the specification and its mutants
+        run: python3 scripts/check_formal.py

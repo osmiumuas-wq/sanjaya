@@ -31,3 +31,7 @@ Thumbs.db
 
 # Local AI tool settings
 .claude/settings.local.json
+
+# Formal methods: pinned tool jar and TLC output
+formal/tools/
+formal/states*/

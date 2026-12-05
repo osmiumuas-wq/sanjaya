@@ -1,11 +1,11 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 5 December 2026, by deepseek (T0.6 decision records finished)
+Last updated: 5 December 2026, by deepseek (T0.7 formal specification finished)
 
 ## Current task
 
-P1–P6 plan upgrades and T0.1–T0.6 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.7, the first TLA+ specification, is next. No candidate dependency is admitted to runtime.
+P1–P6 plan upgrades and T0.1–T0.7 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.8, the security master, trading calendar and corporate actions, is next. No candidate dependency is admitted to runtime.
 
 ## Done
 
@@ -46,13 +46,18 @@ P1–P6 plan upgrades and T0.1–T0.6 implementation completed. T0.3 hosted exec
 - T0.6: `docs/decisions/README.md` indexes every record by number, title and status, generated from the files so titles and supersessions cannot drift from the text. `tests/unit/test_decision_log.py` fails closed when the plan's 74 rows, the files and the index disagree, or when a record loses one of its four sections; the index check failed first against the unlinked README.
 - T0.6 verification: Windows Python 3.12.14 — Ruff, formatting (152 files), Pyright (0 errors), 111 tests and the dependency verifier pass. No source module, dependency, service, image or volume changed; `third_party/` is untouched, so no catalogue digest moved.
 
+- T0.7: wrote `formal/OrderStateMachine.tla`, the generic TLA+ model of the path from a decision to an order, with its instantiated model, TLC configuration and README. It covers login, announce, notice delivery, the veto window, a final veto, two execution paths (the elapsed window and the owner's execute now, both through one pre-trade predicate), standing GTT orders placed in a session and filled without one, the freeze and the kill switch; six invariants are checked.
+- T0.7: `scripts/check_formal.py` pins TLA+ tools v1.7.4 by SHA-256 and size (the jar is fetched, not committed), checks the specification clean, then removes the guard or guards behind one property per mutant and requires TLC to report the matching invariant. It refuses a guard that no longer matches the specification exactly once, so a renamed action cannot silently switch the control off. `.github/workflows/ci.yml` gained a `formal` job that downloads the same release.
+- T0.7 findings: the baseline is 182,684 distinct states at depth 38 in about four seconds. TLC proved a draft invariant false (a resting standing order can sit above the cap after an unrelated fill), so the cap is enforced at fill time and the open design question is recorded rather than invented. It also showed that the first model let the cash guard shadow the cap guard; the capital was widened until each mutant failed for its own reason.
+- T0.7 verification: Windows Python 3.12.14 — Ruff, formatting (157 files), Pyright (0 errors), 115 tests and five checker results pass. No source module, dependency, service, image or volume changed; `third_party/` is untouched.
+
 ## In progress
 
 Nothing half-written. Production integrations and the later foundation tasks remain unimplemented. The local development stack is running and contains synthetic probe data only.
 
 ## Next step
 
-Begin T0.7: the first TLA+ specification of the order state machine (plan 26.5, invention 19). Read plan 26.5 and ADR-034 first: the kernel's two implementations must be written from the specification, so the deliverable is the states, transitions, invariants and the counterexamples the specification must reject. Keep A0/A1 only, leave the running stack and its volumes alone, and keep every `third_party/` digest unchanged. If a model checker is needed, choose and record it deliberately rather than adding a runtime dependency.
+Begin T0.8: security master, trading calendar and corporate actions (engine E1; plan 21.1, week 2). Read plan 21.1 and the E1 sections first, then the T0.6 records that touch identity and point-in-time data. The deliverable is a point-in-time security master (ISIN, symbol changes, mergers, demergers, splits and bonus issues), a trading calendar naming sessions, holidays and special sessions with their sources, and corporate actions applied without look-ahead. Until O1 is chosen, use synthetic fixtures marked as synthetic; never present them as market data. Keep A0/A1 only, leave the running stack and its volumes alone, and keep every `third_party/` digest unchanged. The order-state-machine specification is now `formal/`; do not change it unless the design changes, and if it does, re-run `scripts/check_formal.py` and add a mutant for any new invariant.
 
 ## Waiting on the owner
 
@@ -63,6 +68,8 @@ Begin T0.7: the first TLA+ specification of the order state machine (plan 26.5, 
 - O6: confirm the agent name for a third assistant. AGENTS.md names only `claude` and `chatgpt`; this session used `deepseek:` in the commit and in this file so as not to claim either identity. Amend the convention, or say which prefix the next agent should use.
 
 ## Problems
+
+- T0.7 the model is not the system. It checks ordering and the two guards the plan names, not the duration of the veto window, partial fills, rejections, price bands, ASM/GSM, duplicate detection or settlement; no run-time check yet compares the Python order path with the specification, which ADR-034 requires. The specification deliberately leaves open whether the standing book should be trimmed when a fill consumes its cap room; that needs an owner decision. The CI `formal` job has never run on a hosted runner (O5).
 
 - T0.6 records are reasoning, not evidence or legal opinion. ADR-019's constitution, ADR-045's restricted list, ADR-049's licence-to-flow mapping, ADR-058's reconciliation and ADR-059's duress and key-custody protocol are designs that still need the tests, professional review and owner signatures the plan specifies. A record's status says what the plan decided, not that any of it is implemented.
 
@@ -76,7 +83,7 @@ Begin T0.7: the first TLA+ specification of the order state machine (plan 26.5, 
 
 ## How to run the tests
 
-Current: `uv sync --locked`, `uv run --no-sync ruff check .`, `uv run --no-sync ruff format --check .`, `uv run --no-sync pyright`, `uv run --no-sync pytest`, `uv run --no-sync python scripts/check_dependencies.py`. Runtime: `docker compose config --quiet`, `docker compose up -d --wait --wait-timeout 180`, then `docker compose exec -T dagster-webserver python scripts/check_stack.py verify t02_20261205_a`. Full seed/restart procedure and service controls are in docs/development.md. Do not print expanded Compose configuration or .env.
+Current: `uv sync --locked`, `uv run --no-sync ruff check .`, `uv run --no-sync ruff format --check .`, `uv run --no-sync pyright`, `uv run --no-sync pytest`, `uv run --no-sync python scripts/check_dependencies.py`, `uv run --no-sync python scripts/check_formal.py`. Runtime: `docker compose config --quiet`, `docker compose up -d --wait --wait-timeout 180`, then `docker compose exec -T dagster-webserver python scripts/check_stack.py verify t02_20261205_a`. Full seed/restart procedure and service controls are in docs/development.md. Do not print expanded Compose configuration or .env.
 
 Historical research-phase evidence follows:
 
