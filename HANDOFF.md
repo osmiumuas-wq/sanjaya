@@ -1,13 +1,15 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 5 December 2026, by antigravity (T1.3 offline annual report parser, CARO/note extractor and risk diff)
+Last updated: 5 December 2026, by antigravity (T1.4 point-in-time fundamentals and Coffee Can L13 screen)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- T1.4 point-in-time fundamentals and Coffee Can L13 screen: added `src/sanjaya/engines/fundamentals.py` (`AnnualFundamental`, `select_point_in_time_fundamentals`, `compute_roce`, `compute_roe`, `cash_conversion`, `evaluate_coffee_can`, `run_coffee_can_cohort`) and `tests/unit/test_fundamentals.py` (`4` tests). Enforces `known_at <= as_of` visibility, consolidated-over-standalone preference, lender `ROE >= 15%` vs non-financial `ROCE >= 15%` and `>= 10%` YoY revenue growth across each of 10 consecutive years without averaging away bad years, classifies missing/quarantined filings as `insufficient_evidence` inside cohort denominators, and preserves later-delisted firms in frozen historical cohorts (`SecurityMaster`).
 
 - T1.3 offline annual report parser v0: added `src/sanjaya/ingest/exchange/annual_report.py` (`PageText`, `segment_annual_report`, `parse_annual_report`, `diff_risk_sections`, `score_gold_annotation`, `accept_annual_report`) and `tests/unit/test_annual_report.py` (`3` tests). Implements E6 section localisation (MD&A, Auditor's Report, RPT, Contingent Liabilities, Risk Factors), auditor opinion & CARO clause extraction, cross-year changed unit normalisation (`units`/`thousands`/`lakhs`/`crores` -> INR), YoY risk-clause diff, Chapter 30.4 gold scoring (agreement, page localisation, coverage, abstention), and quarantine on adverse/disclaimer opinions. Runs cleanly without admitting `docling` (`T0.5`); live PDF/OCR ingestion awaits `docling` disposition and real annual reports.
 
@@ -109,7 +111,7 @@ T0.12 is complete. T0.14's source-independent reconciliation core (`src/sanjaya/
 
 ## Next step
 
-While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), continue building non-data-blocked offline software from `TASKS.md` in order: next is **`T1.4` (point-in-time fundamentals and Coffee Can screen in `src/sanjaya/engines/`, applying Chapter 34 `L13`: separate annual conditions over 10 years, missing-filing insufficient-evidence handling, and delisted-cohort retention)** followed by **`T1.5` (`sanjaya-stock360` v0)**. Keep pure Python / repo dependencies cleanly under `pyproject.toml` without adding un-admitted libraries or guessing live vendor schemas. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
+While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), continue building non-data-blocked offline software from `TASKS.md` in order: next is **`T1.5` (plugin skeleton with `sanjaya-stock360` v0)** combining `SecurityMaster`, `TimeMachine`, `market_structure`, `filings`/`xbrl`/`annual_report`, and `fundamentals` read-only dossier assembly with no order-placement tools (`AGENTS.md`), followed by **`L01`** / **`M86`** / **`Q01`** offline contracts. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
 
 ## Waiting on the owner
 
