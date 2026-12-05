@@ -43,6 +43,47 @@ Create database manifests only after `put` succeeds. A process failure may leave
 
 The storage root must already exist durably and be private and trusted, on a filesystem supporting atomic hard links. The mounted Docker volume supplies this root. Do not place attacker-controlled symlinks or mounts inside it. Linux publication fsyncs the file and relevant directories. Windows lacks this directory-fsync implementation: atomic visibility/process interruption are tested, but physical power-loss durability is not claimed. A Windows reader can temporarily prevent staging-link deletion; that specific sharing violation leaves an orphan without turning successful publication into failure. Reads currently buffer a complete object in memory; size quotas/streamed consumers belong to ingestion. These checks do not establish the full RPO/RTO or disaster-recovery gate.
 
+## Settings and application logs
+
+`sanjaya.core.settings.load_settings()` reads recognised process-environment fields only.
+To opt into a file, call `load_settings(env_file=Path(".env"))` explicitly. Environment
+values, including empty strings, take precedence. There is no parent-directory search,
+variable interpolation, environment mutation or credential persistence. A requested
+missing file, malformed/duplicate/unknown file key, invalid port or broker login secret
+raises a value-free `SettingsError`. Unrelated operating-system environment keys are
+ignored. Broker passwords, PINs, TOTP and authenticator settings are rejected rather
+than supported. Empty API credentials are allowed while integrations are absent;
+the database probe requires its password before connecting.
+
+Settings are frozen. API keys, tokens, database passwords, the cache URL and chat ID
+use Pydantic `SecretStr`: ordinary representations and JSON dumps mask them. Retrieve
+plaintext only at the authorised client boundary with `get_secret_value()`. This is
+representation protection, not encryption or a sandbox. Keep secrets in ignored `.env`
+or the OS keychain; no keychain adapter or broker login is added here.
+
+Application entry points call `configure_logging(settings)` before constructing clients.
+Its root output emits JSON and masks registered credential literals, their standard
+URL/JSON encodings, URL user-info, and sensitive keys in nested fields, dictionary
+messages and arguments. Exception chains, cached exception text and stack information
+pass through the same formatter, without capturing local variables. Formatting errors
+emit a fixed suppression message; a failed output sink drops the event without Python's
+unsafe raw-record diagnostic. Operational sink monitoring remains later work.
+
+The persistence probe now uses this settings/logging boundary and the configured
+PostgreSQL port. These protections cover application-owned handlers only. Direct
+prints, independent third-party/Dagster handlers, external service logs, traceback
+tools capturing locals, unregistered secrets in free text and arbitrary transformations
+of secrets require separate controls. Do not send credentials to those paths. Adapters
+must test their actual outputs before receiving credentials; T0.4 does not certify
+all future dependencies or a running Dagster server's separate logs.
+
+Dependencies were already present in `uv.lock`; Pydantic and python-dotenv are now
+declared directly. Strict dotenv parsing uses the locked parser's binding-error flag;
+quoted/multiline and malformed input tests guard that internal API on upgrades.
+
+References: [Pydantic secret types](https://pydantic.dev/docs/validation/latest/api/pydantic/types/)
+and [python-dotenv parsing](https://bbc2.github.io/python-dotenv/reference/).
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs Ruff, formatting, Pyright (including `scripts`) and pytest on Ubuntu 24.04 and Windows Server 2025 using Python 3.12 from `.python-version`. It runs on pushes, pull requests and manual dispatch. Actions are pinned to verified release commits, uv is pinned to 0.12.17 with required checksum verification, and the token has read-only content access. No repository secrets or local `.env` are needed. The workflow tests the synthetic in-process Dagster job; it does not start the Compose stack or certify persistence.

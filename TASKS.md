@@ -32,7 +32,7 @@ Exit gate: at least 99.5% reconciliation with a second source, and point-in-time
 - [x] T0.1 Repository skeleton: `pyproject.toml` (uv, Python 3.12), `src/sanjaya/` packages, `tests/`, `config/`, `docs/decisions/`, ruff, pyright and pytest settings, `.env.example` (plan 19.2, 19.11).
 - [x] T0.2 Development environment: WSL2 and Docker; `docker-compose.yml` with Postgres 17 and pgvector, Valkey and Dagster, with local content-addressed raw storage (plan 19.1, 19.6, amended by 30.2). Verify health checks, restart persistence and atomic object publication.
 - [x] T0.3 Continuous integration: GitHub Actions workflow for ruff, formatting, pyright and pytest (plan 19.1, 19.7). Locally validated on Windows/Linux; first hosted run remains O5.
-- [ ] T0.4 Secrets handling: settings loader, `.env` ignored by git, no secrets in logs (plan 19.9).
+- [x] T0.4 Secrets handling: explicit settings loader, `.env` ignored by git, application-owned log redaction and safe failures (plan 19.9). Synthetic leakage tests pass; independent third-party handlers and wider infrastructure controls require later admission.
 - [ ] T0.5 Pin the first upstream projects under `third_party/` with review notes: pykiteconnect, docling, Arelle, Qlib (plan 3.2, 19.11, 30.2). Record exact pins, licences, transitive dependencies, external calls, tests and rollback.
 - [ ] T0.6 Decision records ADR-001 to ADR-068 as files in `docs/decisions/` (plan Appendix B).
 - [ ] T0.7 First TLA+ specification of the order state machine (plan 26.5, invention 19).

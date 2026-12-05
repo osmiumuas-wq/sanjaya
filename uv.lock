@@ -1577,6 +1577,10 @@ wheels = [
 name = "sanjaya"
 version = "0.1.0"
 source = { editable = "." }
+dependencies = [
+    { name = "pydantic" },
+    { name = "python-dotenv" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -1593,6 +1597,10 @@ services = [
 ]
 
 [package.metadata]
+requires-dist = [
+    { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "python-dotenv", specifier = ">=1.2.4" },
+]
 
 [package.metadata.requires-dev]
 dev = [

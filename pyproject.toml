@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "SANJAYA: an autonomous, Buffett-style investing system for Indian equities. Personal software; not investment advice."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+]
 
 [dependency-groups]
 dev = [

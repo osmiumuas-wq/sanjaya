@@ -5,31 +5,34 @@ then verify with that same ID. Never prints credentials or connection errors.
 """
 
 import argparse
-import os
 import re
 import sys
-from pathlib import Path
 
 import psycopg
 from dagster import DagsterInstance
 from redis import Redis
 
+from sanjaya.core.logging import configure_logging
 from sanjaya.core.object_store import ObjectStore
+from sanjaya.core.settings import Settings, SettingsError, load_settings
 from sanjaya.orchestration.definitions import foundation_smoke
 
 
-def check(mode: str, check_id: str) -> None:
+def check(mode: str, check_id: str, settings: Settings) -> None:
     if re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", check_id) is None:
         raise ValueError("Invalid check ID")
-    store = ObjectStore(Path(os.environ["RAW_STORE_ROOT"]))
-    cache = Redis(host=os.environ["VALKEY_HOST"], socket_timeout=10)
+    if not settings.postgres_password.get_secret_value():
+        raise SettingsError("Database credential is required for the persistence probe")
+    store = ObjectStore(settings.raw_store_root)
+    cache = Redis(host=settings.valkey_host, socket_timeout=10)
     payload = f"Synthetic persistence check: {check_id}\n".encode()
     with (
         psycopg.connect(
-            host=os.environ["POSTGRES_HOST"],
-            user=os.environ["POSTGRES_USER"],
-            password=os.environ["POSTGRES_PASSWORD"],
-            dbname=os.environ["POSTGRES_DB"],
+            host=settings.postgres_host,
+            port=settings.postgres_port,
+            user=settings.postgres_user,
+            password=settings.postgres_password.get_secret_value(),
+            dbname=settings.postgres_db,
             connect_timeout=10,
         ) as connection,
         DagsterInstance.get() as instance,
@@ -91,14 +94,16 @@ def main() -> int:
     parser.add_argument("check_id")
     args = parser.parse_args()
     try:
-        check(args.mode, args.check_id)
+        settings = load_settings()
+        configure_logging(settings)
+        check(args.mode, args.check_id, settings)
     except Exception as error:
         # Connection exceptions can contain sensitive configuration. Never echo them.
         print(
             f"Foundation check FAILED ({type(error).__name__}); inspect locally.", file=sys.stderr
         )
         return 1
-    print(f"Foundation {args.mode} PASS: {args.check_id}")
+    print(f"Foundation {args.mode} PASS")
     return 0
 
 

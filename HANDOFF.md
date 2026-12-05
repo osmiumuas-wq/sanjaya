@@ -1,11 +1,11 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 5 December 2026, by chatgpt (T0.3 continuous integration implemented and locally verified)
+Last updated: 5 December 2026, by chatgpt (T0.4 settings and secret-log protection finished)
 
 ## Current task
 
-P1–P6 plan upgrades and T0.1–T0.3 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.4 Secrets handling is next.
+P1–P6 plan upgrades and T0.1–T0.4 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.5 Dependency admission is next.
 
 ## Done
 
@@ -32,13 +32,17 @@ P1–P6 plan upgrades and T0.1–T0.3 implementation completed. T0.3 hosted exec
 - T0.3: added .github/workflows/ci.yml for pushes, pull requests and manual runs on Ubuntu 24.04 and Windows Server 2025. SHA-pinned actions, checksum-verified uv 0.12.17, read-only token and locked dependency installation. Pyright now includes scripts. Fixed the Windows sharing-error test fixture to type-check on Linux.
 - T0.3 validation: actionlint passed; locked sync, Ruff, formatting, Pyright and all 67 tests passed on Windows and a clean Linux source copy (both Python 3.12.14). A deliberate dependency-drift fixture was rejected without rewriting its lock. Fresh read-only review reported no findings. Linux validation required libatomic1 in its disposable slim container for Pyright's downloaded Node runtime; application images and running services were untouched.
 
+- T0.4: core/settings.py explicitly loads a selected dotenv file and recognised environment overrides into frozen settings with SecretStr credentials. No implicit discovery, interpolation or environment mutation. Malformed/duplicate/unknown file keys, invalid ports and broker login-secret settings are rejected with value-free exceptions.
+- T0.4: core/logging.py protects application-owned JSON output, including registered credential strings/standard encodings, numeric identifiers, URL user-info, nested sensitive keys, exception chains and stack text. Formatting/sink failures never fall back to dumping raw arguments. scripts/check_stack.py now uses these boundaries and the configured PostgreSQL port.
+- T0.4 review found a numeric-field credential leak, reproduced with failing integer/float tests and fixed. Final checks passed on Windows and a clean Linux container: Ruff, formatting (80 files), Pyright and 95 tests on each (Python 3.12.14). No package versions changed; already locked Pydantic/python-dotenv became direct dependencies. Built the updated development image, recreated only the two Dagster containers and verified all four services healthy. Existing t02_20261205_a persistence probe passes on the updated image; volumes retained.
+
 ## In progress
 
 Nothing half-written. Production integrations and the later foundation tasks remain unimplemented. The local development stack is running and contains synthetic probe data only.
 
 ## Next step
 
-Implement T0.4: read plan 19.9 and .env.example, then add a settings loader and secret-log protections with synthetic credential tests. Never print or read out the real .env. Read docs/development.md for the current stack; do not recreate or delete existing volumes. T0.5 remains exact-release/transitive dependency admission.
+Begin T0.5: read plan 3.2, 19.11 and 30.2 plus third_party/README.md, inventory the current uv.lock and prepare exact-release admission records for pykiteconnect, docling, Arelle and Qlib. Record licences/transitive dependencies, external calls, tests and rollback before integrating code. Respect separate-service restrictions and do not load real credentials. The local stack runs the T0.4 image; preserve existing volumes.
 
 ## Waiting on the owner
 
@@ -48,6 +52,8 @@ Implement T0.4: read plan 19.9 and .env.example, then add a settings loader and 
 - O5: identify/configure the intended GitHub repository and push the committed workflow, then verify both hosted CI jobs. No remote exists yet; hosted execution and branch protection remain unverified.
 
 ## Problems
+
+- T0.4 is an application-owned output boundary, not a process-wide secret sandbox. Independent Dagster/third-party handlers, direct prints, unknown free-text secrets, deliberate transformations and traceback-local capture are not covered. Future adapters require output tests before receiving credentials. Failed log sinks drop events; operational sink monitoring, keychain/vault adapters and wider infrastructure controls remain future work. Actual .env secret quality was not audited. Review details and rulings are in docs/superpowers/plans/2026-12-05-secrets-handling.md.
 
 - Python 3.12 is now established: host 3.12.14, pinned container 3.12.16. Earlier P1–P6 verification used Python 3.14 as recorded below. Use uv and the lockfile for current checks.
 - Windows physical power-loss durability and full RPO/RTO are not proven by T0.2. Full transitive licence admission remains T0.5, including LGPL-family database adapters installed unmodified for development. Do not treat local installation as approval to distribute a bundled application.
