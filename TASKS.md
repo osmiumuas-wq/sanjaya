@@ -92,6 +92,7 @@ A84 requires integration fixtures, independent expected-work accounting, registe
 Start after the prerequisites in Chapter 31.7. The global limit is three frontier inventions under construction across all chapters, with one task actively edited at a time. F68's dependency and invalidation foundation precedes admission of F58–F61. Early experiments remain synthetic and offline until their named base inventions pass acceptance, including Phase 6 dependencies. Each item requires its registered comparison and rollback conditions before admission.
 
 - [ ] F68 Evidence correction propagation (Chapter 31, capability 68).
+  - Offline dependency DAG, stale-generation guard and atomic generation store added 5 December 2026: `src/sanjaya/ledger/propagation.py` (`ArtifactNode`, `EvidenceCorrection`, `GenerationSnapshot`, `PropagationReport`, `InFlightDossierHandle`, `EvidencePropagationGraph`) with `3` tests (`tests/unit/test_propagation_f68.py`) covering mid-dossier correction blocking stale commits, transitive stale marking, simultaneous corrections with topological recomputation and cost reporting, historical generation replay preservation when restoring a superseded source, missing dependency refusal, and cyclic lineage rejection. PostgreSQL persistence and orchestration runtime wiring remain open.
 - [ ] F58 Entity identity with uncertainty (Chapter 31, capability 58).
 - [ ] F59 Evidence independence analysis (Chapter 31, capability 59).
 - [ ] F60 Semantic disclosure changes (Chapter 31, capability 60).

@@ -1,13 +1,15 @@
 # HANDOFF: where the work stands
 
-Working now: antigravity (5 December 2026, 18:32 IST)
-Last updated: 5 December 2026, by antigravity (Hardening Passes 1–3 + Q01 OutcomeContract offline core)
+Working now: nobody
+Last updated: 5 December 2026, by antigravity (Q01–Q06 evaluation contracts + F68 evidence correction propagation)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- F68 offline evidence correction propagation and atomic generation ledger (Chapter 31, capability 68): added `src/sanjaya/ledger/propagation.py` (`ArtifactNode`, `EvidenceCorrection`, `GenerationSnapshot`, `PropagationReport`, `InFlightDossierHandle`, `EvidencePropagationGraph`) and `tests/unit/test_propagation_f68.py` (`3` tests). Tracks immutable PROV-O derivation DAGs across `raw_fact -> claim -> feature -> model -> dossier -> paper_decision`, rejects missing dependencies and cycles, marks every transitive descendant `stale` on correction, blocks in-flight stale dossier commits and mixed-generation views, recomputes simultaneous corrections in topological order with cost and affected-decision reporting, and preserves every prior generation and full correction history when restoring an earlier value.
 
 - Q06 offline ComparisonContract, dependence preservation and materiality gates (Chapter 35.6): added `src/sanjaya/research/comparison.py` (`ComparisonContract`, `PairedObservation`, `ResourceUsage`, `ComparisonResult`, `evaluate_comparison`) and `tests/unit/test_comparison_q06.py` (`2` tests). Verifies 100x duplicate-observation invariance, multi-deadline single-cluster collapsing, mismatched target-date refusal, deterministic cluster-paired bootstrap lower-bound materiality (`lower_bound > delta`), non-inferiority margin separation, and independent INR/latency resource gates. All six Chapter 35 evaluation contracts (`Q01`–`Q06`) now have verified offline cores.
 
@@ -146,7 +148,7 @@ No code task is actively in progress. T0.12 is complete. T0.14's source-independ
 
 ## Next step
 
-While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), continue building non-data-blocked offline software in `TASKS.md`: Phase 1 (`T1.1`–`T1.5`), `L01`, the M86/L02/L05 arithmetic core, full 3-pass security/type/edge-case hardening, and `Q01` (`OutcomeContract`) are built and verified (`425 passed`). Next in order is **`Q02` (Raw interval scoring with both tails, units, weighting, empty/point/unbounded sets and ranking eligibility, Chapter 35.2)**, followed by **`Q03` (Issuance, inclusion and selective-risk denominators, Chapter 35.3)** and **`F68` (Evidence correction propagation)**. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
+While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), all Phase 1 offline contracts (`T1.1`–`T1.5`), `L01`, the M86/L02/L05 arithmetic core, full 3-pass security/type/edge-case hardening, all six Chapter 35 evaluation contracts (`Q01`–`Q06`), and the `F68` evidence correction propagation foundation are built and verified. Next offline tasks in order: **`F58` (Entity identity with uncertainty, Chapter 31.2)** and **`F59` (Evidence independence analysis, Chapter 31.2)** (both unlocked by the `F68` foundation under Chapter 31.7), plus **`M87`–`M88` / `L03`–`L04`** (consolidation, per-share reconstruction, growth-reinvestment and valuation basis checks). T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
 
 ## Waiting on the owner
 

@@ -1,0 +1,188 @@
+"""Unit tests for Chapter 31 F68 evidence correction propagation and generation guards."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import datetime, timedelta
+
+import pytest
+
+from sanjaya.ingest.exchange.eod import IST
+from sanjaya.ledger.propagation import (
+    ArtifactNode,
+    CyclicLineageError,
+    EvidenceCorrection,
+    EvidencePropagationGraph,
+    MissingDependencyError,
+    StaleGenerationError,
+)
+
+
+def _recompute_join(node: ArtifactNode, parents: Mapping[str, ArtifactNode]) -> str:
+    joined = "+".join(f"{pid}={parents[pid].value}" for pid in node.derived_from)
+    return f"{node.kind}({joined})"
+
+
+def _build_sample_graph(t0: datetime) -> EvidencePropagationGraph:
+    g = EvidencePropagationGraph(created_at=t0)
+    g.register_artifact(artifact_id="fact-rev", kind="raw_fact", value="100", committed_at=t0)
+    g.register_artifact(artifact_id="fact-capex", kind="raw_fact", value="20", committed_at=t0)
+    g.register_artifact(
+        artifact_id="claim-growth",
+        kind="claim",
+        value="claim(fact-rev=100)",
+        derived_from=("fact-rev",),
+        committed_at=t0,
+    )
+    g.register_artifact(
+        artifact_id="feat-oe",
+        kind="feature",
+        value="feature(fact-rev=100+fact-capex=20)",
+        derived_from=("fact-rev", "fact-capex"),
+        committed_at=t0,
+    )
+    g.register_artifact(
+        artifact_id="model-val",
+        kind="model",
+        value="model(claim-growth+feat-oe)",
+        derived_from=("claim-growth", "feat-oe"),
+        committed_at=t0,
+    )
+    g.register_artifact(
+        artifact_id="decision-paper-1",
+        kind="paper_decision",
+        value="paper_decision(model-val)",
+        derived_from=("model-val",),
+        committed_at=t0,
+    )
+    return g
+
+
+def test_f68_correction_mid_dossier_blocks_stale_commit_and_marks_descendants_stale() -> None:
+    t0 = datetime(2026, 5, 1, 10, 0, tzinfo=IST)
+    g = _build_sample_graph(t0)
+
+    # Start generating a dossier on generation 1.
+    handle = g.begin_dossier_generation(
+        dossier_id="dossier-1",
+        dependency_ids=("claim-growth", "model-val"),
+    )
+
+    # Evidence correction arrives BEFORE dossier finishes generating (without recompute yet).
+    corr = EvidenceCorrection(
+        correction_id="corr-1",
+        target_artifact_id="fact-rev",
+        new_value="90",
+        reason="Restated XBRL revenue filing",
+        corrected_at=t0 + timedelta(minutes=5),
+    )
+    report = g.apply_corrections(
+        (corr,),
+        recompute=None,
+        committed_at=t0 + timedelta(minutes=5),
+    )
+    assert report.previous_generation == 1
+    assert report.committed_generation == 2
+    assert set(report.affected_artifacts) == {
+        "claim-growth",
+        "feat-oe",
+        "model-val",
+        "decision-paper-1",
+    }
+    assert report.affected_decisions == ("decision-paper-1",)
+
+    # Stale descendants cannot feed a new decision, and in-flight dossier commit is blocked!
+    with pytest.raises(StaleGenerationError, match="stale"):
+        g.get_current("decision-paper-1")
+    with pytest.raises(StaleGenerationError, match="started on generation 1"):
+        g.commit_dossier_generation(
+            handle,
+            value="dossier(gen1-stale)",
+            committed_at=t0 + timedelta(minutes=6),
+        )
+    with pytest.raises(StaleGenerationError):
+        g.verify_consistent_view(("fact-rev", "model-val"))
+
+
+def test_f68_simultaneous_corrections_recompute_in_order_and_restore_preserves_history() -> None:
+    t0 = datetime(2026, 5, 1, 10, 0, tzinfo=IST)
+    g = _build_sample_graph(t0)
+
+    # Two simultaneous corrections applied atomically and recomputed in topological order.
+    c1 = EvidenceCorrection(
+        correction_id="corr-rev",
+        target_artifact_id="fact-rev",
+        new_value="120",
+        reason="XBRL revenue correction",
+        corrected_at=t0 + timedelta(hours=1),
+    )
+    c2 = EvidenceCorrection(
+        correction_id="corr-capex",
+        target_artifact_id="fact-capex",
+        new_value="25",
+        reason="Annual report capex correction",
+        corrected_at=t0 + timedelta(hours=1),
+    )
+    rep = g.apply_corrections(
+        (c1, c2),
+        recompute=_recompute_join,
+        committed_at=t0 + timedelta(hours=1),
+    )
+    assert rep.committed_generation == 2
+    assert rep.recomputation_cost_units == 4
+    order = rep.recomputation_order
+    # Topological ordering: claim & feature precede model; model precedes paper_decision.
+    assert order.index("claim-growth") < order.index("model-val")
+    assert order.index("feat-oe") < order.index("model-val")
+    assert order.index("model-val") < order.index("decision-paper-1")
+    assert g.verify_consistent_view(("fact-rev", "fact-capex", "decision-paper-1")) == 2
+
+    # Generation 1 remains intact for replay!
+    gen1 = g.replay_generation(1)
+    assert gen1.nodes["fact-rev"].value == "100"
+    assert gen1.nodes["fact-capex"].value == "20"
+
+    # Restoring superseded gen 1 value creates generation 3 without erasing correction history.
+    restore_corr = EvidenceCorrection(
+        correction_id="corr-restore-rev",
+        target_artifact_id="fact-rev",
+        new_value="100",
+        reason="Exchange withdrew erroneous restatement; restoring gen 1 value",
+        corrected_at=t0 + timedelta(hours=2),
+        restores_generation=1,
+    )
+    rep3 = g.apply_corrections(
+        (restore_corr,),
+        recompute=_recompute_join,
+        committed_at=t0 + timedelta(hours=2),
+    )
+    assert rep3.committed_generation == 3
+    assert g.get_current("fact-rev").value == "100"
+    assert g.replay_generation(2).nodes["fact-rev"].value == "120"
+    assert [c.correction_id for c in g.correction_history] == [
+        "corr-rev",
+        "corr-capex",
+        "corr-restore-rev",
+    ]
+
+
+def test_f68_missing_dependency_and_cyclic_lineage_are_refused() -> None:
+    t0 = datetime(2026, 5, 1, 10, 0, tzinfo=IST)
+    g = _build_sample_graph(t0)
+
+    with pytest.raises(MissingDependencyError, match="missing dependency"):
+        g.register_artifact(
+            artifact_id="bad-node",
+            kind="feature",
+            value="v",
+            derived_from=("does-not-exist",),
+            committed_at=t0,
+        )
+
+    # Adding an edge from downstream decision back to upstream raw_fact creates a cycle -> refused.
+    with pytest.raises(CyclicLineageError, match="cyclic lineage"):
+        g.add_derivation_edge(parent_id="decision-paper-1", child_id="fact-rev")
+
+    # Self-cycle is refused.
+    with pytest.raises(CyclicLineageError, match="self-cycle"):
+        g.add_derivation_edge(parent_id="fact-rev", child_id="fact-rev")
