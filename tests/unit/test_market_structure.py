@@ -102,23 +102,20 @@ def test_every_verified_claim_has_a_primary_observation(
     assert registry.notes
 
 
-def test_only_the_breaks_with_a_primary_read_are_verified(
-    registry: MarketStructure,
-) -> None:
+def test_every_break_is_verified(registry: MarketStructure) -> None:
     expected = {
         "t1-settlement",
         "t0-settlement",
         "block-windows",
         "stt-fno",
-        "closing-auction-live",
-        "closing-auction-ten-minute",
-    }
-    expected.add("closing-auction-unexecuted")
-    assert {item.id for item in registry.breaks if item.status == "verified"} == expected
-    assert {item.id for item in registry.breaks if item.status == "unresolved"} == {
         "retail-algo",
+        "closing-auction-live",
         "pre-open-revised",
+        "closing-auction-ten-minute",
+        "closing-auction-unexecuted",
     }
+    assert {item.id for item in registry.breaks if item.status == "verified"} == expected
+    assert not [item for item in registry.breaks if item.status == "unresolved"]
 
 
 def test_only_the_stt_costs_have_been_verified(registry: MarketStructure) -> None:
@@ -135,6 +132,17 @@ def test_block_windows_and_their_date_come_from_the_circular(
     assert [(window.name, window.opens, window.closes) for window in regime.block_windows] == [
         ("morning", time(8, 45), time(9, 0)),
         ("afternoon", time(14, 5), time(14, 20)),
+    ]
+
+
+def test_the_pre_open_session_has_its_timetable(
+    registry: MarketStructure,
+) -> None:
+    regime = registry.regime_on(date(2026, 9, 7))
+    assert regime is not None
+    assert regime.id == "pre-open-revised"
+    assert [(window.name, window.opens, window.closes) for window in regime.windows] == [
+        ("pre-open", time(9, 0), time(9, 15)),
     ]
 
 

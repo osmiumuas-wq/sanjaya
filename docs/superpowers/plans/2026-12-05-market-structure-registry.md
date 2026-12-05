@@ -48,7 +48,7 @@ Verification: `uv run --no-sync pytest`; `uv run --no-sync ruff check .`;
 
 Windows Python 3.12.14, 5 December 2026. Base commit `8cea741` (T0.9 registry scaffold); verified rows added on top.
 
-- 17 tests in the module; the registry scaffold landed in `8cea741` and the primary
+- 18 tests in the module; the registry scaffold landed in `8cea741` and the primary
   verification in the following commit. Ruff clean, formatting 170 files, Pyright 0
   errors.
 - RED evidence: the first test run failed on a missing comma in a helper signature
@@ -68,13 +68,15 @@ Windows Python 3.12.14, 5 December 2026. Base commit `8cea741` (T0.9 registry sc
 
 The PDFs were downloaded with `Invoke-WebRequest` and read with a temporary `pypdf`
 install outside the project; the normal fetch path rejects PDFs or times out on the NSE
-archive. Seven breaks and their regimes were confirmed: T+1 from 27 January 2023
+archive. All nine breaks and the block, pre-open and ten-minute regimes were confirmed: T+1 from 27 January 2023
 (NSE/CMTR/54992), T+0 from 28 March 2024 (SEBI CIR/2024/20), block windows from
 8 December 2025 (SEBI CIR/P/2025/134 and NSE/CMTR/71394), higher derivative STT from
 1 April 2026 (BSE STT/CTT master circular), closing auction live from 3 August 2026
 (NSE/CMTR/75479), and the ten-minute auction from 7 December 2026 with derivatives to
-15:45 (NSE CAS 2.0 FAQ). The unexecuted CTS order change is sourced and effective 8 February 2027. The two cash STT components were also verified at 0.1% delivery and
-0.025% intraday sell.
+15:45 (NSE CAS 2.0 FAQ). The unexecuted CTS order change is sourced and effective 8 February 2027. The retail algo framework applies to all brokers from 1 April 2026
+(SEBI CIR/2025/132), and the revised pre-open runs 09:00-09:15 from 7 September 2026
+(SEBI CIR/2765/2026). The two cash STT components were also verified at 0.1% delivery
+and 0.025% intraday sell.
 
 Finding: plan 6.7 says the block framework took effect "about 7 December 2025"; the NSE
 circular makes it live on 8 December 2025, so the break and its regime use 8 December.

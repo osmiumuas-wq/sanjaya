@@ -6,11 +6,10 @@ changes. `src/sanjaya/execution/market_structure.py` loads and validates it.
 
 The registry is only partly verified. Plan 30.7 requires every operational claim to
 carry a primary source, an observation date, an effective date, a review date and a
-status. On 5 December 2026 seven breaks, two session regimes and the two cash STT
-components were read from primary NSE, SEBI and BSE documents. The retail-algo and
-pre-open breaks, the remaining costs and the baseline, live and pre-open timetables are
-still unresolved, so TASKS.md T0.9 stays unticked and `priceable_on` still refuses a
-trade. A future effective date is not a status: the unexecuted-order change is verified
+status. On 5 December 2026 all nine breaks, four session regimes and the two cash STT
+components were read from primary NSE, SEBI and BSE documents. Seven cost components and
+the baseline timetable are still unresolved, so TASKS.md T0.9 stays unticked and
+`priceable_on` still refuses a trade. A future effective date is not a status: the unexecuted-order change is verified
 and effective 8 February 2027.
 
 ## What it holds
@@ -52,9 +51,9 @@ and effective 8 February 2027.
 
 ## Limits
 
-- The block windows and the ten-minute auction now have timetables. The baseline,
-  live and pre-open regimes still have empty windows, so the intraday session calendar is
-  a change registry with gaps, not an executable calendar. The daily trading calendar
+- The block, pre-open and ten-minute regimes have timetables. The baseline and live
+  regimes still have empty windows, so the intraday session calendar is a change registry
+  with gaps, not an executable calendar. The daily trading calendar
   (which dates trade) is `sanjaya.secmaster.calendar` from T0.8.
 - No cost arithmetic here: the registry says which components apply on a date, not how
   to total them. A calculator belongs to the backtest/execution path and must consume
@@ -80,6 +79,8 @@ and effective 8 February 2027.
 | Closing auction live | NSE/CMTR/75479 | live 3 August 2026 |
 | Ten-minute auction | NSE CAS 2.0 FAQ | 7 December 2026; 15:30-15:40, matching to 15:45, post-close 15:50-16:00 |
 | Unexecuted CTS orders | NSE CAS 2.0 FAQ | 8 February 2027 |
+| Retail algo | SEBI CIR/2025/132 | all brokers from 1 April 2026 |
+| Revised pre-open | SEBI CIR/2765/2026 | 09:00-09:15 from 7 September 2026 |
 
 The PDFs could not be read through the ordinary fetch path (unsupported content type,
 or timeouts on the NSE archive). They were downloaded with `Invoke-WebRequest` and
@@ -92,7 +93,7 @@ dependency or lock file changed.
 uv run --no-sync pytest tests/unit/test_market_structure.py
 ```
 
-Seventeen tests: plan coverage, status honesty, source and review metadata, version
+Eighteen tests: plan coverage, status honesty, source and review metadata, version
 selection, overlap refusal, unverified-price refusal, regime changes on the day, window
-ordering, duplicate identifiers, the verified-break set, the block timetables and the
-ten-minute auction timetable.
+ordering, duplicate identifiers, the all-break verified set, the block, pre-open and
+ten-minute timetables.
