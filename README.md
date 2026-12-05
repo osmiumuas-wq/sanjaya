@@ -21,6 +21,8 @@ The health check and static data-quality dashboard are in `src/sanjaya/doctor.py
 
 The source-independent two-source EOD reconciliation core is in `src/sanjaya/reconciliation.py`; the denominator, CLI and limits are in [the reconciliation note](docs/reconciliation.md).
 
+The issuer accounting bridges, owner-earnings interval and L05 checks are in `src/sanjaya/engines/accounting.py`; the equations, statuses and limits are in [the accounting note](docs/accounting.md).
+
 ## Checks
 
 With uv (Python 3.12, from `.python-version`):

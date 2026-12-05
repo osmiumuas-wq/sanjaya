@@ -113,6 +113,7 @@ Start after the prerequisites in Chapter 31.7. The global limit is three frontie
 Use the prerequisite order in Chapter 33.6. Independent labels and the minimal synthetic reference checks precede empirical model admission. Existing foundation and autonomy prerequisites govern scheduling.
 
 - [ ] M86 Financial statement reconciliation (Chapter 33, capability 86).
+  - Offline arithmetic core added 5 December 2026: `src/sanjaya/engines/accounting.py` adds `AccountingScopeMeta` (entity, basis, currency, scale, period, `known_at`, source vintage and framework), cash, equity, retained-earnings, PP&E and debt bridges, declared rounding tolerance, and the four statuses. `tests/unit/test_accounting.py` has 31 tests covering M86/L02/L05, including missing terms, non-finite amounts and the 2 residual from an omitted exchange effect. Actual-versus-forecast provenance, E2/E12 integration, bank/insurer-specific equations and real filings remain open.
 - [ ] M87 Consolidation and ownership attribution (Chapter 33, capability 87).
 - [ ] M88 Per-share earnings reconstruction (Chapter 33, capability 88).
 - [ ] M91 Independent outcome adjudication (Chapter 33, capability 91).
@@ -128,9 +129,11 @@ These checks extend existing tasks and capabilities under Chapter 34; they do no
 - [ ] L01 Versioned LiteratureClaim, rights, provenance and source-depth checks; MethodDisagreement records; author/editor, unsupported-claim and untrusted-instruction fixtures (13, 25, 30.7, 34.1, 34.5).
   - Offline contract and fixtures implemented 5 December 2026: `src/sanjaya/research/literature.py` (`SourceRights`, `LiteratureClaim`, `MethodDisagreement`, `evaluate_excerpt_and_claim_usage`, `detect_untrusted_instructions`, `check_author_attribution`, `advance_claim_stage`, `CANONICAL_WORK_AUTHORS`) with `3` tests (`tests/unit/test_literature_l01.py`) covering misattributed authorship, discovery-only `B09`/`B16` refusal, prompt-injection detection, missing model permissions and revoked licences preserving bibliographic metadata. Full runtime retrieval-pipeline integration remains open per Chapter 34.6.
 - [ ] L02 Owner-earnings interval and unavailable-maintenance fixtures, integrated with M86/E12 (34.2).
+  - Offline interval added 5 December 2026 in `src/sanjaya/engines/accounting.py`: earnings 100, addbacks 20, maintenance 25–40 and working capital 5 returns 75–90; unknown maintenance returns `insufficient_evidence` rather than substituting depreciation; banks, NBFCs and insurers are `inapplicable`. The E12 integration, evidence-backed maintenance estimates and real filings remain open.
 - [ ] L03 Growth/reinvestment/cash consistency, with explicit sector and timing assumptions (34.2).
 - [ ] L04 Cash-flow and discount-rate basis checks, enterprise/equity bridge and inflation handling (34.2).
 - [ ] L05 Equity, cash-classification and diluted per-share reconciliations with clean controls; extends M86–M88 (34.2).
+  - Offline checks added 5 December 2026 in `src/sanjaya/engines/accounting.py`: the 100 + 12 − 4 = 108 equity bridge, EPS falling from 1 to 0.88 when diluted shares rise from 100 to 125, and a 12 operating-to-investing reclassification that leaves total cash fixed. Clean controls pass, the result records supplied `classification_evidence`, and missing evidence is stated. Weighted-average shares for unequal issue dates, splits, bonus issues, treasury shares, losses and compound instruments remain open, as do M86–M88 integration, real disclosures and independent reference calculations.
 - [ ] L06 Relevant-market boundaries and group exposure; unknown-denominator fixture (34.2).
 - [ ] L07 Thesis-driver-horizon trace, repricing invariance and adverse-evidence revision; extends F60/F65/F68 (34.2).
 - [ ] L08 Source/incentive dependence and authorised field-evidence tests; extends F59 and UPSI controls (34.2).
