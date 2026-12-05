@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from sanjaya.doctor import Check, DoctorReport, main, render_html, run_doctor
 from sanjaya.reconciliation import reconcile
+from sanjaya.restore import RestoreReport
 
 
 def bar() -> dict[str, object]:
@@ -34,6 +35,7 @@ def test_missing_evidence_is_unavailable_not_a_pass() -> None:
     assert by_id["market-structure"].status == "pass"
     assert by_id["price-data"].status == "unavailable"
     assert by_id["reconciliation"].status == "unavailable"
+    assert by_id["restore"].status == "unavailable"
     assert by_id["hash-chain"].status == "unavailable"
     assert by_id["risk-limits"].status == "unavailable"
     assert by_id["standing-orders"].status == "unavailable"
@@ -174,3 +176,85 @@ def test_a_utf16_reconciliation_report_is_read(tmp_path: Path) -> None:
     report = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), reconciliation_path=path)
     check = next(item for item in report.checks if item.id == "reconciliation")
     assert check.status == "pass"
+
+
+def _restore_file(tmp_path: Path, *, as_of: date = date(2026, 12, 4), passed: bool = True) -> Path:
+    from decimal import Decimal
+
+    from sanjaya.quality import Issue
+
+    ts = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
+    report = RestoreReport(
+        as_of=as_of,
+        rpo_limit_seconds=900,
+        rto_limit_seconds=3600,
+        target_commit=2,
+        target_committed_at=ts,
+        latest_recovered_commit=2 if passed else 1,
+        latest_recovered_at=ts if passed else datetime(2026, 12, 4, 11, 30, tzinfo=UTC),
+        rpo_loss_seconds=Decimal("0") if passed else Decimal("1800"),
+        rpo_within_limit=passed,
+        restore_started_at=ts,
+        restore_completed_at=ts,
+        rto_elapsed_seconds=Decimal("0"),
+        rto_within_limit=True,
+        expected_snapshots=2,
+        recovered_snapshots=2 if passed else 1,
+        missing_commits=0 if passed else 1,
+        mismatched_commits=0,
+        expected_facts=2,
+        replayed_facts=2 if passed else 1,
+        expected_objects=6,
+        verified_objects=6 if passed else 3,
+        missing_objects=0 if passed else 3,
+        corrupt_objects=0,
+        ledger_reconciled=passed,
+        status="passed" if passed else "failed",
+        issues=()
+        if passed
+        else (
+            Issue(
+                code="rpo-exceeded",
+                severity="error",
+                subject="rpo",
+                message="measured data loss exceeds RPO",
+            ),
+        ),
+    )
+    path = tmp_path / "restore.json"
+    path.write_text(report.model_dump_json(), encoding="utf-8")
+    return path
+
+
+def test_a_passing_restore_report_passes_the_check(tmp_path: Path) -> None:
+    path = _restore_file(tmp_path, passed=True)
+    report = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), restore_path=path)
+    check = next(item for item in report.checks if item.id == "restore")
+    assert check.status == "pass"
+    assert "commits=2/2" in check.detail
+
+
+def test_a_failed_or_mismatched_restore_report_fails_doctor(tmp_path: Path) -> None:
+    failed = _restore_file(tmp_path, passed=False)
+    report = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), restore_path=failed)
+    check = next(item for item in report.checks if item.id == "restore")
+    assert check.status == "fail"
+    assert report.status == "failed"
+
+    stale = _restore_file(tmp_path, as_of=date(2026, 12, 3), passed=True)
+    stale_report = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), restore_path=stale)
+    stale_check = next(item for item in stale_report.checks if item.id == "restore")
+    assert stale_check.status == "fail"
+    assert "does not match" in stale_check.detail
+
+
+def test_cli_restore_flag_consumes_bom_json(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = _restore_file(tmp_path, passed=True)
+    path.write_text("\ufeff" + path.read_text(encoding="utf-8"), encoding="utf-8")
+    code = main(["--restore", str(path), "--as-of", "2026-12-04", "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 1  # Incomplete because price-data/reconciliation/ledger checks stay unavailable.
+    restore_check = next(item for item in payload["checks"] if item["id"] == "restore")
+    assert restore_check["status"] == "pass"

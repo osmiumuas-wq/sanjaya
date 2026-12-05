@@ -21,6 +21,7 @@ from sanjaya.core.settings import SettingsError, load_settings
 from sanjaya.execution.market_structure import load_market_structure
 from sanjaya.quality import BarQualityReport, check_bars
 from sanjaya.reconciliation import ReconciliationReport
+from sanjaya.restore import RestoreReport
 from sanjaya.secmaster import TradingCalendar
 
 CheckStatus = Literal["pass", "warn", "fail", "unavailable"]
@@ -208,12 +209,62 @@ def _reconciliation(path: Path | None, as_of: date) -> Check:
     )
 
 
+def _restore(path: Path | None, as_of: date) -> Check:
+    if path is None:
+        return Check(
+            id="restore",
+            status="unavailable",
+            detail="no restore report supplied; T0.14 restore drill awaits a dataset",
+        )
+    try:
+        report = RestoreReport.model_validate(json.loads(path.read_bytes()))
+    except (OSError, ValueError) as error:
+        return Check(
+            id="restore",
+            status="fail",
+            detail=f"restore report could not be read: {error}",
+        )
+    if report.as_of != as_of:
+        return Check(
+            id="restore",
+            status="fail",
+            detail=(
+                f"restore report cutoff {report.as_of.isoformat()} does not match doctor cutoff "
+                f"{as_of.isoformat()}"
+            ),
+        )
+    findings = tuple(
+        f"{issue.code}: {issue.subject} - {issue.message}" for issue in report.issues[:12]
+    )
+    if len(report.issues) > 12:
+        findings += (f"... {len(report.issues) - 12} more",)
+    has_warning = any(issue.severity == "warning" for issue in report.issues)
+    has_error = any(issue.severity == "error" for issue in report.issues)
+    if report.status != "passed" or has_error:
+        status: CheckStatus = "fail"
+    elif has_warning:
+        status = "warn"
+    else:
+        status = "pass"
+    return Check(
+        id="restore",
+        status=status,
+        detail=(
+            f"{report.status}; commits={report.recovered_snapshots}/{report.expected_snapshots} "
+            f"objects={report.verified_objects}/{report.expected_objects} "
+            f"rpo={report.rpo_loss_seconds}s rto={report.rto_elapsed_seconds}s"
+        ),
+        findings=findings,
+    )
+
+
 def run_doctor(
     *,
     root: Path = Path("."),
     bars_path: Path | None = None,
     calendar_path: Path | None = None,
     reconciliation_path: Path | None = None,
+    restore_path: Path | None = None,
     as_of: date | None = None,
     max_age_days: int = 3,
     env_file: Path | None = None,
@@ -228,6 +279,7 @@ def run_doctor(
         _market_structure(root),
         _price_data(bars_path, calendar_path, cutoff, max_age_days),
         _reconciliation(reconciliation_path, cutoff),
+        _restore(restore_path, cutoff),
         Check(
             id="hash-chain",
             status="unavailable",
@@ -325,6 +377,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--bars", type=Path, help="JSON bar batch")
     parser.add_argument("--calendar", type=Path, help="trading-calendar JSON")
     parser.add_argument("--reconciliation", type=Path, help="two-source reconciliation JSON")
+    parser.add_argument("--restore", type=Path, help="restore-drill verification JSON")
     parser.add_argument("--as-of", type=_parse_day, default=date.today(), help="cutoff date")
     parser.add_argument(
         "--max-age-days", type=_parse_nonnegative, default=3, help="freshness limit"
@@ -338,6 +391,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         bars_path=args.bars,
         calendar_path=args.calendar,
         reconciliation_path=args.reconciliation,
+        restore_path=args.restore,
         as_of=args.as_of,
         max_age_days=args.max_age_days,
         env_file=args.env_file,
