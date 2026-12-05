@@ -1,0 +1,52 @@
+{
+  "securities": [
+    {
+      "isin": "INE002A01018",
+      "names": [
+        {
+          "name": "Synthetic Energy Ltd",
+          "valid_from": "2000-01-01"
+        }
+      ],
+      "symbols": [
+        {
+          "symbol": "SYNENG",
+          "exchange": "NSE",
+          "series": "EQ",
+          "valid_from": "2000-01-01"
+        }
+      ],
+      "events": [
+        {
+          "kind": "listed",
+          "exchange": "NSE",
+          "effective_on": "2000-01-01"
+        }
+      ]
+    },
+    {
+      "isin": "INE009A01021",
+      "names": [
+        {
+          "name": "Synthetic Power Ltd",
+          "valid_from": "2005-01-03"
+        }
+      ],
+      "symbols": [
+        {
+          "symbol": "SYNPWR",
+          "exchange": "NSE",
+          "series": "EQ",
+          "valid_from": "2005-01-03"
+        }
+      ],
+      "events": [
+        {
+          "kind": "listed",
+          "exchange": "NSE",
+          "effective_on": "2005-01-03"
+        }
+      ]
+    }
+  ]
+}

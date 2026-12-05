@@ -1,0 +1,15 @@
+{
+  "holidays": {
+    "2026-01-26": "Republic Day (synthetic fixture)"
+  },
+  "special_sessions": {
+    "2026-11-08": [
+      {
+        "kind": "special",
+        "opens": "18:15",
+        "closes": "19:15",
+        "reason": "Synthetic muhurat"
+      }
+    ]
+  }
+}
