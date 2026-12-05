@@ -9,13 +9,15 @@ small: it proves what the repository can check today and marks every missing sys
 ```powershell
 uv run --no-sync python -m sanjaya.doctor
 uv run --no-sync python -m sanjaya.doctor --bars data/bars.json --calendar tests/fixtures/calendar_synthetic.json
+uv run --no-sync python -m sanjaya.doctor --reconciliation data/reconciliation.json
 uv run --no-sync python -m sanjaya.doctor --json --as-of 2026-12-04
 uv run --no-sync python -m sanjaya.doctor --html build/doctor.html
 ```
 
 `--bars` is an explicit local JSON batch. No source is discovered, downloaded or written.
-`--html` writes a self-contained page; it does not start a server. The Streamlit pages
-belong to T0.13.
+`--reconciliation` is a report written by `sanjaya-reconcile`; the doctor validates its
+cutoff and reads its status, but does not rerun the comparison. `--html` writes a
+self-contained page; it does not start a server. The Streamlit pages belong to T0.13.
 
 ## Checks
 
@@ -24,13 +26,14 @@ belong to T0.13.
 | `configuration` | The declared settings parse safely; only a count of masked secret fields is printed. |
 | `market-structure` | `config/market_structure.json` loads with its breaks, costs and regimes. |
 | `price-data` | A supplied bar batch passes schema, ISIN, price, OHLC, duplicate, future-date, freshness and optional calendar-gap checks. |
-| `reconciliation` | Unavailable: there is no ledger or broker statement yet. |
+| `reconciliation` | With `--reconciliation`: the report must target the same cutoff; below-threshold or empty fails, extra-secondary warnings degrade. Without it: unavailable. |
 | `hash-chain` | Unavailable: there is no ledger hash chain yet. |
 | `risk-limits` | Unavailable: the Risk Kernel is not implemented. |
 | `standing-orders` | Unavailable: the standing-order book is not implemented. |
 
-The three pass checks and four unavailable checks are intentionally asymmetric. A doctor
-that printed `pass` for a ledger it cannot see would be worse than no doctor.
+The price and reconciliation checks become available only when their evidence is supplied;
+the ledger, hash-chain, Risk Kernel and standing-order checks stay unavailable. A doctor that
+printed `pass` for evidence it cannot see would be worse than no doctor.
 
 ## Bar batch
 
@@ -89,8 +92,9 @@ close therefore looks one day old; the default three-day limit leaves room for a
 | `failed` | At least one check failed. | 2 |
 
 With today’s repository the default report is `incomplete`, because T0.10 has no licensed
-price source and the ledger, hash chain, Risk Kernel and standing-order book do not exist.
-That is the honest result, not a configuration bug.
+price source, no second-source report has been produced, and the ledger, hash chain, Risk
+Kernel and standing-order book do not exist. That is the honest result, not a configuration
+bug.
 
 ## Dashboard
 
@@ -104,8 +108,10 @@ source payloads. It is not authenticated and must not be exposed as a network se
   taxonomy, universe or content digest of the batch yet.
 - Freshness is measured from the newest bar per security. A security absent from the batch
   entirely cannot be found without a universe, which T0.10 will supply.
-- There is no cross-source reconciliation, no corporate-action adjustment check and no
-  comparison with a second vendor. Those are T0.14 and later.
+- `--reconciliation` consumes a report; it does not fetch either source, choose a vendor or
+  rerun the comparison inside the doctor. The report’s denominator contract and limits are in
+  [the reconciliation note](reconciliation.md). There is no corporate-action adjustment check
+  and no ledger/broker reconciliation yet.
 - The check does not prove that a price is correct, only that it is structurally coherent.
 - There is no scheduler, alert delivery or retention policy. The doctor is a command, not
   a service.

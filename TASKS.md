@@ -44,9 +44,10 @@ Exit gate: at least 99.5% reconciliation with a second source, and point-in-time
 - [x] T0.11 Time Machine API with explicit public-history and observed-history modes, immutable snapshot manifests and the late-arrival/revision fixtures (plan 8.3, 30.3).
   - Completed 5 December 2026: `src/sanjaya/time_machine.py` and 19 tests implement the 30.3 fixture, manifest pinning, transitive supersession, equal-time conflicts and backfill. In-memory only; no parser, database or HTTP API.
 - [x] T0.12 Data-quality dashboard and `sanjaya-doctor` v0 (plan 13.2).
-  - Completed 5 December 2026: `src/sanjaya/quality.py` scans bar batches for schema, ISIN, finite/positive prices, OHLC order, duplicates, future dates, freshness and calendar gaps. `src/sanjaya/doctor.py` adds the honest status model, JSON output, exit codes and an escaped static HTML dashboard. 23 tests. Unavailable ledger, hash-chain, Risk Kernel and standing-order checks stay `unavailable`, never `pass`.
+  - Completed 5 December 2026: `src/sanjaya/quality.py` scans bar batches for schema, ISIN, finite/positive prices, OHLC order, duplicates, future dates, freshness and calendar gaps. `src/sanjaya/doctor.py` adds the honest status model, JSON output, exit codes and an escaped static HTML dashboard; it can consume a T0.14 reconciliation report and refuses a different cutoff. 29 tests across quality and doctor. Unavailable ledger, hash-chain, Risk Kernel and standing-order checks stay `unavailable`, never `pass`.
 - [ ] T0.13 First golden day recorded; first Streamlit pages (plan 21.1, week 3).
 - [ ] T0.14 Exit-gate check: reconciliation with a second source of at least 99.5%; point-in-time tests pass. Report denominators, missingness and critical invariant results, and measure a restore against the RPO/RTO (plan 30.6, 30.8).
+  - Core started 5 December 2026: `src/sanjaya/reconciliation.py` computes an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings and a fail-closed 99.5% status, with a JSON/text CLI, 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill remain blocked on O1; the exit gate is not passed.
 
 ## Phase 1 start (week 4; plan 21.1)
 

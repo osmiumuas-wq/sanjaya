@@ -10,6 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from sanjaya.doctor import Check, DoctorReport, main, render_html, run_doctor
+from sanjaya.reconciliation import reconcile
 
 
 def bar() -> dict[str, object]:
@@ -106,3 +107,70 @@ def test_cli_writes_a_dashboard(tmp_path: Path) -> None:
     assert code == 1
     assert page.is_file()
     assert "sanjaya-doctor" in page.read_text(encoding="utf-8")
+
+
+def recon_file(
+    tmp_path: Path, primary: list[dict[str, object]], secondary: list[dict[str, object]]
+) -> Path:
+    report = reconcile(primary, secondary, as_of=date(2026, 12, 4))
+    path = tmp_path / "reconciliation.json"
+    path.write_text(report.model_dump_json(), encoding="utf-8")
+    return path
+
+
+def test_a_passing_reconciliation_report_passes_the_check(tmp_path: Path) -> None:
+    path = recon_file(tmp_path, [bar()], [bar()])
+    report = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), reconciliation_path=path)
+    check = next(item for item in report.checks if item.id == "reconciliation")
+    assert check.status == "pass"
+    assert report.status == "incomplete"
+
+
+def test_a_warning_only_report_makes_the_doctor_degraded(tmp_path: Path) -> None:
+    path = recon_file(
+        tmp_path,
+        [bar()],
+        [bar(), {**bar(), "on": "2026-12-03"}],
+    )
+    report = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), reconciliation_path=path)
+    check = next(item for item in report.checks if item.id == "reconciliation")
+    assert check.status == "warn"
+    assert report.status == "degraded"
+
+
+def test_a_failed_reconciliation_report_fails_the_doctor(tmp_path: Path) -> None:
+    path = recon_file(
+        tmp_path,
+        [bar()],
+        [{**bar(), "close": "105"}],
+    )
+    report = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), reconciliation_path=path)
+    check = next(item for item in report.checks if item.id == "reconciliation")
+    assert check.status == "fail"
+    assert report.status == "failed"
+
+
+def test_a_reconciliation_report_for_another_day_fails_closed(tmp_path: Path) -> None:
+    report = reconcile([bar()], [bar()], as_of=date(2026, 12, 3))
+    path = tmp_path / "reconciliation.json"
+    path.write_text(report.model_dump_json(), encoding="utf-8")
+    doctor = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), reconciliation_path=path)
+    check = next(item for item in doctor.checks if item.id == "reconciliation")
+    assert check.status == "fail"
+    assert "does not match" in check.detail
+
+
+def test_a_bom_prefixed_reconciliation_report_is_read(tmp_path: Path) -> None:
+    path = recon_file(tmp_path, [bar()], [bar()])
+    path.write_text("\ufeff" + path.read_text(encoding="utf-8"), encoding="utf-8")
+    report = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), reconciliation_path=path)
+    check = next(item for item in report.checks if item.id == "reconciliation")
+    assert check.status == "pass"
+
+
+def test_a_utf16_reconciliation_report_is_read(tmp_path: Path) -> None:
+    path = recon_file(tmp_path, [bar()], [bar()])
+    path.write_bytes(path.read_text(encoding="utf-8").encode("utf-16"))
+    report = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), reconciliation_path=path)
+    check = next(item for item in report.checks if item.id == "reconciliation")
+    assert check.status == "pass"

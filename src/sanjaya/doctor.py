@@ -20,6 +20,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 from sanjaya.core.settings import SettingsError, load_settings
 from sanjaya.execution.market_structure import load_market_structure
 from sanjaya.quality import BarQualityReport, check_bars
+from sanjaya.reconciliation import ReconciliationReport
 from sanjaya.secmaster import TradingCalendar
 
 CheckStatus = Literal["pass", "warn", "fail", "unavailable"]
@@ -123,7 +124,7 @@ def _price_data(
             detail="no bar file supplied; T0.10 has no licensed price source",
         )
     try:
-        payload = json.loads(bars_path.read_text(encoding="utf-8"))
+        payload = json.loads(bars_path.read_bytes())
         rows = payload["bars"] if isinstance(payload, dict) else payload
         if not isinstance(rows, list):
             raise ValueError("the bar payload must be a list or an object with a bars list")
@@ -158,11 +159,60 @@ def _price_data(
     )
 
 
+def _reconciliation(path: Path | None, as_of: date) -> Check:
+    if path is None:
+        return Check(
+            id="reconciliation",
+            status="unavailable",
+            detail="no second-source report supplied; T0.14 still needs a licensed source",
+        )
+    try:
+        report = ReconciliationReport.model_validate(json.loads(path.read_bytes()))
+    except (OSError, ValueError) as error:
+        return Check(
+            id="reconciliation",
+            status="fail",
+            detail=f"reconciliation report could not be read: {error}",
+        )
+    if report.as_of != as_of:
+        return Check(
+            id="reconciliation",
+            status="fail",
+            detail=(
+                f"report cutoff {report.as_of.isoformat()} does not match doctor cutoff "
+                f"{as_of.isoformat()}"
+            ),
+        )
+    findings = tuple(
+        f"{issue.code}: {issue.subject} - {issue.message}" for issue in report.issues[:12]
+    )
+    if len(report.issues) > 12:
+        findings += (f"... {len(report.issues) - 12} more",)
+    has_warning = any(issue.severity == "warning" for issue in report.issues)
+    if report.status != "passed":
+        status: CheckStatus = "fail"
+    elif has_warning:
+        status = "warn"
+    else:
+        status = "pass"
+    return Check(
+        id="reconciliation",
+        status=status,
+        detail=(
+            f"{report.status}; coverage={report.coverage} denominator={report.denominator}; "
+            f"missing={report.missing_secondary} mismatched={report.mismatched} "
+            f"extra={report.missing_primary} future={report.future}"
+        ),
+        findings=findings,
+    )
+
+
 def run_doctor(
     *,
     root: Path = Path("."),
     bars_path: Path | None = None,
     calendar_path: Path | None = None,
+    reconciliation_path: Path | None = None,
     as_of: date | None = None,
     max_age_days: int = 3,
     env_file: Path | None = None,
@@ -176,11 +226,7 @@ def run_doctor(
         _configuration(env_file, environ),
         _market_structure(root),
         _price_data(bars_path, calendar_path, cutoff, max_age_days),
-        Check(
-            id="reconciliation",
-            status="unavailable",
-            detail="no ledger or broker statement is connected",
-        ),
+        _reconciliation(reconciliation_path, cutoff),
         Check(
             id="hash-chain",
             status="unavailable",
@@ -277,6 +323,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."), help="repository root")
     parser.add_argument("--bars", type=Path, help="JSON bar batch")
     parser.add_argument("--calendar", type=Path, help="trading-calendar JSON")
+    parser.add_argument("--reconciliation", type=Path, help="two-source reconciliation JSON")
     parser.add_argument("--as-of", type=_parse_day, default=date.today(), help="cutoff date")
     parser.add_argument(
         "--max-age-days", type=_parse_nonnegative, default=3, help="freshness limit"
@@ -289,6 +336,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         root=args.root,
         bars_path=args.bars,
         calendar_path=args.calendar,
+        reconciliation_path=args.reconciliation,
         as_of=args.as_of,
         max_age_days=args.max_age_days,
         env_file=args.env_file,

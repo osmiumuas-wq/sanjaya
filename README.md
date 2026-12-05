@@ -19,6 +19,8 @@ The bitemporal source core is in `src/sanjaya/time_machine.py`; public and obser
 
 The health check and static data-quality dashboard are in `src/sanjaya/doctor.py`; the checks, exit codes and limits are in [the doctor note](docs/doctor.md).
 
+The source-independent two-source EOD reconciliation core is in `src/sanjaya/reconciliation.py`; the denominator, CLI and limits are in [the reconciliation note](docs/reconciliation.md).
+
 ## Checks
 
 With uv (Python 3.12, from `.python-version`):
