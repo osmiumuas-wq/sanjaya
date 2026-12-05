@@ -1,20 +1,20 @@
 """Offline XBRL results parser v0 for Indian equity filings (T1.2 / Chapter 30.4).
 
-Uses Python's standard library XML parser with explicit DTD/entity rejection and pinned
-local taxonomy definitions. Unadmitted dependencies such as Arelle remain excluded under T0.5.
+Uses Python's Expat parser with hard callbacks rejecting DTDs/entities across every
+character encoding (UTF-8, UTF-16, UTF-32) and strict depth/element limits, without
+admitting external XML libraries or Arelle under T0.5.
 """
 
 from __future__ import annotations
 
 import json
-import re
-import xml.etree.ElementTree as ET
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from typing import Literal
+from xml.parsers import expat
 
 from sanjaya.core.object_store import ObjectStore
 from sanjaya.ingest.exchange.filings import (
@@ -38,6 +38,12 @@ LINK_NS = "http://www.xbrl.org/2003/linkbase"
 
 TAXONOMY_PARSER_REVISION = "sanjaya-xbrl-v1"
 MAX_XBRL_BYTES = 20_000_000
+MAX_XML_DEPTH = 64
+MAX_XML_ELEMENTS = 100_000
+MAX_XML_ATTRS = 64
+MAX_DECIMALS_ABS = 12
+MAX_SCALE_ABS = 20
+MAX_DECIMAL_EXPONENT = 30
 
 PeriodKind = Literal["instant", "duration"]
 PeriodSpan = Literal["instant", "quarter", "half_year", "nine_months", "annual", "other"]
@@ -62,13 +68,29 @@ _DEFAULT_CONCEPTS: dict[str, str] = {
     f"{_NSE_NS}#WhetherResultsAreAuditedOrUnaudited": "audit_status",
 }
 
+_NUMERIC_CONCEPTS: frozenset[str] = frozenset(
+    {
+        "revenue_from_operations",
+        "other_income",
+        "total_income",
+        "profit_for_period",
+        "basic_eps",
+    }
+)
+
 
 class XbrlError(ValueError):
     """XBRL syntax, entity/DTD safety, unit, context or taxonomy verification failed."""
 
 
 def _canonical_json(payload: object) -> str:
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
 
 
 def compute_bundle_sha256(
@@ -112,21 +134,131 @@ class TaxonomyBundle:
 DEFAULT_IND_AS_BUNDLE = TaxonomyBundle(
     bundle_id="ind-as-cash-equity-v0",
     version="2025-04-01",
-    allowed_namespaces=(
-        "http://www.bseindia.com/xbrl/indas/2025",
-        "http://www.nseindia.com/xbrl/indas/2025",
-    ),
+    allowed_namespaces=(_BSE_NS, _NSE_NS),
     concept_map=_DEFAULT_CONCEPTS,
     schema_sha256=compute_bundle_sha256(
         "ind-as-cash-equity-v0",
         "2025-04-01",
-        (
-            "http://www.bseindia.com/xbrl/indas/2025",
-            "http://www.nseindia.com/xbrl/indas/2025",
-        ),
+        (_BSE_NS, _NSE_NS),
         _DEFAULT_CONCEPTS,
     ),
 )
+
+
+@dataclass
+class _XmlNode:
+    ns: str
+    local: str
+    attrs: dict[tuple[str, str], str]
+    children: list[_XmlNode] = field(default_factory=list)
+    text_parts: list[str] = field(default_factory=list)
+
+    @property
+    def text(self) -> str:
+        return "".join(self.text_parts)
+
+    def attr(self, ns: str, local: str) -> str | None:
+        return self.attrs.get((ns, local))
+
+    def find(self, ns: str, local: str) -> _XmlNode | None:
+        for child in self.children:
+            if child.ns == ns and child.local == local:
+                return child
+        return None
+
+    def findall(self, ns: str, local: str) -> list[_XmlNode]:
+        return [child for child in self.children if child.ns == ns and child.local == local]
+
+
+def _split_expat_name(name: str) -> tuple[str, str]:
+    if " " in name:
+        ns, local = name.rsplit(" ", 1)
+        return ns, local
+    return "", name
+
+
+def _serialize_node_iter(node: _XmlNode) -> str:
+    """Iterative deterministic serialization of a typedMember subtree (no recursion)."""
+    out: list[str] = []
+    stack: list[tuple[_XmlNode, bool]] = [(node, False)]
+    while stack:
+        curr, closing = stack.pop()
+        tag = f"{{{curr.ns}}}{curr.local}" if curr.ns else curr.local
+        if closing:
+            out.append(f"</{tag}>")
+            continue
+        out.append(f"<{tag}>")
+        if curr.text:
+            out.append(curr.text)
+        stack.append((curr, True))
+        for child in reversed(curr.children):
+            stack.append((child, False))
+    return "".join(out)
+
+
+def _parse_safe_xml(payload: bytes) -> _XmlNode:
+    """Parse XML via Expat while blocking all DTDs/entities across every encoding."""
+    if not isinstance(payload, bytes) or not 0 < len(payload) <= MAX_XBRL_BYTES:
+        raise XbrlError("XBRL payload must be non-empty bytes within size limit")
+
+    parser = expat.ParserCreate(namespace_separator=" ")
+    parser.buffer_text = True
+
+    root: _XmlNode | None = None
+    stack: list[_XmlNode] = []
+    element_count = 0
+
+    def _forbid_dtd(*_args: object) -> None:
+        raise XbrlError("DOCTYPE and ENTITY declarations are forbidden in XBRL documents")
+
+    def _forbid_external_entity(*_args: object) -> int:
+        raise XbrlError("external entities are forbidden in XBRL documents")
+
+    def _start_element(name: str, raw_attrs: dict[str, str]) -> None:
+        nonlocal root, element_count
+        element_count += 1
+        if element_count > MAX_XML_ELEMENTS:
+            raise XbrlError("XBRL document exceeds maximum element count")
+        if len(stack) >= MAX_XML_DEPTH:
+            raise XbrlError("XBRL document exceeds maximum XML nesting depth")
+        if len(raw_attrs) > MAX_XML_ATTRS:
+            raise XbrlError("XML element exceeds maximum attribute count")
+        ns, local = _split_expat_name(name)
+        attrs = {_split_expat_name(k): v for k, v in raw_attrs.items()}
+        node = _XmlNode(ns=ns, local=local, attrs=attrs)
+        if stack:
+            stack[-1].children.append(node)
+        else:
+            root = node
+        stack.append(node)
+
+    def _end_element(_name: str) -> None:
+        if stack:
+            stack.pop()
+
+    def _char_data(data: str) -> None:
+        if stack:
+            stack[-1].text_parts.append(data)
+
+    parser.StartDoctypeDeclHandler = _forbid_dtd
+    parser.EntityDeclHandler = _forbid_dtd
+    parser.UnparsedEntityDeclHandler = _forbid_dtd
+    parser.NotationDeclHandler = _forbid_dtd
+    parser.ExternalEntityRefHandler = _forbid_external_entity
+    parser.StartElementHandler = _start_element
+    parser.EndElementHandler = _end_element
+    parser.CharacterDataHandler = _char_data
+
+    try:
+        parser.Parse(payload, True)
+    except XbrlError:
+        raise
+    except (expat.ExpatError, ValueError, UnicodeError) as error:
+        raise XbrlError(f"malformed XBRL XML: {error}") from error
+
+    if root is None or root.ns != XBRLI_NS or root.local != "xbrl":
+        raise XbrlError("root element must be xbrli:xbrl")
+    return root
 
 
 @dataclass(frozen=True)
@@ -226,14 +358,8 @@ class PdfAssertion:
     audit_status: AuditStatus
     numeric_value: Decimal | None = None
     decimals: int | None = None
+    unit: str | None = None
     page: int = 1
-
-
-def _split_tag(tag: str) -> tuple[str, str]:
-    if tag.startswith("{") and "}" in tag:
-        ns, local = tag[1:].split("}", 1)
-        return ns, local
-    return "", tag
 
 
 def _classify_duration(start: date, end: date) -> PeriodSpan:
@@ -249,83 +375,73 @@ def _classify_duration(start: date, end: date) -> PeriodSpan:
     return "other"
 
 
-def _parse_safe_xml(payload: bytes) -> ET.Element:
-    if not isinstance(payload, bytes) or not 0 < len(payload) <= MAX_XBRL_BYTES:
-        raise XbrlError("XBRL payload must be non-empty bytes within size limit")
-    head = payload[:65536].upper()
-    if b"<!DOCTYPE" in head or b"<!ENTITY" in head:
-        raise XbrlError("DOCTYPE and ENTITY declarations are forbidden in XBRL documents")
-    if re.search(rb"<!(?:DOCTYPE|ENTITY)\b", payload, re.IGNORECASE):
-        raise XbrlError("DOCTYPE and ENTITY declarations are forbidden in XBRL documents")
+def _parse_iso_date(raw: str, label: str) -> date:
     try:
-        # DTD and ENTITY declarations were rejected above; no external entities can load.
-        root = ET.fromstring(payload)  # noqa: S314
-    except ET.ParseError as error:
-        raise XbrlError(f"malformed XBRL XML: {error}") from error
-    ns, local = _split_tag(root.tag)
-    if ns != XBRLI_NS or local != "xbrl":
-        raise XbrlError("root element must be xbrli:xbrl")
-    return root
+        return date.fromisoformat(raw.strip())
+    except ValueError as error:
+        raise XbrlError(f"invalid ISO date in {label}: {raw!r}") from error
 
 
-def _parse_dimensions(element: ET.Element) -> tuple[XbrlDimension, ...]:
+def _parse_dimensions(element: _XmlNode) -> tuple[XbrlDimension, ...]:
     dims: list[XbrlDimension] = []
-    for child in element:
-        ns, local = _split_tag(child.tag)
-        if ns != XBRLDI_NS:
+    for child in element.children:
+        if child.ns != XBRLDI_NS:
             continue
-        axis = child.attrib.get("dimension", "").strip()
+        axis = (child.attr("", "dimension") or "").strip()
         if not axis:
             raise XbrlError("dimension member lacks dimension attribute")
-        if local == "explicitMember":
-            val = (child.text or "").strip()
+        if child.local == "explicitMember":
+            val = child.text.strip()
             if not val:
                 raise XbrlError(f"explicitMember on {axis} is empty")
             dims.append(XbrlDimension(kind="explicit", axis=axis, value=val))
-        elif local == "typedMember":
-            val = "".join(ET.tostring(sub, encoding="unicode") for sub in child).strip()
-            if not val:
-                val = (child.text or "").strip()
+        elif child.local == "typedMember":
+            if child.children:
+                val = "".join(_serialize_node_iter(sub) for sub in child.children).strip()
+            else:
+                val = child.text.strip()
             if not val:
                 raise XbrlError(f"typedMember on {axis} is empty")
             dims.append(XbrlDimension(kind="typed", axis=axis, value=val))
     return tuple(sorted(dims, key=lambda item: (item.kind, item.axis, item.value)))
 
 
-def _parse_context(element: ET.Element) -> XbrlContext:
-    ctx_id = element.attrib.get("id", "").strip()
+def _parse_context(element: _XmlNode) -> XbrlContext:
+    ctx_id = (element.attr("", "id") or "").strip()
     if not ctx_id:
         raise XbrlError("context lacks id attribute")
 
-    entity_el = element.find(f"{{{XBRLI_NS}}}entity")
+    entity_el = element.find(XBRLI_NS, "entity")
     if entity_el is None:
         raise XbrlError(f"context {ctx_id} lacks entity")
-    identifier_el = entity_el.find(f"{{{XBRLI_NS}}}identifier")
-    if identifier_el is None or not (identifier_el.text or "").strip():
+    identifier_el = entity_el.find(XBRLI_NS, "identifier")
+    if identifier_el is None or not identifier_el.text.strip():
         raise XbrlError(f"context {ctx_id} lacks entity identifier")
-    scheme = identifier_el.attrib.get("scheme", "").strip()
-    identifier = (identifier_el.text or "").strip()
+    scheme = (identifier_el.attr("", "scheme") or "").strip()
+    identifier = identifier_el.text.strip()
 
     dims: list[XbrlDimension] = []
-    segment_el = entity_el.find(f"{{{XBRLI_NS}}}segment")
+    segment_el = entity_el.find(XBRLI_NS, "segment")
     if segment_el is not None:
         dims.extend(_parse_dimensions(segment_el))
 
-    period_el = element.find(f"{{{XBRLI_NS}}}period")
+    period_el = element.find(XBRLI_NS, "period")
     if period_el is None:
         raise XbrlError(f"context {ctx_id} lacks period")
-    instant_el = period_el.find(f"{{{XBRLI_NS}}}instant")
-    start_el = period_el.find(f"{{{XBRLI_NS}}}startDate")
-    end_el = period_el.find(f"{{{XBRLI_NS}}}endDate")
+    instant_el = period_el.find(XBRLI_NS, "instant")
+    start_el = period_el.find(XBRLI_NS, "startDate")
+    end_el = period_el.find(XBRLI_NS, "endDate")
+    if instant_el is not None and (start_el is not None or end_el is not None):
+        raise XbrlError(f"context {ctx_id} cannot specify both instant and startDate/endDate")
     if instant_el is not None:
-        day = date.fromisoformat((instant_el.text or "").strip())
+        day = _parse_iso_date(instant_el.text, f"context {ctx_id} instant")
         period_kind: PeriodKind = "instant"
         start_day = day
         end_day = day
         span: PeriodSpan = "instant"
     elif start_el is not None and end_el is not None:
-        start_day = date.fromisoformat((start_el.text or "").strip())
-        end_day = date.fromisoformat((end_el.text or "").strip())
+        start_day = _parse_iso_date(start_el.text, f"context {ctx_id} startDate")
+        end_day = _parse_iso_date(end_el.text, f"context {ctx_id} endDate")
         if end_day < start_day:
             raise XbrlError(f"context {ctx_id} has endDate before startDate")
         period_kind = "duration"
@@ -333,7 +449,7 @@ def _parse_context(element: ET.Element) -> XbrlContext:
     else:
         raise XbrlError(f"context {ctx_id} lacks valid instant or startDate/endDate")
 
-    scenario_el = element.find(f"{{{XBRLI_NS}}}scenario")
+    scenario_el = element.find(XBRLI_NS, "scenario")
     if scenario_el is not None:
         dims.extend(_parse_dimensions(scenario_el))
 
@@ -357,26 +473,27 @@ def _norm_measure(raw: str) -> str:
     return cleaned
 
 
-def _parse_unit(element: ET.Element) -> tuple[str, str]:
-    unit_id = element.attrib.get("id", "").strip()
+def _parse_unit(element: _XmlNode) -> tuple[str, str]:
+    unit_id = (element.attr("", "id") or "").strip()
     if not unit_id:
         raise XbrlError("unit lacks id attribute")
-    divide_el = element.find(f"{{{XBRLI_NS}}}divide")
+    divide_el = element.find(XBRLI_NS, "divide")
     if divide_el is not None:
-        num = divide_el.find(f"{{{XBRLI_NS}}}unitNumerator/{{{XBRLI_NS}}}measure")
-        den = divide_el.find(f"{{{XBRLI_NS}}}unitDenominator/{{{XBRLI_NS}}}measure")
-        if (
-            num is None
-            or den is None
-            or not (num.text or "").strip()
-            or not (den.text or "").strip()
-        ):
+        num_el = divide_el.find(XBRLI_NS, "unitNumerator")
+        den_el = divide_el.find(XBRLI_NS, "unitDenominator")
+        if num_el is None or den_el is None:
             raise XbrlError(f"divide unit {unit_id} missing numerator/denominator")
-        return unit_id, f"{_norm_measure(num.text or '')}/{_norm_measure(den.text or '')}"
+        nums = [
+            _norm_measure(m.text) for m in num_el.findall(XBRLI_NS, "measure") if m.text.strip()
+        ]
+        dens = [
+            _norm_measure(m.text) for m in den_el.findall(XBRLI_NS, "measure") if m.text.strip()
+        ]
+        if not nums or not dens:
+            raise XbrlError(f"divide unit {unit_id} missing measure values")
+        return unit_id, f"{'*'.join(nums)}/{'*'.join(dens)}"
     measures = [
-        _norm_measure(m.text or "")
-        for m in element.findall(f"{{{XBRLI_NS}}}measure")
-        if (m.text or "").strip()
+        _norm_measure(m.text) for m in element.findall(XBRLI_NS, "measure") if m.text.strip()
     ]
     if not measures:
         raise XbrlError(f"unit {unit_id} lacks measure")
@@ -390,9 +507,12 @@ def _parse_decimals(raw: str | None) -> int | Literal["INF"] | None:
     if cleaned == "INF":
         return "INF"
     try:
-        return int(cleaned)
+        dec = int(cleaned)
     except ValueError as error:
         raise XbrlError(f"invalid decimals attribute: {raw}") from error
+    if not -MAX_DECIMALS_ABS <= dec <= MAX_DECIMALS_ABS:
+        raise XbrlError(f"decimals out of supported bounds: {dec}")
+    return dec
 
 
 def _parse_scale(raw: str | None) -> int:
@@ -402,9 +522,34 @@ def _parse_scale(raw: str | None) -> int:
         scale = int(raw.strip())
     except ValueError as error:
         raise XbrlError(f"invalid scale attribute: {raw}") from error
-    if not -20 <= scale <= 20:
+    if not -MAX_SCALE_ABS <= scale <= MAX_SCALE_ABS:
         raise XbrlError(f"scale out of supported bounds: {scale}")
     return scale
+
+
+def _parse_xsi_nil(raw: str | None) -> bool:
+    if raw is None:
+        return False
+    cleaned = raw.strip().lower()
+    if cleaned in {"true", "1"}:
+        return True
+    if cleaned in {"false", "0", ""}:
+        return False
+    raise XbrlError(f"invalid xsi:nil attribute: {raw!r}")
+
+
+def _canonical_decimal_key(value: Decimal) -> str:
+    if value == 0:
+        return "0"
+    return str(value.normalize())
+
+
+def _decimals_precision_rank(decimals: int | Literal["INF"] | None) -> tuple[int, int]:
+    if decimals == "INF":
+        return (2, 0)
+    if isinstance(decimals, int):
+        return (1, decimals)
+    return (0, 0)
 
 
 def parse_xbrl_results(
@@ -419,38 +564,37 @@ def parse_xbrl_results(
     units: dict[str, str] = {}
     raw_facts: list[XbrlFact] = []
 
-    for index, child in enumerate(root, start=1):
-        ns, local = _split_tag(child.tag)
-        if ns == LINK_NS and local == "schemaRef":
+    for index, child in enumerate(root.children, start=1):
+        if child.ns == LINK_NS and child.local == "schemaRef":
             continue
-        if ns == XBRLI_NS and local == "context":
+        if child.ns == XBRLI_NS and child.local == "context":
             ctx = _parse_context(child)
             if ctx.context_id in contexts:
                 raise XbrlError(f"duplicate context id: {ctx.context_id}")
             contexts[ctx.context_id] = ctx
             continue
-        if ns == XBRLI_NS and local == "unit":
+        if child.ns == XBRLI_NS and child.local == "unit":
             uid, label = _parse_unit(child)
             if uid in units:
                 raise XbrlError(f"duplicate unit id: {uid}")
             units[uid] = label
             continue
-        if strict_taxonomy and ns not in bundle.allowed_namespaces:
-            raise XbrlError(f"unpinned taxonomy namespace: {ns or '(empty)'}")
+        if strict_taxonomy and child.ns not in bundle.allowed_namespaces:
+            raise XbrlError(f"unpinned taxonomy namespace: {child.ns or '(empty)'}")
 
-        expanded = f"{ns}#{local}" if ns else local
+        expanded = f"{child.ns}#{child.local}" if child.ns else child.local
         concept = bundle.concept_map.get(expanded)
         if concept is None:
             if strict_taxonomy:
                 raise XbrlError(f"concept missing from pinned taxonomy: {expanded}")
-            concept = local
+            concept = child.local
 
-        context_ref = child.attrib.get("contextRef", "").strip()
+        context_ref = (child.attr("", "contextRef") or "").strip()
         if context_ref not in contexts:
             raise XbrlError(f"fact {expanded} references unknown context {context_ref!r}")
         ctx = contexts[context_ref]
 
-        unit_ref = child.attrib.get("unitRef")
+        unit_ref = child.attr("", "unitRef")
         unit_label: str | None = None
         if unit_ref is not None:
             uid = unit_ref.strip()
@@ -458,14 +602,18 @@ def parse_xbrl_results(
                 raise XbrlError(f"fact {expanded} references unknown unit {uid!r}")
             unit_label = units[uid]
 
-        nil_attr = child.attrib.get(f"{{{XSI_NS}}}nil", "").strip().lower()
-        is_nil = nil_attr in {"true", "1"}
-        raw_text = child.text
-        decimals = _parse_decimals(child.attrib.get("decimals"))
-        scale = _parse_scale(child.attrib.get("scale"))
-        language = child.attrib.get(f"{{{XML_NS}}}lang")
+        is_nil = _parse_xsi_nil(child.attr(XSI_NS, "nil"))
+        raw_text = child.text if child.text_parts else None
+        decimals = _parse_decimals(child.attr("", "decimals"))
+        scale = _parse_scale(child.attr("", "scale"))
+        language = child.attr(XML_NS, "lang")
         if language is not None:
             language = language.strip() or None
+
+        if is_nil and ((raw_text and raw_text.strip()) or child.children):
+            raise XbrlError(f"xsi:nil fact {expanded} cannot contain text or child elements")
+        if not is_nil and concept in _NUMERIC_CONCEPTS and unit_label is None:
+            raise XbrlError(f"numeric fact {expanded} requires a unitRef")
 
         numeric_value: Decimal | None = None
         if is_nil:
@@ -476,13 +624,20 @@ def parse_xbrl_results(
                 raise XbrlError(f"non-nil numeric fact {expanded} has empty value")
             try:
                 base = Decimal(text_val)
-            except InvalidOperation as error:
+            except (InvalidOperation, ArithmeticError) as error:
                 raise XbrlError(f"invalid numeric fact {expanded}: {text_val!r}") from error
             if not base.is_finite():
                 raise XbrlError(f"non-finite numeric fact {expanded}")
-            numeric_value = base * (Decimal(10) ** scale) if scale else base
+            if base != 0 and abs(base.adjusted()) > MAX_DECIMAL_EXPONENT:
+                raise XbrlError(f"numeric exponent out of bounds in {expanded}")
+            try:
+                numeric_value = base * (Decimal(10) ** scale) if scale else base
+            except ArithmeticError as error:
+                raise XbrlError(f"numeric scale overflow in {expanded}") from error
+            if numeric_value == 0:
+                numeric_value = Decimal("0")
 
-        locator = child.attrib.get("id", "").strip() or f"fact-{index}"
+        locator = (child.attr("", "id") or "").strip() or f"fact-{index}"
         raw_facts.append(
             XbrlFact(
                 source_locator=locator,
@@ -521,13 +676,16 @@ def parse_xbrl_results(
         signatures = {
             (
                 item.is_nil,
-                str(item.numeric_value.normalize()) if item.numeric_value is not None else None,
+                _canonical_decimal_key(item.numeric_value)
+                if item.numeric_value is not None
+                else None,
                 (item.raw_text or "").strip() if item.numeric_value is None else None,
             )
             for item in items
         }
         if len(signatures) == 1:
-            clean.append(items[0])
+            best = max(items, key=lambda item: _decimals_precision_rank(item.decimals))
+            clean.append(best)
         else:
             quarantined.extend(items)
             issues.append(
@@ -542,14 +700,44 @@ def parse_xbrl_results(
                 )
             )
 
-    basis: AccountingBasis = "unknown"
-    audit_status: AuditStatus = "unknown"
+    seen_bases: set[AccountingBasis] = set()
+    seen_statuses: set[AuditStatus] = set()
     for fact in clean:
+        if fact.is_nil:
+            continue
         val = (fact.raw_text or "").strip().lower()
         if fact.concept == "reporting_basis" and val in {"standalone", "consolidated"}:
-            basis = val  # type: ignore[assignment]
+            seen_bases.add(val)  # type: ignore[arg-type]
         elif fact.concept == "audit_status" and val in {"audited", "unaudited"}:
-            audit_status = val  # type: ignore[assignment]
+            seen_statuses.add(val)  # type: ignore[arg-type]
+
+    if len(seen_bases) == 1:
+        basis: AccountingBasis = next(iter(seen_bases))
+    else:
+        basis = "unknown"
+        if len(seen_bases) > 1:
+            issues.append(
+                Issue(
+                    code="conflicting-filing-attribute",
+                    severity="error",
+                    subject="reporting_basis",
+                    message=f"conflicting reporting_basis values in XBRL: {sorted(seen_bases)}",
+                )
+            )
+
+    if len(seen_statuses) == 1:
+        audit_status: AuditStatus = next(iter(seen_statuses))
+    else:
+        audit_status = "unknown"
+        if len(seen_statuses) > 1:
+            issues.append(
+                Issue(
+                    code="conflicting-filing-attribute",
+                    severity="error",
+                    subject="audit_status",
+                    message=f"conflicting audit_status values in XBRL: {sorted(seen_statuses)}",
+                )
+            )
 
     ordered_issues = tuple(
         sorted(issues, key=lambda item: (item.severity, item.code, item.subject))
@@ -569,27 +757,50 @@ def parse_xbrl_results(
 
 
 def rounding_tolerance(decimals: int | Literal["INF"] | None) -> Decimal:
-    """Maximum rounding margin permitted for two values reported with ``decimals``."""
+    """Maximum rounding margin permitted for values reported with bounded ``decimals``."""
     if decimals is None or decimals == "INF":
         return Decimal("0")
+    if not -MAX_DECIMALS_ABS <= decimals <= MAX_DECIMALS_ABS:
+        raise XbrlError(f"decimals out of supported bounds: {decimals}")
     return Decimal("0.5") * (Decimal(10) ** (-decimals))
 
 
 def check_income_consistency(report: ParsedXbrlReport) -> tuple[Issue, ...]:
-    """Verify RevenueFromOperations + OtherIncome == TotalIncome within reported rounding."""
-    by_context: dict[str, dict[str, XbrlFact]] = {}
+    """Verify RevenueFromOperations + OtherIncome == TotalIncome per logical context & unit."""
+    by_logical_ctx: dict[
+        tuple[str, date, date, tuple[XbrlDimension, ...]],
+        dict[str, list[XbrlFact]],
+    ] = {}
     for fact in report.clean_facts:
         if fact.is_nil or fact.numeric_value is None:
             continue
-        by_context.setdefault(fact.context_id, {})[fact.concept] = fact
+        if fact.concept not in {"revenue_from_operations", "other_income", "total_income"}:
+            continue
+        lkey = (fact.entity_identifier, fact.period_start, fact.period_end, fact.dimensions)
+        by_logical_ctx.setdefault(lkey, {}).setdefault(fact.concept, []).append(fact)
 
     issues: list[Issue] = []
-    for ctx_id, facts in by_context.items():
-        rev = facts.get("revenue_from_operations")
-        other = facts.get("other_income")
-        total = facts.get("total_income")
-        if rev is None or other is None or total is None:
+    for (entity, p_start, p_end, _dims), concept_map in by_logical_ctx.items():
+        subject = f"{entity}:{p_start.isoformat()}..{p_end.isoformat()}"
+        rev_list = concept_map.get("revenue_from_operations")
+        oth_list = concept_map.get("other_income")
+        tot_list = concept_map.get("total_income")
+        if not rev_list or not oth_list or not tot_list:
             continue
+
+        all_units = {f.unit for grp in (rev_list, oth_list, tot_list) for f in grp}
+        if len(all_units) > 1:
+            issues.append(
+                Issue(
+                    code="unit-mismatch",
+                    severity="error",
+                    subject=subject,
+                    message=f"income concepts use mixed units: {sorted(str(u) for u in all_units)}",
+                )
+            )
+            continue
+
+        rev, other, total = rev_list[0], oth_list[0], tot_list[0]
         if rev.numeric_value is None or other.numeric_value is None or total.numeric_value is None:
             continue
         expected = rev.numeric_value + other.numeric_value
@@ -604,7 +815,7 @@ def check_income_consistency(report: ParsedXbrlReport) -> tuple[Issue, ...]:
                 Issue(
                     code="rounding-inconsistent-total",
                     severity="error",
-                    subject=f"{rev.entity_identifier}:{ctx_id}",
+                    subject=subject,
                     message=f"total_income differs from sum by {diff} (tolerance {tol})",
                 )
             )
@@ -617,7 +828,7 @@ def reconcile_xbrl_and_pdf_assertions(
     pdf_assertion: PdfAssertion,
 ) -> tuple[Issue, ...]:
     """Compare parsed XBRL report facts and status against an extracted PDF assertion."""
-    issues: list[Issue] = list(xbrl_report.issues)
+    issues: list[Issue] = []
     synthetic_pdf_meta = FilingMetadata(
         filing_id=pdf_assertion.filing_id,
         exchange=xbrl_meta.exchange,
@@ -639,8 +850,17 @@ def reconcile_xbrl_and_pdf_assertions(
         else xbrl_meta.audit_status
     )
     xbrl_basis = xbrl_report.basis if xbrl_report.basis != "unknown" else xbrl_meta.basis
+    xbrl_period_start = xbrl_meta.period_start or pdf_assertion.period_start
+    xbrl_period_end = xbrl_meta.period_end or pdf_assertion.period_end
     meta_conflict = detect_filing_discrepancy(
-        xbrl_meta.model_copy(update={"audit_status": xbrl_status, "basis": xbrl_basis}),
+        xbrl_meta.model_copy(
+            update={
+                "audit_status": xbrl_status,
+                "basis": xbrl_basis,
+                "period_start": xbrl_period_start,
+                "period_end": xbrl_period_end,
+            }
+        ),
         synthetic_pdf_meta,
     )
     if meta_conflict is not None:
@@ -648,39 +868,59 @@ def reconcile_xbrl_and_pdf_assertions(
             Issue(
                 code=meta_conflict.code,
                 severity="error",
-                subject=f"{xbrl_meta.isin}:{meta_conflict.first_filing_id}<>{meta_conflict.second_filing_id}",
+                subject=(
+                    f"{xbrl_meta.isin}:{meta_conflict.first_filing_id}"
+                    f"<>{meta_conflict.second_filing_id}"
+                ),
                 message=meta_conflict.message,
             )
         )
 
     if pdf_assertion.numeric_value is not None:
-        match = next(
-            (
-                fact
-                for fact in xbrl_report.clean_facts
-                if fact.concept == pdf_assertion.concept
-                and fact.period_start == pdf_assertion.period_start
-                and fact.period_end == pdf_assertion.period_end
-                and not fact.is_nil
-                and fact.numeric_value is not None
-            ),
-            None,
-        )
-        if match is not None and match.numeric_value is not None:
-            tol = rounding_tolerance(match.decimals) + rounding_tolerance(pdf_assertion.decimals)
-            diff = abs(match.numeric_value - pdf_assertion.numeric_value)
-            if diff > tol:
-                issues.append(
-                    Issue(
-                        code="xbrl-pdf-numeric-mismatch",
-                        severity="error",
-                        subject=f"{xbrl_meta.isin}:{pdf_assertion.concept}",
-                        message=(
-                            f"XBRL={match.numeric_value} differs from PDF p.{pdf_assertion.page}="
-                            f"{pdf_assertion.numeric_value} beyond rounding tolerance {tol}"
-                        ),
-                    )
+        candidates = [
+            fact
+            for fact in xbrl_report.clean_facts
+            if fact.concept == pdf_assertion.concept
+            and fact.period_start == pdf_assertion.period_start
+            and fact.period_end == pdf_assertion.period_end
+            and not fact.dimensions
+            and not fact.is_nil
+            and fact.numeric_value is not None
+            and (pdf_assertion.unit is None or fact.unit == pdf_assertion.unit)
+        ]
+        if not candidates:
+            issues.append(
+                Issue(
+                    code="missing-xbrl-fact",
+                    severity="error",
+                    subject=f"{xbrl_meta.isin}:{pdf_assertion.concept}",
+                    message=(
+                        f"no matching undimensional XBRL fact for PDF p.{pdf_assertion.page} "
+                        f"({pdf_assertion.period_start.isoformat()}.."
+                        f"{pdf_assertion.period_end.isoformat()})"
+                    ),
                 )
+            )
+        else:
+            match = candidates[0]
+            if match.numeric_value is not None:
+                tol = rounding_tolerance(match.decimals) + rounding_tolerance(
+                    pdf_assertion.decimals
+                )
+                diff = abs(match.numeric_value - pdf_assertion.numeric_value)
+                if diff > tol:
+                    issues.append(
+                        Issue(
+                            code="xbrl-pdf-numeric-mismatch",
+                            severity="error",
+                            subject=f"{xbrl_meta.isin}:{pdf_assertion.concept}",
+                            message=(
+                                f"XBRL={match.numeric_value} differs from PDF "
+                                f"p.{pdf_assertion.page}={pdf_assertion.numeric_value} "
+                                f"beyond rounding tolerance {tol}"
+                            ),
+                        )
+                    )
     return tuple(sorted(issues, key=lambda item: (item.severity, item.code, item.subject)))
 
 
@@ -698,6 +938,8 @@ def accept_xbrl_results(
     revision_of_source_id: str | None = None,
 ) -> tuple[ArchivedFiling, ParsedXbrlReport, Snapshot]:
     """Parse XBRL, verify consistency/discrepancies, archive and commit to Time Machine."""
+    if committed_at.tzinfo is None or committed_at.utcoffset() is None:
+        raise XbrlError("committed_at must be timezone-aware")
     parsed = parse_xbrl_results(payload, bundle=bundle, strict_taxonomy=strict_taxonomy)
     consistency_issues = check_income_consistency(parsed)
     cross_issues = (
@@ -705,7 +947,34 @@ def accept_xbrl_results(
         if pdf_assertion is not None
         else ()
     )
-    all_issues = (*parsed.issues, *consistency_issues, *cross_issues)
+    meta_issues: list[Issue] = []
+    if (
+        metadata.audit_status != "unknown"
+        and parsed.audit_status != "unknown"
+        and metadata.audit_status != parsed.audit_status
+    ):
+        meta_issues.append(
+            Issue(
+                code="metadata-xbrl-conflict",
+                severity="error",
+                subject=f"{metadata.isin}:audit_status",
+                message=(
+                    f"header audit_status={metadata.audit_status} contradicts "
+                    f"XBRL={parsed.audit_status}"
+                ),
+            )
+        )
+    if metadata.basis != "unknown" and parsed.basis != "unknown" and metadata.basis != parsed.basis:
+        meta_issues.append(
+            Issue(
+                code="metadata-xbrl-conflict",
+                severity="error",
+                subject=f"{metadata.isin}:basis",
+                message=f"header basis={metadata.basis} contradicts XBRL={parsed.basis}",
+            )
+        )
+
+    all_issues = (*parsed.issues, *consistency_issues, *cross_issues, *meta_issues)
     enriched_meta = metadata.model_copy(
         update={
             "basis": parsed.basis if metadata.basis == "unknown" else metadata.basis,

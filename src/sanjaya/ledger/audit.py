@@ -6,10 +6,20 @@ import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
+from decimal import Decimal
 from hashlib import sha256
 from typing import Any
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from sanjaya.ingest.exchange.eod import loads_strict_json
 
@@ -29,8 +39,27 @@ def _check_digest(value: str, label: str) -> str:
     return value
 
 
+def _reject_floats(value: object) -> None:
+    if isinstance(value, (float, Decimal)):
+        raise ValueError("floats are forbidden in audit payloads; encode decimals as strings")
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError("audit payload keys must be strings")
+            _reject_floats(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _reject_floats(item)
+
+
 def _canonical_json(payload: object) -> str:
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
 
 
 def _compute_entry_hash(
@@ -58,9 +87,9 @@ def _compute_entry_hash(
 class AuditEntry(BaseModel):
     """One immutable hash-chained record matching `ledger.audit_log`."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
-    seq: int = Field(ge=1)
+    seq: StrictInt = Field(ge=1)
     at: AwareDatetime
     actor: str = Field(min_length=1)
     action: str = Field(min_length=1)
@@ -71,8 +100,8 @@ class AuditEntry(BaseModel):
     @field_validator("actor", "action")
     @classmethod
     def _non_blank(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("must not be whitespace only")
+        if not value.strip() or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+            raise ValueError("must be printable non-blank text")
         return value
 
     @field_validator("prev_hash", "hash")
@@ -84,12 +113,19 @@ class AuditEntry(BaseModel):
     @classmethod
     def _validate_payload_json(cls, value: str) -> str:
         parsed = loads_strict_json(value.encode("utf-8"))
-        if not isinstance(parsed, dict) or _canonical_json(parsed) != value:
+        if not isinstance(parsed, dict):
+            raise ValueError("payload_json must be a JSON object")
+        _reject_floats(parsed)
+        if _canonical_json(parsed) != value:
             raise ValueError("payload_json must be canonical sorted JSON object text")
         return value
 
     @model_validator(mode="after")
     def _verify_self_hash(self) -> AuditEntry:
+        if self.seq == 1 and self.prev_hash != GENESIS_HASH:
+            raise ValueError("sequence 1 must link to GENESIS_HASH")
+        if self.prev_hash == self.hash:
+            raise ValueError("entry hash cannot equal prev_hash")
         expected = _compute_entry_hash(
             seq=self.seq,
             at=self.at,
@@ -108,6 +144,8 @@ class AuditLog:
 
     def __init__(self, entries: Iterable[AuditEntry] = ()) -> None:
         self._entries: list[AuditEntry] = list(entries)
+        if self._entries:
+            self.verify()
 
     @property
     def entries(self) -> tuple[AuditEntry, ...]:
@@ -134,7 +172,9 @@ class AuditLog:
         if self._entries and timestamp.astimezone(UTC) < self._entries[-1].at.astimezone(UTC):
             raise AuditChainError("audit timestamp cannot precede prior entry")
         try:
-            payload_json = _canonical_json(dict(payload))
+            plain = dict(payload)
+            _reject_floats(plain)
+            payload_json = _canonical_json(plain)
             loads_strict_json(payload_json.encode("utf-8"))
         except (TypeError, ValueError, ArithmeticError, RecursionError) as error:
             raise AuditChainError(f"invalid audit payload: {error}") from error
@@ -149,15 +189,18 @@ class AuditLog:
             payload_json=payload_json,
             prev_hash=prev_hash,
         )
-        return AuditEntry(
-            seq=seq,
-            at=timestamp,
-            actor=actor,
-            action=action,
-            payload_json=payload_json,
-            prev_hash=prev_hash,
-            hash=digest,
-        )
+        try:
+            return AuditEntry(
+                seq=seq,
+                at=timestamp,
+                actor=actor,
+                action=action,
+                payload_json=payload_json,
+                prev_hash=prev_hash,
+                hash=digest,
+            )
+        except (ValidationError, ValueError) as error:
+            raise AuditChainError("invalid audit entry metadata") from error
 
     def commit_entry(self, entry: AuditEntry) -> AuditEntry:
         """Append a pre-built entry only if it extends the current chain tip cleanly."""
@@ -222,10 +265,10 @@ class AuditLog:
         if not isinstance(raw, bytes) or not 0 < len(raw) <= MAX_AUDIT_BYTES:
             raise AuditChainError("invalid audit log payload size")
         try:
-            text = raw[3:] if raw.startswith(b"\xef\xbb\xbf") else raw
-            data = loads_strict_json(text)
+            text = raw.decode("utf-8-sig")
+            data = loads_strict_json(text.encode("utf-8"))
         except (ValueError, ArithmeticError, UnicodeError, RecursionError) as error:
-            raise AuditChainError(f"malformed audit log JSON: {error}") from error
+            raise AuditChainError(f"malformed audit log JSON: {type(error).__name__}") from error
         if not isinstance(data, dict) or set(data) != {"format", "entries"}:
             raise AuditChainError("unsupported audit log envelope")
         if data["format"] != AUDIT_FORMAT:
@@ -234,11 +277,13 @@ class AuditLog:
         if not isinstance(raw_entries, list):
             raise AuditChainError("audit entries must be a list")
         entries: list[AuditEntry] = []
-        for item in raw_entries:
+        for index, item in enumerate(raw_entries, start=1):
             try:
                 entries.append(AuditEntry.model_validate(item))
-            except Exception as error:
-                raise AuditChainError(f"invalid audit entry: {error}") from error
+            except (ValidationError, ValueError, TypeError) as error:
+                raise AuditChainError(
+                    f"invalid audit entry at index {index}: {type(error).__name__}"
+                ) from error
         log = cls(entries)
         log.verify(require_nonempty=require_nonempty)
         return log

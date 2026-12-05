@@ -12,23 +12,36 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
 
 from sanjaya.core.object_store import IntegrityError, ObjectStore
 from sanjaya.ingest.exchange.acceptance import (
     BAR_FACT_FORMAT,
+    INDEX_FORMAT,
+    MAX_INDEX_BYTES,
     AcceptanceError,
     export_time_machine,
     replay_time_machine,
 )
 from sanjaya.ingest.exchange.eod import loads_strict_json
+from sanjaya.ingest.exchange.filings import FILING_FACT_FORMAT
 from sanjaya.quality import Issue
 from sanjaya.time_machine import TimeMachine
 
 DEFAULT_RPO_LIMIT_SECONDS = 900
 DEFAULT_RTO_LIMIT_SECONDS = 3600
+MAX_MANIFEST_BYTES = 20_000_000
 RestoreStatus = Literal["passed", "failed", "empty"]
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
+_LINKED_FACT_FORMATS = frozenset({BAR_FACT_FORMAT, FILING_FACT_FORMAT})
 
 
 def _check_digest(value: str) -> str:
@@ -37,7 +50,15 @@ def _check_digest(value: str) -> str:
     return value
 
 
+def _require_aware(dt: datetime, label: str) -> datetime:
+    if dt.tzinfo is None or dt.utcoffset() is None:
+        raise ValueError(f"{label} must be timezone-aware")
+    return dt
+
+
 def _elapsed_seconds(start: datetime, end: datetime) -> Decimal:
+    _require_aware(start, "start timestamp")
+    _require_aware(end, "end timestamp")
     if end < start:
         raise ValueError("end timestamp cannot precede start timestamp")
     delta = end.astimezone(UTC) - start.astimezone(UTC)
@@ -55,9 +76,9 @@ def _issue(code: str, severity: Literal["error", "warning"], subject: str, messa
 class ExpectedCommit(BaseModel):
     """Pre-failure committed snapshot record from the durable ledger."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
-    sequence: int = Field(ge=1)
+    sequence: StrictInt = Field(ge=1)
     snapshot_digest: str
     committed_at: AwareDatetime
 
@@ -70,10 +91,10 @@ class ExpectedCommit(BaseModel):
 class ManifestObject(BaseModel):
     """Immutable object entry expected to exist in the restored ObjectStore."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     digest: str
-    byte_size: int = Field(ge=0)
+    byte_size: StrictInt = Field(ge=0)
 
     @field_validator("digest")
     @classmethod
@@ -84,12 +105,12 @@ class ManifestObject(BaseModel):
 class RestoreManifest(BaseModel):
     """Pre-failure commit and object manifest against which recovery is audited."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     as_of: date
     commits: tuple[ExpectedCommit, ...] = ()
     objects: tuple[ManifestObject, ...] = ()
-    expected_facts: int | None = Field(default=None, ge=0)
+    expected_facts: StrictInt | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def _consistent_manifest(self) -> Self:
@@ -113,14 +134,14 @@ class RestoreManifest(BaseModel):
 class RestoreReport(BaseModel):
     """Audited recovery report: recovered commit, RPO/RTO, object completeness and ledger."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     as_of: date
-    rpo_limit_seconds: int = Field(default=DEFAULT_RPO_LIMIT_SECONDS, ge=0)
-    rto_limit_seconds: int = Field(default=DEFAULT_RTO_LIMIT_SECONDS, ge=0)
-    target_commit: int | None = Field(default=None, ge=1)
+    rpo_limit_seconds: StrictInt = Field(default=DEFAULT_RPO_LIMIT_SECONDS, ge=0)
+    rto_limit_seconds: StrictInt = Field(default=DEFAULT_RTO_LIMIT_SECONDS, ge=0)
+    target_commit: StrictInt | None = Field(default=None, ge=1)
     target_committed_at: AwareDatetime | None = None
-    latest_recovered_commit: int | None = Field(default=None, ge=1)
+    latest_recovered_commit: StrictInt | None = Field(default=None, ge=1)
     latest_recovered_at: AwareDatetime | None = None
     rpo_loss_seconds: Decimal | None = Field(default=None, ge=0)
     rpo_within_limit: bool
@@ -128,24 +149,26 @@ class RestoreReport(BaseModel):
     restore_completed_at: AwareDatetime
     rto_elapsed_seconds: Decimal = Field(ge=0)
     rto_within_limit: bool
-    expected_snapshots: int = Field(ge=0)
-    recovered_snapshots: int = Field(ge=0)
-    missing_commits: int = Field(ge=0)
-    mismatched_commits: int = Field(ge=0)
-    expected_facts: int | None = Field(default=None, ge=0)
-    replayed_facts: int = Field(ge=0)
-    expected_objects: int = Field(ge=0)
-    verified_objects: int = Field(ge=0)
-    missing_objects: int = Field(ge=0)
-    corrupt_objects: int = Field(ge=0)
+    expected_snapshots: StrictInt = Field(ge=0)
+    recovered_snapshots: StrictInt = Field(ge=0)
+    missing_commits: StrictInt = Field(ge=0)
+    mismatched_commits: StrictInt = Field(ge=0)
+    expected_facts: StrictInt | None = Field(default=None, ge=0)
+    replayed_facts: StrictInt = Field(ge=0)
+    expected_objects: StrictInt = Field(ge=0)
+    verified_objects: StrictInt = Field(ge=0)
+    missing_objects: StrictInt = Field(ge=0)
+    corrupt_objects: StrictInt = Field(ge=0)
+    extra_objects: StrictInt = Field(default=0, ge=0)
     ledger_reconciled: bool
     status: RestoreStatus
     issues: tuple[Issue, ...] = ()
 
     @model_validator(mode="after")
     def _report_is_consistent(self) -> Self:
-        if self.verified_objects + self.missing_objects + self.corrupt_objects != (
-            self.expected_objects
+        if (
+            self.verified_objects + self.missing_objects + self.corrupt_objects
+            != self.expected_objects
         ):
             raise ValueError("object counts do not add up to expected_objects")
         if self.restore_completed_at < self.restore_started_at:
@@ -155,6 +178,15 @@ class RestoreReport(BaseModel):
             raise ValueError("rto_elapsed_seconds must match restore start/completion timestamps")
         if self.rto_within_limit != (self.rto_elapsed_seconds <= Decimal(self.rto_limit_seconds)):
             raise ValueError("rto_within_limit disagrees with elapsed seconds and limit")
+
+        if self.recovered_snapshots == 0 and (
+            self.latest_recovered_commit is not None or self.latest_recovered_at is not None
+        ):
+            raise ValueError("zero recovered snapshots cannot report latest_recovered metadata")
+        if self.recovered_snapshots > 0 and (
+            self.latest_recovered_commit is None or self.latest_recovered_at is None
+        ):
+            raise ValueError("non-zero recovered snapshots require latest_recovered metadata")
 
         if self.expected_snapshots == 0:
             if (
@@ -182,16 +214,23 @@ class RestoreReport(BaseModel):
 
         has_error = any(issue.severity == "error" for issue in self.issues)
         facts_match = self.expected_facts is None or self.replayed_facts == self.expected_facts
+        commit_boundary_exact = (
+            self.latest_recovered_commit is not None
+            and self.target_commit is not None
+            and self.latest_recovered_commit == self.target_commit
+        )
         if (
             self.expected_snapshots == 0
             and self.recovered_snapshots == 0
             and self.expected_objects == 0
+            and self.extra_objects == 0
             and not has_error
         ):
             expected_status: RestoreStatus = "empty"
         elif (
             self.recovered_snapshots > 0
             and self.recovered_snapshots == self.expected_snapshots
+            and commit_boundary_exact
             and self.missing_commits == 0
             and self.mismatched_commits == 0
             and self.missing_objects == 0
@@ -242,7 +281,7 @@ def capture_restore_manifest(
             fact_count += 1
             _record_digest(store, object_sizes, version.content_digest)
             fact_obj = loads_strict_json(store.get(version.content_digest))
-            if isinstance(fact_obj, dict) and fact_obj.get("format") == BAR_FACT_FORMAT:
+            if isinstance(fact_obj, dict) and fact_obj.get("format") in _LINKED_FACT_FORMATS:
                 receipt_digest = fact_obj.get("receipt_digest")
                 raw_sha256 = fact_obj.get("raw_sha256")
                 if isinstance(receipt_digest, str):
@@ -266,10 +305,11 @@ def _audit_objects(
     store: ObjectStore,
     objects: Sequence[ManifestObject],
     issues: list[Issue],
-) -> tuple[int, int, int]:
+) -> tuple[int, int, int, int]:
     verified = 0
     missing = 0
     corrupt = 0
+    expected_digests = {entry.digest for entry in objects}
     for entry in objects:
         subject = entry.digest[:12]
         try:
@@ -287,7 +327,7 @@ def _audit_objects(
                     "corrupt-object",
                     "error",
                     subject,
-                    f"stored object failed verification: {error}",
+                    f"stored object failed verification: {type(error).__name__}",
                 )
             )
             continue
@@ -303,7 +343,78 @@ def _audit_objects(
             )
             continue
         verified += 1
-    return verified, missing, corrupt
+
+    extra = 0
+    if store.objects.is_dir():
+        for bucket in sorted(store.objects.iterdir()):
+            if not bucket.is_dir():
+                continue
+            for obj_path in sorted(bucket.iterdir()):
+                if not obj_path.is_file():
+                    continue
+                digest = obj_path.name
+                if digest not in expected_digests:
+                    extra += 1
+                    issues.append(
+                        _issue(
+                            "extra-object",
+                            "warning",
+                            digest[:12],
+                            "unexpected object exists in restored ObjectStore outside manifest",
+                        )
+                    )
+    return verified, missing, corrupt, extra
+
+
+def _split_contiguous_prefix(index_payload: bytes) -> tuple[bytes, tuple[int, ...]] | None:
+    """Detect non-contiguous WAL sequence gaps and extract the contiguous prefix payload."""
+    if not isinstance(index_payload, bytes) or not 0 < len(index_payload) <= MAX_INDEX_BYTES:
+        return None
+    try:
+        data = loads_strict_json(index_payload)
+    except (ValueError, ArithmeticError, UnicodeError, RecursionError):
+        return None
+    if (
+        not isinstance(data, dict)
+        or data.get("format") != INDEX_FORMAT
+        or not isinstance(data.get("snapshots"), list)
+        or not isinstance(data.get("snapshot_digests"), list)
+        or len(data["snapshots"]) != len(data["snapshot_digests"])
+    ):
+        return None
+    raw_snaps: list[object] = data["snapshots"]
+    raw_digests: list[object] = data["snapshot_digests"]
+    gap_seqs: list[int] = []
+    prefix_snaps: list[object] = []
+    prefix_digests: list[object] = []
+    expected_seq = 1
+    found_gap = False
+    for snap, digest in zip(raw_snaps, raw_digests, strict=True):
+        seq = snap.get("sequence") if isinstance(snap, dict) else None
+        if isinstance(seq, bool) or not isinstance(seq, int):
+            return None
+        if seq != expected_seq:
+            found_gap = True
+            if seq > expected_seq:
+                gap_seqs.extend(range(expected_seq, seq))
+            break
+        prefix_snaps.append(snap)
+        prefix_digests.append(digest)
+        expected_seq += 1
+    if not found_gap:
+        return None
+    prefix_bytes = json.dumps(
+        {
+            "format": INDEX_FORMAT,
+            "snapshots": prefix_snaps,
+            "snapshot_digests": prefix_digests,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    ).encode("utf-8")
+    return prefix_bytes, tuple(gap_seqs)
 
 
 def verify_restore(
@@ -317,10 +428,12 @@ def verify_restore(
     rto_limit_seconds: int = DEFAULT_RTO_LIMIT_SECONDS,
 ) -> RestoreReport:
     """Audit a restored ObjectStore and Time Machine index against a pre-failure manifest."""
-    if rpo_limit_seconds < 0:
+    if isinstance(rpo_limit_seconds, bool) or rpo_limit_seconds < 0:
         raise ValueError("rpo_limit_seconds cannot be negative")
-    if rto_limit_seconds < 0:
+    if isinstance(rto_limit_seconds, bool) or rto_limit_seconds < 0:
         raise ValueError("rto_limit_seconds cannot be negative")
+    _require_aware(restore_started_at, "restore_started_at")
+    _require_aware(restore_completed_at, "restore_completed_at")
     rto_elapsed = _elapsed_seconds(restore_started_at, restore_completed_at)
     rto_ok = rto_elapsed <= Decimal(rto_limit_seconds)
 
@@ -335,13 +448,23 @@ def verify_restore(
             )
         )
 
-    verified_objects, missing_objects, corrupt_objects = _audit_objects(
+    verified_objects, missing_objects, corrupt_objects, extra_objects = _audit_objects(
         store, manifest.objects, issues
     )
     expected_by_seq = {commit.sequence: commit for commit in manifest.commits}
     expected_snapshots = len(manifest.commits)
     target_commit = manifest.commits[-1].sequence if manifest.commits else None
     target_committed_at = manifest.commits[-1].committed_at if manifest.commits else None
+
+    if expected_snapshots == 0 and len(manifest.objects) > 0:
+        issues.append(
+            _issue(
+                "uncommitted-objects",
+                "error",
+                "manifest",
+                "manifest lists raw objects with zero committed snapshots",
+            )
+        )
 
     recovered_snapshots = 0
     replayed_facts = 0
@@ -351,8 +474,23 @@ def verify_restore(
     latest_recovered_at: AwareDatetime | None = None
     ledger_reconciled = False
 
+    replay_target = index_payload
+    wal_gap_seqs: tuple[int, ...] = ()
+    gap_split = _split_contiguous_prefix(index_payload)
+    if gap_split is not None:
+        replay_target, wal_gap_seqs = gap_split
+        for seq in wal_gap_seqs:
+            issues.append(
+                _issue(
+                    "wal-gap",
+                    "error",
+                    f"seq-{seq}",
+                    "non-contiguous commit sequence stopped recovery at consistent prefix",
+                )
+            )
+
     try:
-        rebuilt = replay_time_machine(store, index_payload)
+        rebuilt = replay_time_machine(store, replay_target)
     except (AcceptanceError, IntegrityError, FileNotFoundError, OSError, ValueError) as error:
         issues.append(
             _issue(
@@ -402,28 +540,19 @@ def verify_restore(
                     )
                 )
 
-        max_recovered_seq = rebuilt.snapshots[-1].sequence if rebuilt.snapshots else 0
         missing_seqs = [seq for seq in expected_by_seq if seq not in recovered_by_seq]
         missing_commits = len(missing_seqs)
         for seq in missing_seqs:
-            if seq < max_recovered_seq:
-                issues.append(
-                    _issue(
-                        "wal-gap",
-                        "error",
-                        f"seq-{seq}",
-                        "commit missing prior to latest recovered sequence",
-                    )
+            if seq in wal_gap_seqs:
+                continue
+            issues.append(
+                _issue(
+                    "missing-commit",
+                    "error",
+                    f"seq-{seq}",
+                    "committed snapshot missing from recovery boundary",
                 )
-            else:
-                issues.append(
-                    _issue(
-                        "missing-commit",
-                        "error",
-                        f"seq-{seq}",
-                        "committed snapshot missing from recovery boundary",
-                    )
-                )
+            )
 
         if rebuilt.snapshots:
             latest = rebuilt.snapshots[-1]
@@ -442,11 +571,13 @@ def verify_restore(
             )
 
         ledger_reconciled = (
-            missing_commits == 0
+            not wal_gap_seqs
+            and missing_commits == 0
             and mismatched_commits == 0
             and missing_objects == 0
             and corrupt_objects == 0
             and facts_match
+            and not (expected_snapshots == 0 and len(manifest.objects) > 0)
         )
 
     rpo_loss_seconds: Decimal | None = None
@@ -480,16 +611,23 @@ def verify_restore(
     ordered = tuple(sorted(issues, key=lambda item: (item.severity, item.code, item.subject)))
     has_error = any(item.severity == "error" for item in ordered)
     facts_match_final = manifest.expected_facts is None or replayed_facts == manifest.expected_facts
+    commit_boundary_exact = (
+        latest_recovered_commit is not None
+        and target_commit is not None
+        and latest_recovered_commit == target_commit
+    )
     if (
         expected_snapshots == 0
         and recovered_snapshots == 0
         and len(manifest.objects) == 0
+        and extra_objects == 0
         and not has_error
     ):
         status: RestoreStatus = "empty"
     elif (
         recovered_snapshots > 0
         and recovered_snapshots == expected_snapshots
+        and commit_boundary_exact
         and missing_commits == 0
         and mismatched_commits == 0
         and missing_objects == 0
@@ -528,6 +666,7 @@ def verify_restore(
         verified_objects=verified_objects,
         missing_objects=missing_objects,
         corrupt_objects=corrupt_objects,
+        extra_objects=extra_objects,
         ledger_reconciled=ledger_reconciled,
         status=status,
         issues=ordered,
@@ -543,10 +682,16 @@ def run_restore_drill(
     rpo_limit_seconds: int = DEFAULT_RPO_LIMIT_SECONDS,
     rto_limit_seconds: int = DEFAULT_RTO_LIMIT_SECONDS,
 ) -> RestoreReport:
-    """Copy a live Time Machine store into a clean root and verify full RPO/RTO recovery."""
+    """Copy a live Time Machine store into a clean isolated root and verify full recovery."""
+    resolved_target = restored_root.resolve()
+    if resolved_target == source_store.root:
+        raise ValueError("restored_root must be isolated from source_store.root")
+    if resolved_target.exists() and any(resolved_target.iterdir()):
+        raise ValueError("restored_root must be an empty directory for a clean drill")
+
     manifest, index_payload = capture_restore_manifest(source_store, machine, as_of=as_of)
-    restored_root.mkdir(parents=True, exist_ok=True)
-    restored_store = ObjectStore(restored_root)
+    resolved_target.mkdir(parents=True, exist_ok=True)
+    restored_store = ObjectStore(resolved_target)
     started_at = datetime.now(UTC)
     for entry in manifest.objects:
         restored_store.put([source_store.get(entry.digest)])
@@ -576,7 +721,7 @@ def render_text(report: RestoreReport) -> str:
         f"(limit={report.rto_limit_seconds}s, ok={report.rto_within_limit})",
         f"objects verified={report.verified_objects}/{report.expected_objects} "
         f"missing={report.missing_objects} corrupt={report.corrupt_objects} "
-        f"facts={report.replayed_facts}",
+        f"extra={report.extra_objects} facts={report.replayed_facts}",
     ]
     for issue in report.issues[:20]:
         lines.append(f"{issue.severity:<7} {issue.code:<18} {issue.subject}: {issue.message}")
@@ -595,6 +740,23 @@ def _parse_nonnegative_int(value: str) -> int:
     return parsed
 
 
+def _parse_aware_datetime(value: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise argparse.ArgumentTypeError("timestamp must include timezone offset")
+    return parsed
+
+
+def _read_bounded(path: Path, limit: int, label: str) -> bytes:
+    size = path.stat().st_size
+    if size <= 0 or size > limit:
+        raise ValueError(f"{label} size out of bounds ({size} bytes)")
+    return path.read_bytes()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="sanjaya-restore",
@@ -604,13 +766,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--index", type=Path, required=True, help="Time Machine acceptance index")
     parser.add_argument("--manifest", type=Path, required=True, help="pre-failure manifest JSON")
     parser.add_argument(
-        "--started-at", type=datetime.fromisoformat, required=True, help="restore start ISO-8601"
+        "--started-at",
+        type=_parse_aware_datetime,
+        required=True,
+        help="restore start ISO-8601 with timezone",
     )
     parser.add_argument(
         "--completed-at",
-        type=datetime.fromisoformat,
+        type=_parse_aware_datetime,
         required=True,
-        help="restore completion ISO-8601",
+        help="restore completion ISO-8601 with timezone",
     )
     parser.add_argument(
         "--rpo-seconds",
@@ -627,9 +792,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     args = parser.parse_args(argv)
     try:
-        manifest = RestoreManifest.model_validate(json.loads(args.manifest.read_bytes()))
+        manifest_bytes = _read_bounded(args.manifest, MAX_MANIFEST_BYTES, "manifest")
+        if manifest_bytes.startswith(b"\xef\xbb\xbf"):
+            manifest_bytes = manifest_bytes[3:]
+        manifest = RestoreManifest.model_validate(loads_strict_json(manifest_bytes))
         store = ObjectStore(args.store_root)
-        index_payload = args.index.read_bytes()
+        index_payload = _read_bounded(args.index, MAX_INDEX_BYTES, "index")
         report = verify_restore(
             store,
             index_payload,
@@ -639,7 +807,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             rpo_limit_seconds=args.rpo_seconds,
             rto_limit_seconds=args.rto_seconds,
         )
-    except (OSError, ValueError, TypeError) as error:
+    except (OSError, ValueError, TypeError, ArithmeticError, RecursionError) as error:
         print(f"restore verification failed: {error}", file=sys.stderr)
         return 2
     if args.json:

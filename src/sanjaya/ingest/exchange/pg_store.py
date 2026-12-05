@@ -1,25 +1,30 @@
-"""Durable PostgreSQL persistence helpers for EOD receipts and Time Machine acceptance."""
+"""Durable PostgreSQL persistence helpers for EOD/filing receipts and Time Machine."""
 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, date
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from sanjaya.core.object_store import ObjectStore
 from sanjaya.ingest.exchange.acceptance import BAR_FACT_FORMAT, AcceptanceError
 from sanjaya.ingest.exchange.eod import EodBatch, loads_strict_json
+from sanjaya.ingest.exchange.filings import FILING_FACT_FORMAT
 from sanjaya.ingest.exchange.receipts import PARSER_REVISION, restore
 from sanjaya.ledger.audit import AuditEntry, AuditLog
 from sanjaya.restore import ExpectedCommit, ManifestObject, RestoreManifest
 from sanjaya.time_machine import Snapshot
 
+_DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 _REQUIRED_SCHEMA_TOKENS = (
     "CREATE TABLE IF NOT EXISTS raw.objects",
     "CREATE TABLE IF NOT EXISTS raw.development_checks",
     "CREATE TABLE IF NOT EXISTS raw.eod_receipts",
+    "CREATE TABLE IF NOT EXISTS raw.filing_receipts",
     "CREATE TABLE IF NOT EXISTS timemachine.snapshots",
     "CREATE TABLE IF NOT EXISTS timemachine.source_versions",
     "CREATE TABLE IF NOT EXISTS market.securities",
@@ -28,7 +33,16 @@ _REQUIRED_SCHEMA_TOKENS = (
     "CREATE TABLE IF NOT EXISTS market.prices_daily",
     "CREATE TABLE IF NOT EXISTS ledger.audit_log",
     "CREATE TABLE IF NOT EXISTS ledger.restore_reports",
+    "ledger.forbid_mutation()",
 )
+
+
+@dataclass(frozen=True)
+class PersistedSnapshotResult:
+    """Snapshot digest plus optional prepared AuditEntry to commit after DB commit."""
+
+    snapshot_digest: str
+    prepared_audit_entry: AuditEntry | None = None
 
 
 class CursorProtocol(Protocol):
@@ -114,14 +128,17 @@ def persist_eod_receipt(
 def _persist_audit_entry(cursor: CursorProtocol, entry: AuditEntry) -> None:
     cursor.execute(
         """
-        INSERT INTO ledger.audit_log (seq, at, actor, action, payload, prev_hash, hash)
-        VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s)
+        INSERT INTO ledger.audit_log (
+            seq, at, actor, action, payload_json, payload, prev_hash, hash
+        )
+        VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s, %s)
         """,
         (
             entry.seq,
             entry.at.astimezone(UTC),
             entry.actor,
             entry.action,
+            entry.payload_json,
             entry.payload_json,
             entry.prev_hash,
             entry.hash,
@@ -136,8 +153,15 @@ def persist_snapshot(
     *,
     audit_log: AuditLog | None = None,
     actor: str = "eod-acceptance",
-) -> str:
-    """Persist one committed Time Machine snapshot and all pinned versions to Postgres."""
+) -> PersistedSnapshotResult:
+    """Verify and write one committed snapshot to Postgres without pre-commit audit mutation.
+
+    When ``audit_log`` is supplied, the next ``AuditEntry`` is prepared *before* any SQL
+    statement executes and written to ``ledger.audit_log``, then returned in
+    ``PersistedSnapshotResult.prepared_audit_entry`` so the caller calls
+    ``audit_log.commit_entry(result.prepared_audit_entry)`` only after the database
+    transaction commits cleanly.
+    """
     if not snapshot.accepted:
         raise AcceptanceError("cannot persist an empty acceptance snapshot")
     snapshot_digest = snapshot.digest()
@@ -146,18 +170,55 @@ def persist_snapshot(
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,
+        allow_nan=False,
     )
 
-    verified_objects: list[tuple[str, int, str]] = []
+    pinned_receipts = {
+        item.removeprefix("receipt:")
+        for item in snapshot.manifest.transformations
+        if item.startswith("receipt:")
+    }
+    verified_objects: list[tuple[str, int, str, Literal["eod", "filing"], str]] = []
     for version in snapshot.accepted:
+        if not isinstance(version.value, str):
+            raise AcceptanceError("snapshot version value must be canonical JSON text")
         content = store.get(version.content_digest)
-        fact_obj = loads_strict_json(content)
-        if not isinstance(fact_obj, dict) or fact_obj.get("format") != BAR_FACT_FORMAT:
-            raise AcceptanceError("snapshot version object is not a canonical EOD bar fact")
+        try:
+            content_text = content.decode("utf-8")
+            fact_obj = loads_strict_json(content)
+        except (ValueError, ArithmeticError, UnicodeError, RecursionError) as error:
+            raise AcceptanceError("stored snapshot fact object is invalid JSON") from error
+        if content_text != version.value or not isinstance(fact_obj, dict):
+            raise AcceptanceError("stored fact object differs from snapshot version value")
+        fmt = fact_obj.get("format")
+        if fmt == BAR_FACT_FORMAT:
+            receipt_kind: Literal["eod", "filing"] = "eod"
+        elif fmt == FILING_FACT_FORMAT:
+            receipt_kind = "filing"
+        else:
+            raise AcceptanceError("unsupported fact object format in snapshot")
         receipt_digest = fact_obj.get("receipt_digest")
-        if not isinstance(receipt_digest, str):
-            raise AcceptanceError("bar-fact object lacks receipt_digest")
-        verified_objects.append((version.content_digest, len(content), receipt_digest))
+        if not isinstance(receipt_digest, str) or _DIGEST_RE.fullmatch(receipt_digest) is None:
+            raise AcceptanceError("fact object lacks valid SHA-256 receipt_digest")
+        if pinned_receipts and receipt_digest not in pinned_receipts:
+            raise AcceptanceError("fact receipt_digest is not pinned in snapshot manifest")
+        verified_objects.append(
+            (version.content_digest, len(content), receipt_digest, receipt_kind, content_text)
+        )
+
+    # Prepare and validate the audit entry BEFORE executing any SQL statements.
+    prepared_entry: AuditEntry | None = None
+    if audit_log is not None:
+        prepared_entry = audit_log.prepare(
+            actor,
+            "snapshot.commit",
+            {
+                "sequence": snapshot.sequence,
+                "snapshot_digest": snapshot_digest,
+                "fact_count": len(snapshot.accepted),
+            },
+            at=snapshot.committed_at,
+        )
 
     with conn.cursor() as cursor:
         cursor.execute(
@@ -172,17 +233,22 @@ def persist_snapshot(
                 manifest_json,
             ),
         )
-        for version, (content_digest, content_size, receipt_digest) in zip(
-            snapshot.accepted, verified_objects, strict=True
-        ):
+        for version, (
+            content_digest,
+            content_size,
+            receipt_digest,
+            receipt_kind,
+            value_text,
+        ) in zip(snapshot.accepted, verified_objects, strict=True):
             _ensure_raw_object(cursor, content_digest, content_size)
             cursor.execute(
                 """
                 INSERT INTO timemachine.source_versions (
                     source_id, fact_id, snapshot_seq, content_digest, receipt_digest,
-                    valid_from, valid_to, received_at, known_at, quality, revision_of, provenance
+                    receipt_kind, value, valid_from, valid_to, received_at, known_at,
+                    quality, revision_of, provenance
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
                     version.source_id,
@@ -190,6 +256,8 @@ def persist_snapshot(
                     snapshot.sequence,
                     content_digest,
                     receipt_digest,
+                    receipt_kind,
+                    value_text,
                     version.valid_from,
                     version.valid_to,
                     version.received_at.astimezone(UTC),
@@ -199,24 +267,21 @@ def persist_snapshot(
                     version.provenance,
                 ),
             )
-        if audit_log is not None:
-            entry = audit_log.prepare(
-                actor,
-                "snapshot.commit",
-                {
-                    "sequence": snapshot.sequence,
-                    "snapshot_digest": snapshot_digest,
-                    "fact_count": len(snapshot.accepted),
-                },
-                at=snapshot.committed_at,
-            )
-            _persist_audit_entry(cursor, entry)
-            audit_log.commit_entry(entry)
-    return snapshot_digest
+        if prepared_entry is not None:
+            _persist_audit_entry(cursor, prepared_entry)
+
+    return PersistedSnapshotResult(
+        snapshot_digest=snapshot_digest,
+        prepared_audit_entry=prepared_entry,
+    )
 
 
 def capture_db_manifest(conn: ConnectionProtocol, *, as_of: date) -> RestoreManifest:
-    """Read committed snapshot and raw-object inventory from Postgres for T0.14 restore checks."""
+    """Read committed snapshot and linked raw-object inventory from Postgres (single snapshot).
+
+    Callers running against live PostgreSQL should invoke this inside a REPEATABLE READ
+    read-only transaction so snapshot rows, source versions and object rows agree.
+    """
     with conn.cursor() as cursor:
         cursor.execute(
             """
@@ -231,10 +296,18 @@ def capture_db_manifest(conn: ConnectionProtocol, *, as_of: date) -> RestoreMani
             SELECT o.digest, o.byte_size
             FROM raw.objects o
             WHERE EXISTS (
-                SELECT 1 FROM timemachine.source_versions v WHERE v.content_digest = o.digest
+                SELECT 1 FROM timemachine.source_versions v
+                WHERE v.content_digest = o.digest OR v.receipt_digest = o.digest
             ) OR EXISTS (
-                SELECT 1 FROM raw.eod_receipts r
-                WHERE r.receipt_digest = o.digest OR r.raw_sha256 = o.digest
+                SELECT 1
+                FROM timemachine.source_versions v
+                JOIN raw.eod_receipts r ON r.receipt_digest = v.receipt_digest
+                WHERE r.raw_sha256 = o.digest
+            ) OR EXISTS (
+                SELECT 1
+                FROM timemachine.source_versions v
+                JOIN raw.filing_receipts f ON f.receipt_digest = v.receipt_digest
+                WHERE f.raw_sha256 = o.digest
             )
             ORDER BY o.digest ASC
             """

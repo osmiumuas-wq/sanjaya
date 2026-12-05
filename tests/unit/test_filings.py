@@ -285,3 +285,76 @@ def test_metadata_rejects_inverted_timestamps_and_self_supersession() -> None:
             period_end=date(2026, 7, 1),
             security_master_reference="m1",
         )
+
+
+def test_accept_filing_is_atomic_on_bad_inputs_and_uses_full_digest(tmp_path: Path) -> None:
+    root = tmp_path / "store"
+    root.mkdir()
+    store = ObjectStore(root)
+    master = _master()
+    machine = TimeMachine()
+
+    # Delimiter injection in filing_id is rejected at model validation.
+    with pytest.raises(ValueError, match="filing_id"):
+        _meta("bad:id;inject")
+
+    m1 = _meta("nse-atomic-1")
+    a1 = archive_filing(store, b"<xbrl>v1</xbrl>", m1, master=master)
+    before_digests = sorted(p.name for p in store.objects.rglob("*") if p.is_file())
+
+    # Naive committed_at fails before creating any fact objects or registrations.
+    with pytest.raises(FilingError, match="timezone-aware"):
+        accept_filing(
+            store,
+            machine,
+            a1.receipt_ref.digest,
+            master=master,
+            committed_at=datetime(2026, 10, 24, 10, 30),
+        )
+    assert sorted(p.name for p in store.objects.rglob("*") if p.is_file()) == before_digests
+    assert machine.snapshots == ()
+
+    # Unknown / uncommitted revision_of_source_id fails cleanly with zero orphaned objects.
+    with pytest.raises(FilingError, match="not a committed snapshot version"):
+        accept_filing(
+            store,
+            machine,
+            a1.receipt_ref.digest,
+            master=master,
+            committed_at=m1.observed_at + timedelta(minutes=1),
+            revision_of_source_id="filing:NSE:ghost:0000",
+        )
+    assert sorted(p.name for p in store.objects.rglob("*") if p.is_file()) == before_digests
+    assert machine.snapshots == ()
+
+    # Valid commit embeds the full 64-hex receipt_digest in source_id.
+    snap = accept_filing(
+        store,
+        machine,
+        a1.receipt_ref.digest,
+        master=master,
+        committed_at=m1.observed_at + timedelta(minutes=1),
+    )
+    assert snap.accepted[0].source_id.endswith(f":{a1.receipt_ref.digest}")
+
+
+def test_discrepancy_handles_unknown_basis_and_rejects_backdated_supersession() -> None:
+    xbrl_unknown_basis = _meta(
+        "xbrl-u", filing_format="xbrl", basis="unknown", audit_status="audited"
+    )
+    pdf_cons = _meta("pdf-c", filing_format="pdf", basis="consolidated", audit_status="unaudited")
+    issue = detect_filing_discrepancy(xbrl_unknown_basis, pdf_cons)
+    assert issue is not None
+    assert issue.code == "audit-status-conflict"
+
+    # A filing with an earlier disseminated_at cannot suppress conflict by claiming supersession.
+    earlier_claim = _meta(
+        "xbrl-early",
+        filing_format="xbrl",
+        audit_status="audited",
+        disseminated_at=pdf_cons.disseminated_at - timedelta(hours=2),
+        supersedes_filing_id="pdf-c",
+    )
+    backdated_issue = detect_filing_discrepancy(earlier_claim, pdf_cons)
+    assert backdated_issue is not None
+    assert backdated_issue.code == "audit-status-conflict"

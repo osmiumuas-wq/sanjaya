@@ -14,7 +14,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from sanjaya.core.object_store import ObjectStore
 from sanjaya.ingest.exchange.filings import (
@@ -25,6 +25,8 @@ from sanjaya.ingest.exchange.filings import (
 )
 from sanjaya.secmaster import SecurityMaster
 from sanjaya.time_machine import Snapshot, TimeMachine
+
+MAX_PAGE_NUMBER = 100_000
 
 SectionKind = Literal[
     "management_discussion",
@@ -60,6 +62,11 @@ _SECTION_PATTERNS: tuple[tuple[SectionKind, re.Pattern[str]], ...] = (
 )
 
 _MONEY_RE = re.compile(r":\s*(?:INR|Rs\.?)?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\b", re.I)
+_NEGATED_TRUE_FAIR_RE = re.compile(
+    r"\bdo(?:es)?\s+not\s+(?:give|present)\s+a?\s*true\s+and\s+fair\s+view\b"
+    r"|\bnot\s+give\s+a\s+true\s+and\s+fair\s+view\b",
+    re.I,
+)
 
 
 class AnnualReportError(ValueError):
@@ -71,7 +78,7 @@ class PageText(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    page: int = Field(ge=1)
+    page: StrictInt = Field(ge=1, le=MAX_PAGE_NUMBER)
     text: str
     is_ocr_scan: bool = False
     unit_scale: UnitScale = "crores"
@@ -137,7 +144,7 @@ class ParsedAnnualReport:
 
 
 def segment_annual_report(pages: Sequence[PageText]) -> tuple[SectionSpan, ...]:
-    """Segment sequential report pages into typed section spans with page bounds."""
+    """Segment sequential report pages into typed section spans using observed page bounds."""
     if not pages:
         raise AnnualReportError("annual report must contain at least one page")
     expected_pages = [item.page for item in pages]
@@ -147,6 +154,7 @@ def segment_annual_report(pages: Sequence[PageText]) -> tuple[SectionSpan, ...]:
     spans: list[SectionSpan] = []
     current_kind: SectionKind = "other"
     start_page = pages[0].page
+    prev_page = pages[0].page
     buffer: list[str] = []
 
     for page in pages:
@@ -161,7 +169,7 @@ def segment_annual_report(pages: Sequence[PageText]) -> tuple[SectionSpan, ...]:
                     SectionSpan(
                         kind=current_kind,
                         start_page=start_page,
-                        end_page=page.page - 1,
+                        end_page=prev_page,
                         text="\n".join(buffer).strip(),
                     )
                 )
@@ -170,13 +178,14 @@ def segment_annual_report(pages: Sequence[PageText]) -> tuple[SectionSpan, ...]:
             buffer = [page.text]
         else:
             buffer.append(page.text)
+        prev_page = page.page
 
     if buffer:
         spans.append(
             SectionSpan(
                 kind=current_kind,
                 start_page=start_page,
-                end_page=pages[-1].page,
+                end_page=prev_page,
                 text="\n".join(buffer).strip(),
             )
         )
@@ -186,23 +195,23 @@ def segment_annual_report(pages: Sequence[PageText]) -> tuple[SectionSpan, ...]:
 def _detect_audit_signals(
     spans: Sequence[SectionSpan],
 ) -> tuple[AuditOpinion, bool, tuple[str, ...]]:
-    text = "\n".join(span.text for span in spans if span.kind == "auditors_report")
-    if not text:
+    raw_text = "\n".join(span.text for span in spans if span.kind == "auditors_report")
+    if not raw_text:
         return "unknown", False, ()
-    lower = text.lower()
+    collapsed = re.sub(r"\s+", " ", raw_text).lower()
     opinion: AuditOpinion = "unknown"
-    if "adverse opinion" in lower:
+    if "adverse opinion" in collapsed or _NEGATED_TRUE_FAIR_RE.search(collapsed):
         opinion = "adverse"
-    elif "disclaimer of opinion" in lower:
+    elif "disclaimer of opinion" in collapsed:
         opinion = "disclaimer"
-    elif "qualified opinion" in lower or "except for the possible effects" in lower:
+    elif "qualified opinion" in collapsed or "except for the possible effects" in collapsed:
         opinion = "qualified"
-    elif "true and fair view" in lower or "unmodified opinion" in lower:
+    elif "true and fair view" in collapsed or "unmodified opinion" in collapsed:
         opinion = "unqualified"
 
-    emphasis = "emphasis of matter" in lower
+    emphasis = "emphasis of matter" in collapsed
     caro: list[str] = []
-    for line in text.splitlines():
+    for line in raw_text.splitlines():
         cleaned = line.strip()
         if cleaned.lower().startswith("caro"):
             caro.append(cleaned)
@@ -213,7 +222,6 @@ def _extract_amounts(
     pages: Sequence[PageText],
     spans: Sequence[SectionSpan],
 ) -> tuple[DisclosedAmount, ...]:
-    page_map = {page.page: page for page in pages}
     results: list[DisclosedAmount] = []
     target_kinds: dict[SectionKind, Literal["related_party", "contingent_liability"]] = {
         "related_party_schedule": "related_party",
@@ -223,9 +231,8 @@ def _extract_amounts(
         cat = target_kinds.get(span.kind)
         if cat is None:
             continue
-        for page_no in range(span.start_page, span.end_page + 1):
-            page_obj = page_map.get(page_no)
-            if page_obj is None:
+        for page_obj in pages:
+            if not span.start_page <= page_obj.page <= span.end_page:
                 continue
             multiplier = _SCALE_MULTIPLIER[page_obj.unit_scale]
             for line in page_obj.text.splitlines():
@@ -237,13 +244,15 @@ def _extract_amounts(
                     continue
                 try:
                     raw = Decimal(match.group(1).replace(",", ""))
-                except InvalidOperation:
-                    continue
+                except InvalidOperation as error:
+                    raise AnnualReportError(
+                        f"malformed disclosed amount on page {page_obj.page}: {match.group(1)!r}"
+                    ) from error
                 results.append(
                     DisclosedAmount(
                         category=cat,
                         label=label,
-                        page=page_no,
+                        page=page_obj.page,
                         raw_amount=raw,
                         unit_scale=page_obj.unit_scale,
                         inr_amount=raw * multiplier,
@@ -260,6 +269,8 @@ def parse_annual_report(
     reuse_rights: str,
 ) -> ParsedAnnualReport:
     """Segment pages, extract audit/CARO flags and normalize note amounts to INR."""
+    if not filing_id.strip():
+        raise AnnualReportError("filing_id must be non-empty")
     if not provenance.strip() or not reuse_rights.strip():
         raise AnnualReportError("provenance and reuse_rights must be recorded explicitly")
     spans = segment_annual_report(pages)
@@ -267,7 +278,7 @@ def parse_annual_report(
     amounts = _extract_amounts(pages, spans)
     ocr_pages = sum(1 for page in pages if page.is_ocr_scan)
     return ParsedAnnualReport(
-        filing_id=filing_id,
+        filing_id=filing_id.strip(),
         provenance=provenance.strip(),
         reuse_rights=reuse_rights.strip(),
         ocr_pages=ocr_pages,
@@ -311,22 +322,45 @@ def score_gold_annotation(
     extracted: Sequence[DisclosedAmount],
     gold: Sequence[DisclosedAmount],
     *,
-    abstained_labels: Sequence[str] = (),
+    abstained_labels: Sequence[str | tuple[str, str]] = (),
 ) -> AnnotationScore:
-    """Score extracted amounts against a reviewed gold set (agreement, page, coverage)."""
-    gold_by_label = {(item.category, item.label): item for item in gold}
-    ext_by_label = {(item.category, item.label): item for item in extracted}
-    abstained = set(abstained_labels)
-    expected = len(gold_by_label)
-    if expected == 0:
-        return AnnotationScore(0, 0, 0, len(abstained), Decimal("1"), Decimal("1"), Decimal("1"))
+    """Score extracted amounts against a non-empty reviewed gold set cleanly."""
+    if not gold:
+        raise AnnualReportError("gold annotation set cannot be empty")
+    gold_by_key: dict[tuple[str, str], DisclosedAmount] = {}
+    for item in gold:
+        key = (item.category, item.label)
+        if key in gold_by_key:
+            raise AnnualReportError(f"duplicate gold annotation key: {key}")
+        gold_by_key[key] = item
 
+    ext_by_key: dict[tuple[str, str], DisclosedAmount] = {}
+    ambiguous_ext: set[tuple[str, str]] = set()
+    for item in extracted:
+        key = (item.category, item.label)
+        if key in ext_by_key:
+            ambiguous_ext.add(key)
+        else:
+            ext_by_key[key] = item
+
+    abstained_pairs: set[tuple[str, str]] = {
+        item for item in abstained_labels if isinstance(item, tuple)
+    }
+    abstained_plain: set[str] = {item for item in abstained_labels if isinstance(item, str)}
+
+    expected = len(gold_by_key)
     matched = 0
     localized = 0
     covered = 0
-    for key, ref in gold_by_label.items():
-        candidate = ext_by_label.get(key)
-        if candidate is None or key[1] in abstained:
+    abstained_count = 0
+    for key, ref in gold_by_key.items():
+        if key in abstained_pairs or key[1] in abstained_plain:
+            abstained_count += 1
+            continue
+        if key in ambiguous_ext:
+            continue
+        candidate = ext_by_key.get(key)
+        if candidate is None:
             continue
         covered += 1
         if candidate.inr_amount == ref.inr_amount:
@@ -334,7 +368,6 @@ def score_gold_annotation(
         if candidate.page == ref.page:
             localized += 1
 
-    abstained_count = sum(1 for key in gold_by_label if key[1] in abstained)
     return AnnotationScore(
         expected_items=expected,
         matched_items=matched,
@@ -375,6 +408,7 @@ def accept_annual_report(
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,
+        allow_nan=False,
     ).encode("utf-8")
     quarantined = parsed.audit_opinion in {"adverse", "disclaimer"}
     archived = archive_filing(store, payload, metadata, master=master)

@@ -6,7 +6,7 @@ import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date
+from datetime import UTC, date, datetime
 from hashlib import sha256
 from typing import Literal, Self
 
@@ -15,6 +15,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    ValidationError,
     field_validator,
     model_validator,
 )
@@ -61,6 +62,7 @@ _RED_FLAG_CATEGORIES: frozenset[FilingCategory] = frozenset(
     {"auditor_change", "regulatory_order", "pledge", "credit_rating"}
 )
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
+_SAFE_FILING_ID_RE = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
 
 
 class FilingError(ValueError):
@@ -75,7 +77,13 @@ def _clean_text(value: str, label: str) -> str:
 
 
 def _canonical_json(payload: object) -> str:
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
 
 
 def _check_digest(digest: str, label: str) -> str:
@@ -87,7 +95,7 @@ def _check_digest(digest: str, label: str) -> str:
 class FilingMetadata(BaseModel):
     """Typed exchange disclosure header bound to ISIN, venue and dissemination time."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     filing_id: str = Field(min_length=1, max_length=200)
     exchange: Exchange
@@ -112,17 +120,35 @@ class FilingMetadata(BaseModel):
             raise ValueError("invalid ISIN")
         return value
 
-    @field_validator("filing_id", "title", "security_master_reference")
+    @field_validator("filing_id")
+    @classmethod
+    def _validate_filing_id(cls, value: str) -> str:
+        cleaned = _clean_text(value, "filing_id")
+        if _SAFE_FILING_ID_RE.fullmatch(cleaned) is None:
+            raise ValueError("filing_id contains forbidden delimiter characters")
+        return cleaned
+
+    @field_validator("title", "security_master_reference")
     @classmethod
     def _validate_required_text(cls, value: str) -> str:
         return _clean_text(value, "metadata field")
 
-    @field_validator("source_url", "supersedes_filing_id")
+    @field_validator("source_url")
     @classmethod
-    def _validate_optional_text(cls, value: str | None) -> str | None:
+    def _validate_source_url(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        return _clean_text(value, "optional metadata field")
+        return _clean_text(value, "source_url")
+
+    @field_validator("supersedes_filing_id")
+    @classmethod
+    def _validate_supersedes(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = _clean_text(value, "supersedes_filing_id")
+        if _SAFE_FILING_ID_RE.fullmatch(cleaned) is None:
+            raise ValueError("supersedes_filing_id contains forbidden delimiter characters")
+        return cleaned
 
     @model_validator(mode="after")
     def _check_dates(self) -> Self:
@@ -144,7 +170,7 @@ class FilingMetadata(BaseModel):
 
 
 class _FilingReceiptRecord(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     format: Literal["sanjaya-filing-receipt-v1"]
     parser_revision: str
@@ -243,7 +269,7 @@ def restore_filing(store: ObjectStore, receipt_digest: str) -> tuple[FilingMetad
         parsed = loads_strict_json(encoded)
         record = _FilingReceiptRecord.model_validate(parsed)
     except (ValueError, ArithmeticError, UnicodeError, RecursionError) as error:
-        raise FilingError(f"invalid or corrupted filing receipt: {error}") from error
+        raise FilingError(f"invalid or corrupted filing receipt: {type(error).__name__}") from error
     if record.parser_revision != FILING_PARSER_REVISION:
         raise FilingError(f"unsupported filing parser revision: {record.parser_revision}")
 
@@ -260,9 +286,9 @@ def detect_filing_discrepancy(
     """Detect conflicting audited/unaudited assertions across same-period disclosures.
 
     Implements the Chapter 30.4 Carraro India fixture check: when independently
-    published formats (for example XBRL and PDF) report the same period and
-    accounting basis with contradictory audit status and neither explicitly
-    supersedes the other, raise a structured discrepancy for quarantine.
+    published formats (for example XBRL and PDF) report the same period with
+    contradictory audit status and neither validly supersedes the other later in time,
+    raise a structured discrepancy for quarantine.
     """
     if first.isin != second.isin or first.category != second.category:
         return None
@@ -273,11 +299,14 @@ def detect_filing_discrepancy(
         or first.period_end != second.period_end
     ):
         return None
-    if first.basis != second.basis:
+    if first.basis != "unknown" and second.basis != "unknown" and first.basis != second.basis:
         return None
     if (
         second.supersedes_filing_id == first.filing_id
-        or first.supersedes_filing_id == second.filing_id
+        and second.disseminated_at.astimezone(UTC) >= first.disseminated_at.astimezone(UTC)
+    ) or (
+        first.supersedes_filing_id == second.filing_id
+        and first.disseminated_at.astimezone(UTC) >= second.disseminated_at.astimezone(UTC)
     ):
         return None
     if (
@@ -299,7 +328,7 @@ def detect_filing_discrepancy(
 
 
 def check_filing_discrepancies(
-    filings: Sequence[FilingMetadata] | tuple[FilingMetadata, ...] | list[FilingMetadata],
+    filings: Sequence[FilingMetadata],
 ) -> tuple[Issue, ...]:
     """Compare a sequence of filing metadata headers and return deterministic conflict issues."""
     issues: list[Issue] = []
@@ -312,7 +341,9 @@ def check_filing_discrepancies(
                     Issue(
                         code=conflict.code,
                         severity="error",
-                        subject=f"{left.isin}:{conflict.first_filing_id}<>{conflict.second_filing_id}",
+                        subject=(
+                            f"{left.isin}:{conflict.first_filing_id}<>{conflict.second_filing_id}"
+                        ),
                         message=conflict.message,
                     )
                 )
@@ -333,7 +364,39 @@ def _filing_fact_id(metadata: FilingMetadata) -> str:
 
 
 def _filing_source_id(metadata: FilingMetadata, receipt_digest: str) -> str:
-    return f"{_filing_fact_id(metadata)}:{metadata.filing_id}:{receipt_digest[:12]}"
+    return f"{_filing_fact_id(metadata)}:{metadata.filing_id}:{receipt_digest}"
+
+
+def _validate_commit_preconditions(
+    machine: TimeMachine,
+    *,
+    committed_at: datetime,
+    observed_at: datetime,
+    fact_id: str,
+    source_id: str,
+    revision_of_source_id: str | None,
+) -> None:
+    if committed_at.tzinfo is None or committed_at.utcoffset() is None:
+        raise FilingError("committed_at must be timezone-aware")
+    if committed_at.astimezone(UTC) < observed_at.astimezone(UTC):
+        raise FilingError("committed_at cannot precede filing observed_at")
+    if machine.snapshots and committed_at.astimezone(UTC) < (
+        machine.snapshots[-1].committed_at.astimezone(UTC)
+    ):
+        raise FilingError("committed_at cannot precede latest snapshot commit time")
+    if machine.registered(source_id):
+        raise FilingError(f"filing source_id already registered: {source_id}")
+    if revision_of_source_id is not None:
+        try:
+            machine.acceptance(revision_of_source_id)
+        except HistoryError as error:
+            raise FilingError(
+                "revision_of_source_id is not a committed snapshot version: "
+                f"{revision_of_source_id}"
+            ) from error
+        parent = machine.registered(revision_of_source_id)
+        if parent is None or parent.fact_id != fact_id:
+            raise FilingError("revision_of_source_id does not belong to the same filing fact_id")
 
 
 def accept_filing(
@@ -348,15 +411,14 @@ def accept_filing(
     revision_of_source_id: str | None = None,
     configuration_reference: str = "filings-pipeline-v0",
 ) -> Snapshot:
-    """Verify a stored filing receipt and commit its metadata fact into the Time Machine."""
+    """Verify a stored filing receipt and commit its metadata fact atomically into Time Machine."""
     metadata, _, raw_sha256 = restore_filing(store, receipt_digest)
     _verify_security_identity(master, metadata)
-    if committed_at.astimezone(UTC) < metadata.observed_at.astimezone(UTC):
-        raise FilingError("committed_at cannot precede filing observed_at")
-    if machine.snapshots and committed_at.astimezone(UTC) < (
-        machine.snapshots[-1].committed_at.astimezone(UTC)
-    ):
-        raise FilingError("committed_at cannot precede latest snapshot commit time")
+
+    try:
+        cfg_ref = _clean_text(configuration_reference, "configuration_reference")
+    except ValueError as error:
+        raise FilingError(str(error)) from error
 
     effective_quality: Quality = "ambiguous" if quarantined else quality
     effective_known_at = None if effective_quality == "ambiguous" else metadata.disseminated_at
@@ -369,10 +431,15 @@ def accept_filing(
     valid_to = metadata.period_end if metadata.period_end is not None else valid_from
     fact_id = _filing_fact_id(metadata)
     source_id = _filing_source_id(metadata, receipt_digest)
-    if machine.registered(source_id):
-        raise FilingError(f"filing source_id already registered: {source_id}")
-    if revision_of_source_id is not None and not machine.registered(revision_of_source_id):
-        raise FilingError(f"unknown parent filing source_id: {revision_of_source_id}")
+
+    _validate_commit_preconditions(
+        machine,
+        committed_at=committed_at,
+        observed_at=metadata.observed_at,
+        fact_id=fact_id,
+        source_id=source_id,
+        revision_of_source_id=revision_of_source_id,
+    )
 
     fact_payload = {
         "format": FILING_FACT_FORMAT,
@@ -391,41 +458,48 @@ def accept_filing(
         "quarantined": quarantined,
     }
     fact_text = _canonical_json(fact_payload)
-    fact_ref = store.put([fact_text.encode("utf-8")])
-    version = SourceVersion(
-        source_id=source_id,
-        fact_id=fact_id,
-        valid_from=valid_from,
-        valid_to=valid_to,
-        known_at=effective_known_at,
-        received_at=metadata.observed_at,
-        content_digest=fact_ref.digest,
-        provenance=(
-            f"exchange={metadata.exchange};filing={metadata.filing_id};"
-            f"receipt={receipt_digest};raw={raw_sha256}"
-        ),
-        value=fact_text,
-        quality=effective_quality,
-        revision_of=revision_of_source_id,
-    )
-    manifest = SnapshotManifest(
-        parser=FILING_PARSER_REVISION,
-        taxonomy=f"disclosure:{metadata.category}",
-        schema_version=FILING_RECEIPT_FORMAT,
-        transformations=tuple(sorted((f"receipt:{receipt_digest}", f"raw:{raw_sha256}"))),
-        source_objects=(fact_ref.digest,),
-        configuration=configuration_reference,
-        universe=metadata.security_master_reference,
-        calendar="unverified",
-        cost_schedule="unverified",
-    )
-    sequence = len(machine.snapshots) + 1
-    snapshot = Snapshot(
-        sequence=sequence,
-        committed_at=committed_at,
-        manifest=manifest,
-        accepted=(version,),
-    )
+    fact_bytes = fact_text.encode("utf-8")
+    fact_digest = sha256(fact_bytes).hexdigest()
+
+    # Construct and validate all Pydantic models BEFORE writing to ObjectStore or TimeMachine.
+    try:
+        version = SourceVersion(
+            source_id=source_id,
+            fact_id=fact_id,
+            valid_from=valid_from,
+            valid_to=valid_to,
+            known_at=effective_known_at,
+            received_at=metadata.observed_at,
+            content_digest=fact_digest,
+            provenance=(
+                f"exchange={metadata.exchange};filing={metadata.filing_id};"
+                f"receipt={receipt_digest};raw={raw_sha256}"
+            ),
+            value=fact_text,
+            quality=effective_quality,
+            revision_of=revision_of_source_id,
+        )
+        manifest = SnapshotManifest(
+            parser=FILING_PARSER_REVISION,
+            taxonomy=f"disclosure:{metadata.category}",
+            schema_version=FILING_RECEIPT_FORMAT,
+            transformations=tuple(sorted((f"receipt:{receipt_digest}", f"raw:{raw_sha256}"))),
+            source_objects=(fact_digest,),
+            configuration=cfg_ref,
+            universe=metadata.security_master_reference,
+            calendar="unverified",
+            cost_schedule="unverified",
+        )
+        snapshot = Snapshot(
+            sequence=len(machine.snapshots) + 1,
+            committed_at=committed_at,
+            manifest=manifest,
+            accepted=(version,),
+        )
+    except (ValidationError, ValueError) as error:
+        raise FilingError(f"invalid filing snapshot: {error}") from error
+
+    store.put([fact_bytes])
     try:
         machine.register(version)
         machine.commit(snapshot)

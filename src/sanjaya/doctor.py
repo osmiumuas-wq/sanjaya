@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import re
 import sys
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
@@ -19,6 +20,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 from sanjaya.core.settings import SettingsError, load_settings
 from sanjaya.execution.market_structure import load_market_structure
+from sanjaya.ingest.exchange.eod import loads_strict_json
 from sanjaya.ledger.audit import AuditChainError, AuditLog
 from sanjaya.quality import BarQualityReport, check_bars
 from sanjaya.reconciliation import ReconciliationReport
@@ -27,6 +29,29 @@ from sanjaya.secmaster import TradingCalendar
 
 CheckStatus = Literal["pass", "warn", "fail", "unavailable"]
 ReportStatus = Literal["healthy", "degraded", "incomplete", "failed"]
+MAX_DOCTOR_FILE_BYTES = 20_000_000
+
+_ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+_CTRL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _sanitize_terminal_text(text: str) -> str:
+    without_ansi = _ANSI_ESCAPE_RE.sub("", text)
+    return _CTRL_CHARS_RE.sub(" ", without_ansi)
+
+
+def _read_bounded_bytes(path: Path) -> bytes:
+    size = path.stat().st_size
+    if size <= 0 or size > MAX_DOCTOR_FILE_BYTES:
+        raise ValueError(f"file size out of bounds ({size} bytes)")
+    return path.read_bytes()
+
+
+def _load_strict_json_file(path: Path) -> object:
+    raw = _read_bounded_bytes(path)
+    if raw.startswith(b"\xef\xbb\xbf"):
+        raw = raw[3:]
+    return loads_strict_json(raw)
 
 
 class Check(BaseModel):
@@ -88,7 +113,7 @@ def _configuration(env_file: Path | None, environ: Mapping[str, str] | None) -> 
 def _market_structure(root: Path) -> Check:
     try:
         structure = load_market_structure(root / "config" / "market_structure.json")
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, TypeError, ArithmeticError, RecursionError) as error:
         return Check(
             id="market-structure",
             status="fail",
@@ -126,7 +151,7 @@ def _price_data(
             detail="no bar file supplied; T0.10 has no licensed price source",
         )
     try:
-        payload = json.loads(bars_path.read_bytes())
+        payload = _load_strict_json_file(bars_path)
         rows = payload["bars"] if isinstance(payload, dict) else payload
         if not isinstance(rows, list):
             raise ValueError("the bar payload must be a list or an object with a bars list")
@@ -137,11 +162,18 @@ def _price_data(
             max_age_days=max_age_days,
             calendar=calendar,
         )
-    except (OSError, ValueError, TypeError, KeyError) as error:
+    except (OSError, ValueError, TypeError, KeyError, ArithmeticError, RecursionError) as error:
         return Check(
             id="price-data",
             status="fail",
             detail=f"bar check failed: {error}",
+        )
+    if report.rows == 0 or report.accepted == 0:
+        return Check(
+            id="price-data",
+            status="fail",
+            detail=("bar file is empty" if report.rows == 0 else f"0/{report.rows} bars accepted"),
+            findings=_finding_lines(report),
         )
     errors = sum(1 for issue in report.issues if issue.severity == "error")
     warnings = sum(1 for issue in report.issues if issue.severity == "warning")
@@ -169,8 +201,8 @@ def _reconciliation(path: Path | None, as_of: date) -> Check:
             detail="no second-source report supplied; T0.14 still needs a licensed source",
         )
     try:
-        report = ReconciliationReport.model_validate(json.loads(path.read_bytes()))
-    except (OSError, ValueError) as error:
+        report = ReconciliationReport.model_validate(_load_strict_json_file(path))
+    except (OSError, ValueError, TypeError, ArithmeticError, RecursionError) as error:
         return Check(
             id="reconciliation",
             status="fail",
@@ -218,8 +250,8 @@ def _restore(path: Path | None, as_of: date) -> Check:
             detail="no restore report supplied; T0.14 restore drill awaits a dataset",
         )
     try:
-        report = RestoreReport.model_validate(json.loads(path.read_bytes()))
-    except (OSError, ValueError) as error:
+        report = RestoreReport.model_validate(_load_strict_json_file(path))
+    except (OSError, ValueError, TypeError, ArithmeticError, RecursionError) as error:
         return Check(
             id="restore",
             status="fail",
@@ -267,8 +299,15 @@ def _hash_chain(path: Path | None) -> Check:
             detail="no audit hash-chain file supplied",
         )
     try:
-        log = AuditLog.from_json(path.read_bytes(), require_nonempty=True)
-    except (OSError, AuditChainError, ValueError) as error:
+        log = AuditLog.from_json(_read_bounded_bytes(path), require_nonempty=True)
+    except (
+        OSError,
+        AuditChainError,
+        ValueError,
+        TypeError,
+        ArithmeticError,
+        RecursionError,
+    ) as error:
         return Check(
             id="hash-chain",
             status="fail",
@@ -325,14 +364,16 @@ def run_doctor(
 
 
 def render_text(report: DoctorReport) -> str:
-    """A stable plain-text report for a terminal or a log."""
+    """A stable plain-text report for a terminal or a log; strips control/ANSI bytes."""
     lines = [
         f"sanjaya-doctor v0  status={report.status}  as_of={report.as_of.isoformat()}",
         f"generated={report.generated_at.isoformat()}",
     ]
     for check in report.checks:
-        lines.append(f"{check.status:<11} {check.id:<18} {check.detail}")
-        lines.extend(f"    {finding}" for finding in check.findings)
+        safe_id = _sanitize_terminal_text(check.id)
+        safe_detail = _sanitize_terminal_text(check.detail)
+        lines.append(f"{check.status:<11} {safe_id:<18} {safe_detail}")
+        lines.extend(f"    {_sanitize_terminal_text(finding)}" for finding in check.findings)
     return "\n".join(lines)
 
 

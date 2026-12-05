@@ -363,3 +363,148 @@ def test_carraro_xbrl_pdf_discrepancy_quarantines_and_resolves(tmp_path: Path) -
     mismatch = reconcile_xbrl_and_pdf_assertions(meta2, parsed2, pdf_diff_num)
     assert len(mismatch) == 1
     assert mismatch[0].code == "xbrl-pdf-numeric-mismatch"
+
+
+def test_xbrl_expat_security_and_bounds_defences() -> None:
+    # UTF-16 encoded DOCTYPE / ENTITY declaration is rejected by Expat.
+    utf16_xxe = '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE x [<!ENTITY a "b">]><x/>'.encode(
+        "utf-16"
+    )
+    with pytest.raises(XbrlError, match="DOCTYPE"):
+        parse_xbrl_results(utf16_xxe)
+
+    # Excessive nesting raises XbrlError rather than RecursionError.
+    deep_open = b"<a>" * 1200
+    deep_close = b"</a>" * 1200
+    deep_xml = (
+        b'<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance">'
+        + deep_open
+        + deep_close
+        + b"</xbrli:xbrl>"
+    )
+    with pytest.raises(XbrlError, match="depth"):
+        parse_xbrl_results(deep_xml)
+
+    # Extreme decimals / exponent DoS inputs are rejected cleanly.
+    huge_decimals = _SAMPLE_XBRL.replace(b'decimals="-5"', b'decimals="-1000000000"', 1)
+    with pytest.raises(XbrlError, match="out of supported bounds"):
+        parse_xbrl_results(huge_decimals)
+
+    huge_number = _SAMPLE_XBRL.replace(b">100.4<", b">1e999999<", 1)
+    with pytest.raises(XbrlError, match="exponent"):
+        parse_xbrl_results(huge_number)
+
+    # Invalid xsi:nil values and non-empty xsi:nil="true" facts are rejected.
+    bad_nil_attr = _SAMPLE_XBRL.replace(b'xsi:nil="true"', b'xsi:nil="yes"')
+    with pytest.raises(XbrlError, match="xsi:nil"):
+        parse_xbrl_results(bad_nil_attr)
+
+    nil_with_text = _SAMPLE_XBRL.replace(
+        b'<nse:OtherIncome id="f_nil_seg" contextRef="ctx_q2_seg" unitRef="inr" xsi:nil="true"/>',
+        (
+            b'<nse:OtherIncome id="f_nil_seg" contextRef="ctx_q2_seg" unitRef="inr" '
+            b'xsi:nil="true">123</nse:OtherIncome>'
+        ),
+    )
+    with pytest.raises(XbrlError, match="cannot contain text"):
+        parse_xbrl_results(nil_with_text)
+
+
+def test_xbrl_signed_zero_conflicting_headers_units_and_missing_pdf_fact(tmp_path: Path) -> None:
+    # -0 and 0 for the same fact identity deduplicate cleanly and keep higher precision.
+    neg_zero = _SAMPLE_XBRL.replace(
+        b"</xbrli:xbrl>",
+        (
+            b'<nse:OtherIncome contextRef="ctx_q2" unitRef="inr" scale="5" '
+            b'decimals="-2">-0.0</nse:OtherIncome>\n</xbrli:xbrl>'
+        ),
+    )
+    parsed_zero = parse_xbrl_results(neg_zero)
+    assert parsed_zero.issues == ()
+    assert parsed_zero.quarantined_facts == ()
+    other_fact = next(
+        f for f in parsed_zero.clean_facts if f.concept == "other_income" and not f.dimensions
+    )
+    assert other_fact.decimals == -2
+
+    # Conflicting reporting basis / audit status across contexts inside one document emits issues.
+    conflicting_hdr = _SAMPLE_XBRL.replace(
+        b"</xbrli:xbrl>",
+        (
+            b'<nse:NatureOfReportStandaloneConsolidated contextRef="ctx_ytd">'
+            b"Standalone</nse:NatureOfReportStandaloneConsolidated>\n"
+            b'<nse:WhetherResultsAreAuditedOrUnaudited contextRef="ctx_ytd">'
+            b"Audited</nse:WhetherResultsAreAuditedOrUnaudited>\n"
+            b"</xbrli:xbrl>"
+        ),
+    )
+    parsed_conflict = parse_xbrl_results(conflicting_hdr)
+    assert parsed_conflict.basis == "unknown"
+    assert parsed_conflict.audit_status == "unknown"
+    assert len(parsed_conflict.issues) == 2
+    assert all(issue.code == "conflicting-filing-attribute" for issue in parsed_conflict.issues)
+
+    # Mixed units across income components are flagged by check_income_consistency.
+    mixed_unit = _SAMPLE_XBRL.replace(
+        b'<xbrli:unit id="inr"><xbrli:measure>iso4217:INR</xbrli:measure></xbrli:unit>',
+        (
+            b'<xbrli:unit id="inr"><xbrli:measure>iso4217:INR</xbrli:measure></xbrli:unit>'
+            b'<xbrli:unit id="usd"><xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unit>'
+        ),
+    ).replace(
+        b'id="f_oth" contextRef="ctx_q2" unitRef="inr"',
+        b'id="f_oth" contextRef="ctx_q2" unitRef="usd"',
+    )
+    unit_issues = check_income_consistency(parse_xbrl_results(mixed_unit))
+    assert any(issue.code == "unit-mismatch" for issue in unit_issues)
+
+    # Missing undimensional XBRL fact for a PDF assertion emits missing-xbrl-fact.
+    parsed_clean = parse_xbrl_results(_SAMPLE_XBRL)
+    meta = _filing_meta("xbrl-clean-check")
+    missing_pdf = PdfAssertion(
+        filing_id="pdf-pat",
+        concept="profit_for_period",
+        period_start=date(2026, 7, 1),
+        period_end=date(2026, 9, 30),
+        basis="consolidated",
+        audit_status="unaudited",
+        numeric_value=Decimal("1000000"),
+        decimals=-5,
+        page=2,
+    )
+    missing_issues = reconcile_xbrl_and_pdf_assertions(meta, parsed_clean, missing_pdf)
+    assert any(issue.code == "missing-xbrl-fact" for issue in missing_issues)
+
+    # Metadata vs parsed basis/audit conflict quarantines inside accept_xbrl_results.
+    root = tmp_path / "store"
+    root.mkdir()
+    store = ObjectStore(root)
+    master = _master()
+    machine = TimeMachine()
+    bad_meta = FilingMetadata(
+        filing_id="xbrl-meta-mismatch",
+        exchange="NSE",
+        isin=ISIN,
+        category="financial_results",
+        filing_format="xbrl",
+        title="Q2 FY27 Results",
+        disseminated_at=meta.disseminated_at,
+        observed_at=meta.observed_at,
+        period_start=date(2026, 7, 1),
+        period_end=date(2026, 9, 30),
+        basis="standalone",
+        audit_status="audited",
+        security_master_reference="synthetic-master-v1",
+    )
+    commit_at = bad_meta.observed_at + timedelta(minutes=1)
+    accept_xbrl_results(
+        store,
+        machine,
+        _SAMPLE_XBRL,
+        bad_meta,
+        master=master,
+        committed_at=commit_at,
+    )
+    assert machine.as_of(commit_at + timedelta(minutes=1), mode="public").facts == ()
+    obs = machine.as_of(commit_at + timedelta(minutes=1), mode="observed")
+    assert json.loads(str(obs.facts[0].value))["quarantined"] is True

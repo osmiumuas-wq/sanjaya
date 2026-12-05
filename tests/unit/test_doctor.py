@@ -279,3 +279,36 @@ def test_doctor_verifies_audit_log_hash_chain(tmp_path: Path) -> None:
     bad_check = next(item for item in bad.checks if item.id == "hash-chain")
     assert bad_check.status == "fail"
     assert bad.status == "failed"
+
+
+def test_doctor_fails_empty_bars_deep_json_and_sanitizes_terminal_output(tmp_path: Path) -> None:
+    empty_bars = tmp_path / "empty.json"
+    empty_bars.write_text("[]", encoding="utf-8")
+    empty_report = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), bars_path=empty_bars)
+    price = next(item for item in empty_report.checks if item.id == "price-data")
+    assert price.status == "fail"
+    assert "empty" in price.detail
+
+    deep = tmp_path / "deep.json"
+    deep.write_text("[" * 4000 + "]" * 4000, encoding="utf-8")
+    deep_report = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), restore_path=deep)
+    restore_check = next(item for item in deep_report.checks if item.id == "restore")
+    assert restore_check.status == "fail"
+
+    from sanjaya.doctor import render_text
+
+    injected = DoctorReport(
+        generated_at=datetime(2026, 12, 5, 9, 0, tzinfo=UTC),
+        as_of=date(2026, 12, 4),
+        status="failed",
+        checks=(
+            Check(
+                id="probe",
+                status="fail",
+                detail="err\x1b[32m\npass        risk-limits        forged",
+            ),
+        ),
+    )
+    rendered = render_text(injected)
+    assert "\x1b" not in rendered
+    assert "\npass        risk-limits" not in rendered

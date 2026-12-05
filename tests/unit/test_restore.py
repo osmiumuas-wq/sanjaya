@@ -519,3 +519,119 @@ def test_size_mismatch_and_inverted_commit_time_fail_closed(tmp_path: Path) -> N
     assert {"corrupt-object", "inverted-commit-time", "snapshot-mismatch"} <= {
         issue.code for issue in report.issues
     }
+
+
+def test_hardened_restore_catches_forged_boundary_wal_gap_extra_objects_and_isolation(
+    tmp_path: Path,
+) -> None:
+    store, machine = _build_fixture(tmp_path)
+    manifest, index_payload = capture_restore_manifest(store, machine, as_of=AS_OF)
+
+    # Live-store isolation and non-empty directory refusal.
+    with pytest.raises(ValueError, match="isolated"):
+        run_restore_drill(store, machine, store.root, as_of=AS_OF)
+    nonempty = tmp_path / "nonempty"
+    nonempty.mkdir()
+    (nonempty / "marker.txt").write_text("x", encoding="utf-8")
+    with pytest.raises(ValueError, match="empty directory"):
+        run_restore_drill(store, machine, nonempty, as_of=AS_OF)
+
+    # Uncommitted objects with 0 snapshots emit an explicit error issue (never issues=()).
+    orphan_manifest = RestoreManifest(
+        as_of=AS_OF,
+        commits=(),
+        objects=(manifest.objects[0],),
+        expected_facts=0,
+    )
+    started = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+    orphan_report = verify_restore(
+        store,
+        export_time_machine(TimeMachine()),
+        orphan_manifest,
+        restore_started_at=started,
+        restore_completed_at=started + timedelta(seconds=1),
+    )
+    assert orphan_report.status == "failed"
+    assert orphan_report.ledger_reconciled is False
+    assert any(issue.code == "uncommitted-objects" for issue in orphan_report.issues)
+
+    # WAL gap [seq=1, seq=3] emits explicit wal-gap while preserving consistent prefix seq=1.
+    index_doc = json.loads(index_payload)
+    index_doc["snapshots"][1]["sequence"] = 3
+    gapped_index = json.dumps(index_doc).encode("utf-8")
+    gapped_report = verify_restore(
+        store,
+        gapped_index,
+        manifest,
+        restore_started_at=started,
+        restore_completed_at=started + timedelta(seconds=1),
+    )
+    assert gapped_report.status == "failed"
+    assert gapped_report.latest_recovered_commit == 1
+    assert any(issue.code == "wal-gap" for issue in gapped_report.issues)
+
+    # Extra unmanifested object in restored store is flagged cleanly.
+    store.put([b"unexpected extra payload"])
+    extra_report = verify_restore(
+        store,
+        index_payload,
+        manifest,
+        restore_started_at=started,
+        restore_completed_at=started + timedelta(seconds=1),
+    )
+    assert extra_report.extra_objects == 1
+    assert any(issue.code == "extra-object" for issue in extra_report.issues)
+
+    # Forged RestoreReport with target_commit != latest_recovered_commit cannot pass validation.
+    ts = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+    with pytest.raises(ValidationError, match="status must be failed"):
+        RestoreReport(
+            as_of=AS_OF,
+            rpo_limit_seconds=900,
+            rto_limit_seconds=3600,
+            target_commit=5,
+            target_committed_at=ts,
+            latest_recovered_commit=1,
+            latest_recovered_at=ts,
+            rpo_loss_seconds=Decimal("0"),
+            rpo_within_limit=True,
+            restore_started_at=ts,
+            restore_completed_at=ts,
+            rto_elapsed_seconds=Decimal("0"),
+            rto_within_limit=True,
+            expected_snapshots=1,
+            recovered_snapshots=1,
+            missing_commits=0,
+            mismatched_commits=0,
+            expected_facts=1,
+            replayed_facts=1,
+            expected_objects=1,
+            verified_objects=1,
+            missing_objects=0,
+            corrupt_objects=0,
+            ledger_reconciled=True,
+            status="passed",
+        )
+
+    # Deeply nested manifest JSON returns exit code 2 instead of RecursionError.
+    deep_manifest = tmp_path / "deep.json"
+    deep_manifest.write_text("[" * 4000 + "]" * 4000, encoding="utf-8")
+    idx_file = tmp_path / "idx.json"
+    idx_file.write_bytes(index_payload)
+    assert (
+        main(
+            [
+                "--store-root",
+                str(store.root),
+                "--index",
+                str(idx_file),
+                "--manifest",
+                str(deep_manifest),
+                "--started-at",
+                "2026-12-10T12:00:00+00:00",
+                "--completed-at",
+                "2026-12-10T12:00:05+00:00",
+            ]
+        )
+        == 2
+    )

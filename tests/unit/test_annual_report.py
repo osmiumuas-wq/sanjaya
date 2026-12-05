@@ -231,3 +231,50 @@ def test_accept_annual_report_quarantines_adverse_opinion(tmp_path: Path) -> Non
             provenance="p",
             reuse_rights="r",
         )
+
+
+def test_annual_report_hardening_sparse_pages_negated_opinion_and_gold_validation() -> None:
+    # Blank filing_id is rejected.
+    with pytest.raises(AnnualReportError, match="filing_id"):
+        parse_annual_report("   ", _sample_pages(), provenance="p", reuse_rights="r")
+
+    # Sparse pages [1, 99999, 100000] do not fabricate missing pages or hang.
+    sparse = [
+        PageText(page=1, text="Management Discussion and Analysis\nSteady year."),
+        PageText(
+            page=99_999,
+            text=(
+                "Independent Auditor's Report\n"
+                "The financial statements do not\ngive a true and fair view.\n"
+            ),
+            unit_scale="crores",
+        ),
+        PageText(
+            page=100_000,
+            text=("Related Party Transactions\n- Loan to affiliate: INR 3.0\n"),
+            unit_scale="crores",
+        ),
+    ]
+    parsed = parse_annual_report("ar-sparse", sparse, provenance="p", reuse_rights="r")
+    mda = next(s for s in parsed.sections if s.kind == "management_discussion")
+    assert mda.start_page == 1
+    assert mda.end_page == 1
+    # Negated "do not give a true and fair view" must classify as adverse, never unqualified.
+    assert parsed.audit_opinion == "adverse"
+    assert len(parsed.disclosed_amounts) == 1
+    assert parsed.disclosed_amounts[0].page == 100_000
+
+    # Gold annotation scorer rejects empty or duplicate gold labels.
+    with pytest.raises(AnnualReportError, match="cannot be empty"):
+        score_gold_annotation(parsed.disclosed_amounts, ())
+
+    dup_item = DisclosedAmount(
+        category="related_party",
+        label="Loan to affiliate",
+        page=100_000,
+        raw_amount=Decimal("3.0"),
+        unit_scale="crores",
+        inr_amount=Decimal("30000000"),
+    )
+    with pytest.raises(AnnualReportError, match="duplicate"):
+        score_gold_annotation(parsed.disclosed_amounts, (dup_item, dup_item))

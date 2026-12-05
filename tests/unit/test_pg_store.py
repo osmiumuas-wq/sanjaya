@@ -91,10 +91,15 @@ class _FakeCursor:
                 for row in sorted(self._conn.snapshots.values(), key=lambda item: item[0])
             ]
         elif normalized.startswith("SELECT o.digest, o.byte_size"):
-            referenced = {row[3] for row in self._conn.source_versions.values()}
-            for rec in self._conn.receipts.values():
-                referenced.add(rec[0])
-                referenced.add(rec[1])
+            referenced: set[str] = set()
+            linked_receipts: set[str] = set()
+            for row in self._conn.source_versions.values():
+                referenced.add(str(row[3]))
+                referenced.add(str(row[4]))
+                linked_receipts.add(str(row[4]))
+            for r_digest, rec in self._conn.receipts.items():
+                if r_digest in linked_receipts:
+                    referenced.add(str(rec[1]))
             self._rows = [(digest, self._conn.objects[digest]) for digest in sorted(referenced)]
         elif normalized.startswith("SELECT COUNT(*) FROM timemachine.source_versions"):
             self._rows = [(len(self._conn.source_versions),)]
@@ -173,23 +178,26 @@ def test_audit_log_hash_chain_detects_tampering_and_roundtrips() -> None:
     with pytest.raises(AuditChainError, match="cannot precede"):
         log.append("worker", "step.back", {"count": 3}, at=t0)
 
+    # Floats are forbidden in audit payloads (preventing IEEE-754/Decimal hash failures).
+    with pytest.raises(AuditChainError, match="floats are forbidden"):
+        log.append("worker", "step.float", {"x": 1.5}, at=t0 + timedelta(seconds=20))
+
     # Tamper serialized payload_json directly -> AuditEntry self-hash fails on load.
     doc = json.loads(raw)
     doc["entries"][1]["payload_json"] = '{"count":99}'
-    with pytest.raises(AuditChainError, match=r"digest|hash"):
+    with pytest.raises(AuditChainError, match="invalid audit entry"):
         AuditLog.from_json(json.dumps(doc).encode("utf-8"))
 
     # Empty log fails when require_nonempty=True.
     with pytest.raises(AuditChainError, match="empty"):
         AuditLog().verify(require_nonempty=True)
 
-    # Broken prev_hash link in AuditLog fails verify even with individually valid AuditEntry hashes.
+    # Broken prev_hash link in AuditLog fails immediately in __init__.
     alt = AuditLog()
     alt.append("worker", "step.one", {"count": 99}, at=t0)
     solo_e1 = alt.entries[0]
-    forged = AuditLog(entries=(e1, solo_e1))
     with pytest.raises(AuditChainError, match=r"sequence|prev_hash"):
-        forged.verify()
+        AuditLog(entries=(e1, solo_e1))
 
     # Check direct AuditEntry strictness against naive timestamp.
     with pytest.raises(ValueError):
@@ -251,8 +259,12 @@ def test_persist_receipt_and_snapshot_feeds_db_restore_manifest(tmp_path: Path) 
         master_reference="synthetic-master-v1",
     )
     audit = AuditLog()
-    digest = persist_snapshot(conn, store, snapshot, audit_log=audit)
-    assert digest == snapshot.digest()
+    result = persist_snapshot(conn, store, snapshot, audit_log=audit)
+    assert result.snapshot_digest == snapshot.digest()
+    assert result.prepared_audit_entry is not None
+    # AuditLog stays unchanged until the caller commits after DB transaction commit.
+    assert audit.entries == ()
+    audit.commit_entry(result.prepared_audit_entry)
     assert len(conn.objects) == 3
     assert len(conn.snapshots) == 1
     assert len(conn.source_versions) == 1

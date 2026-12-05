@@ -1,13 +1,23 @@
 # HANDOFF: where the work stands
 
-Working now: nobody
-Last updated: 5 December 2026, by antigravity (M86/L02/L05 offline issuer accounting core)
+Working now: antigravity (5 December 2026, 18:22 IST)
+Last updated: 5 December 2026, by antigravity (Hardening Passes 1–2: ledger, restore, Postgres, doctor, filings, XBRL, annual report)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- Security, type-safety and silent-failure hardening (Passes 1–2):
+  - `src/sanjaya/ledger/audit.py`: forbid float/Decimal/NaN payloads, enforce `StrictInt`, `hide_input_in_errors=True`, verify chain on init, enforce genesis and anti-self-link invariants, wrap entry failures into `AuditChainError`.
+  - `src/sanjaya/restore.py`: enforce timezone-aware timestamps upfront, strict bounded JSON parsing in CLI, reachable `wal-gap` contiguous-prefix detection, `uncommitted-objects` / `extra_objects` / `target_commit` equality checks, live-store isolation, and filing-fact linked-digest verification.
+  - `config/postgres-init.sql` & `src/sanjaya/ingest/exchange/pg_store.py`: added append-only `ledger.forbid_mutation()` triggers across raw/timemachine/audit tables, added `raw.filing_receipts`, decoupled `source_versions.receipt_digest` FK to `raw.objects(digest)`, enforced `UNIQUE(prev_hash)` + genesis/anti-self-link checks on `ledger.audit_log`, pre-prepared `AuditEntry` before SQL with explicit `commit_entry()` post-DB-commit, and scoped `capture_db_manifest` to committed `source_versions`.
+  - `src/sanjaya/doctor.py`: bounded strict JSON file loading (20 MB cap), fail-closed empty bar file handling, and ANSI/control-character sanitisation in text output.
+  - `src/sanjaya/ingest/exchange/filings.py`: atomic pre-validation before `ObjectStore`/`TimeMachine` writes, strict delimiter-free `filing_id` + full 64-hex `receipt_digest` in `source_id`, `basis="unknown"` discrepancy handling, and monotonic timestamp enforcement on `supersedes_filing_id`.
+  - `src/sanjaya/ingest/exchange/xbrl.py`: replaced `ElementTree` with bounded Expat parsing blocking DTD/ENTITY across UTF-8/16/32 and capping depth/elements/attributes, strict `xsi:nil` + bounded `decimals`/exponent validation, `-0` canonicalisation, conflicting header detection, unit-mismatch + undimensional/missing-fact reconciliation, and metadata-vs-parsed quarantine.
+  - `src/sanjaya/ingest/exchange/annual_report.py`: bounded page numbers, non-fabricating sparse-page segmentation without DoS loops, collapsed-whitespace negated audit-opinion detection (`do not give a true and fair view` -> `adverse`), and strict gold-annotation validation.
+  - Verified full suite (`415 passed`), Ruff format/check, Pyright, dependency evidence, and `git diff --check`.
 
 - M86/L02/L05 offline issuer accounting core: added `src/sanjaya/engines/accounting.py` with a frozen `AccountingScopeMeta` (entity, basis, currency, scale, period, `known_at`, source vintage, framework, sector and rounding tolerance), the four bridge statuses, cash, equity, retained-earnings, PP&E and debt bridges, the L02 owner-earnings interval and the L05 per-share dilution and cash-reclassification checks. Thirty-one tests cover the documented 100 + 30 − 18 − 5 + 2 = 109 cash bridge, the 2 residual from a zero exchange effect, retained earnings 100 + 12 − 4 + 1 = 109, PP&E 100 + 20 + 5 − 8 − 10 − 2 + 1 = 106, the 75–90 owner-earnings interval, EPS 1 → 0.88, clean controls, missing terms, non-finite amounts and lender applicability. No source or dependency changed; real filings and E2/E12 integration remain open.
 

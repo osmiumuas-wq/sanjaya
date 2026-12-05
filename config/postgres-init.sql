@@ -8,6 +8,12 @@ CREATE SCHEMA IF NOT EXISTS timemachine;
 CREATE SCHEMA IF NOT EXISTS market;
 CREATE SCHEMA IF NOT EXISTS ledger;
 
+CREATE OR REPLACE FUNCTION ledger.forbid_mutation() RETURNS trigger AS $$
+BEGIN
+    RAISE EXCEPTION 'append-only table %.% does not allow %', TG_TABLE_SCHEMA, TG_TABLE_NAME, TG_OP;
+END;
+$$ LANGUAGE plpgsql;
+
 CREATE TABLE IF NOT EXISTS raw.objects (
     digest text PRIMARY KEY CHECK (digest ~ '^[0-9a-f]{64}$'),
     byte_size bigint NOT NULL CHECK (byte_size >= 0),
@@ -24,7 +30,7 @@ CREATE TABLE IF NOT EXISTS raw.development_checks (
 CREATE TABLE IF NOT EXISTS raw.eod_receipts (
     receipt_digest text PRIMARY KEY REFERENCES raw.objects(digest),
     raw_sha256 text NOT NULL REFERENCES raw.objects(digest),
-    provider text NOT NULL CHECK (length(trim(provider)) > 0),
+    provider text NOT NULL CHECK (provider IN ('truedata', 'globaldatafeeds', 'upstox')),
     exchange text NOT NULL CHECK (exchange IN ('NSE', 'BSE')),
     isin text NOT NULL CHECK (isin ~ '^[A-Z]{2}[A-Z0-9]{9}[0-9]$'),
     symbol text NOT NULL CHECK (length(trim(symbol)) > 0),
@@ -35,6 +41,21 @@ CREATE TABLE IF NOT EXISTS raw.eod_receipts (
     parser_revision text NOT NULL CHECK (length(trim(parser_revision)) > 0),
     timestamp_convention text NOT NULL CHECK (length(trim(timestamp_convention)) > 0),
     adjustment text NOT NULL CHECK (adjustment IN ('unknown', 'unadjusted_requested')),
+    archived_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS raw.filing_receipts (
+    receipt_digest text PRIMARY KEY REFERENCES raw.objects(digest),
+    raw_sha256 text NOT NULL REFERENCES raw.objects(digest),
+    exchange text NOT NULL CHECK (exchange IN ('NSE', 'BSE')),
+    isin text NOT NULL CHECK (isin ~ '^[A-Z]{2}[A-Z0-9]{9}[0-9]$'),
+    filing_id text NOT NULL CHECK (length(trim(filing_id)) > 0),
+    category text NOT NULL CHECK (length(trim(category)) > 0),
+    filing_format text NOT NULL CHECK (filing_format IN ('xbrl', 'pdf', 'html', 'xml', 'text')),
+    disseminated_at timestamptz NOT NULL,
+    observed_at timestamptz NOT NULL CHECK (observed_at >= disseminated_at),
+    raw_size bigint NOT NULL CHECK (raw_size >= 1),
+    parser_revision text NOT NULL CHECK (length(trim(parser_revision)) > 0),
     archived_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -50,7 +71,9 @@ CREATE TABLE IF NOT EXISTS timemachine.source_versions (
     fact_id text NOT NULL CHECK (length(trim(fact_id)) > 0),
     snapshot_seq bigint NOT NULL REFERENCES timemachine.snapshots(sequence),
     content_digest text NOT NULL REFERENCES raw.objects(digest),
-    receipt_digest text NOT NULL REFERENCES raw.eod_receipts(receipt_digest),
+    receipt_digest text NOT NULL REFERENCES raw.objects(digest),
+    receipt_kind text NOT NULL CHECK (receipt_kind IN ('eod', 'filing')),
+    value text NOT NULL,
     valid_from date NOT NULL,
     valid_to date CHECK (valid_to IS NULL OR valid_to >= valid_from),
     received_at timestamptz NOT NULL,
@@ -58,6 +81,8 @@ CREATE TABLE IF NOT EXISTS timemachine.source_versions (
     quality text NOT NULL CHECK (quality IN ('exact', 'bounded', 'ambiguous')),
     revision_of text REFERENCES timemachine.source_versions(source_id),
     provenance text NOT NULL CHECK (length(trim(provenance)) > 0),
+    CHECK (revision_of IS NULL OR revision_of <> source_id),
+    CHECK (known_at IS NULL OR received_at >= known_at),
     CHECK (
         (quality = 'ambiguous' AND known_at IS NULL)
         OR (quality IN ('exact', 'bounded') AND known_at IS NOT NULL)
@@ -70,11 +95,11 @@ CREATE INDEX IF NOT EXISTS idx_tm_source_versions_snapshot
     ON timemachine.source_versions (snapshot_seq);
 
 CREATE TABLE IF NOT EXISTS market.securities (
-    security_id text PRIMARY KEY,
+    security_id text PRIMARY KEY CHECK (length(trim(security_id)) > 0),
     isin text NOT NULL UNIQUE CHECK (isin ~ '^[A-Z]{2}[A-Z0-9]{9}[0-9]$'),
-    issuer_id text NOT NULL,
+    issuer_id text NOT NULL CHECK (length(trim(issuer_id)) > 0),
     name text NOT NULL CHECK (length(trim(name)) > 0),
-    series text NOT NULL,
+    series text NOT NULL CHECK (series IN ('EQ', 'BE', 'BZ', 'SM')),
     face_value numeric(18, 6) CHECK (face_value IS NULL OR face_value > 0),
     listing_date date,
     delisting_date date CHECK (
@@ -94,13 +119,16 @@ CREATE TABLE IF NOT EXISTS market.security_identifiers (
 );
 
 CREATE TABLE IF NOT EXISTS market.corporate_actions (
-    action_id text PRIMARY KEY,
+    action_id text PRIMARY KEY CHECK (length(trim(action_id)) > 0),
     security_id text NOT NULL REFERENCES market.securities(security_id),
-    action_type text NOT NULL CHECK (length(trim(action_type)) > 0),
+    action_type text NOT NULL CHECK (
+        action_type IN ('split', 'bonus', 'dividend', 'rights', 'merger', 'demerger')
+    ),
     ratio numeric(24, 10) CHECK (ratio IS NULL OR ratio > 0),
     amount numeric(24, 10) CHECK (amount IS NULL OR amount >= 0),
-    ex_date date NOT NULL,
-    record_date date,
+    announced_on date NOT NULL,
+    ex_date date NOT NULL CHECK (ex_date >= announced_on),
+    record_date date CHECK (record_date IS NULL OR record_date >= ex_date),
     known_at timestamptz NOT NULL,
     source_version_id text NOT NULL REFERENCES timemachine.source_versions(source_id)
 );
@@ -109,18 +137,22 @@ CREATE TABLE IF NOT EXISTS market.prices_daily (
     security_id text NOT NULL REFERENCES market.securities(security_id),
     trade_date date NOT NULL,
     exchange text NOT NULL CHECK (exchange IN ('NSE', 'BSE')),
+    provider text NOT NULL CHECK (length(trim(provider)) > 0),
+    adjustment text NOT NULL CHECK (adjustment IN ('unknown', 'unadjusted_requested', 'adjusted')),
     open numeric(20, 6) NOT NULL CHECK (open > 0),
     high numeric(20, 6) NOT NULL CHECK (high > 0),
     low numeric(20, 6) NOT NULL CHECK (low > 0),
     close numeric(20, 6) NOT NULL CHECK (close > 0),
     volume bigint NOT NULL CHECK (volume >= 0),
     traded_value numeric(24, 4) CHECK (traded_value IS NULL OR traded_value >= 0),
-    delivery_qty bigint CHECK (delivery_qty IS NULL OR delivery_qty >= 0),
+    delivery_qty bigint CHECK (
+        delivery_qty IS NULL OR (delivery_qty >= 0 AND delivery_qty <= volume)
+    ),
     adj_factor numeric(24, 12) NOT NULL DEFAULT 1.0 CHECK (adj_factor > 0),
     source_id text NOT NULL REFERENCES timemachine.source_versions(source_id),
     known_at timestamptz,
     CHECK (high >= open AND high >= close AND low <= open AND low <= close AND high >= low),
-    PRIMARY KEY (security_id, trade_date, exchange)
+    PRIMARY KEY (security_id, trade_date, exchange, provider, adjustment)
 );
 
 CREATE TABLE IF NOT EXISTS ledger.audit_log (
@@ -128,22 +160,71 @@ CREATE TABLE IF NOT EXISTS ledger.audit_log (
     at timestamptz NOT NULL,
     actor text NOT NULL CHECK (length(trim(actor)) > 0),
     action text NOT NULL CHECK (length(trim(action)) > 0),
+    payload_json text NOT NULL CHECK (length(payload_json) >= 2),
     payload jsonb NOT NULL,
-    prev_hash text NOT NULL CHECK (prev_hash ~ '^[0-9a-f]{64}$'),
-    hash text NOT NULL UNIQUE CHECK (hash ~ '^[0-9a-f]{64}$')
+    prev_hash text NOT NULL UNIQUE CHECK (prev_hash ~ '^[0-9a-f]{64}$'),
+    hash text NOT NULL UNIQUE CHECK (hash ~ '^[0-9a-f]{64}$'),
+    CHECK (seq > 1 OR prev_hash = repeat('0', 64)),
+    CHECK (prev_hash <> hash)
 );
 
 CREATE TABLE IF NOT EXISTS ledger.restore_reports (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     as_of date NOT NULL,
     status text NOT NULL CHECK (status IN ('passed', 'failed', 'empty')),
-    target_commit bigint,
-    latest_recovered_commit bigint,
+    target_commit bigint CHECK (target_commit IS NULL OR target_commit >= 1),
+    latest_recovered_commit bigint CHECK (
+        latest_recovered_commit IS NULL OR latest_recovered_commit >= 1
+    ),
     rpo_loss_seconds numeric(18, 6) CHECK (rpo_loss_seconds IS NULL OR rpo_loss_seconds >= 0),
     rto_elapsed_seconds numeric(18, 6) NOT NULL CHECK (rto_elapsed_seconds >= 0),
     verified_objects bigint NOT NULL CHECK (verified_objects >= 0),
     expected_objects bigint NOT NULL CHECK (expected_objects >= 0),
     ledger_reconciled boolean NOT NULL,
     report jsonb NOT NULL,
-    recorded_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+    recorded_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK (verified_objects <= expected_objects),
+    CHECK (
+        status <> 'passed'
+        OR (
+            ledger_reconciled
+            AND target_commit IS NOT NULL
+            AND latest_recovered_commit = target_commit
+            AND verified_objects = expected_objects
+        )
+    ),
+    CHECK (
+        status <> 'empty'
+        OR (target_commit IS NULL AND latest_recovered_commit IS NULL AND rpo_loss_seconds IS NULL)
+    )
 );
+
+DROP TRIGGER IF EXISTS trg_raw_objects_immutable ON raw.objects;
+CREATE TRIGGER trg_raw_objects_immutable
+    BEFORE UPDATE OR DELETE ON raw.objects
+    FOR EACH ROW EXECUTE FUNCTION ledger.forbid_mutation();
+
+DROP TRIGGER IF EXISTS trg_raw_eod_receipts_immutable ON raw.eod_receipts;
+CREATE TRIGGER trg_raw_eod_receipts_immutable
+    BEFORE UPDATE OR DELETE ON raw.eod_receipts
+    FOR EACH ROW EXECUTE FUNCTION ledger.forbid_mutation();
+
+DROP TRIGGER IF EXISTS trg_raw_filing_receipts_immutable ON raw.filing_receipts;
+CREATE TRIGGER trg_raw_filing_receipts_immutable
+    BEFORE UPDATE OR DELETE ON raw.filing_receipts
+    FOR EACH ROW EXECUTE FUNCTION ledger.forbid_mutation();
+
+DROP TRIGGER IF EXISTS trg_tm_snapshots_immutable ON timemachine.snapshots;
+CREATE TRIGGER trg_tm_snapshots_immutable
+    BEFORE UPDATE OR DELETE ON timemachine.snapshots
+    FOR EACH ROW EXECUTE FUNCTION ledger.forbid_mutation();
+
+DROP TRIGGER IF EXISTS trg_tm_source_versions_immutable ON timemachine.source_versions;
+CREATE TRIGGER trg_tm_source_versions_immutable
+    BEFORE UPDATE OR DELETE ON timemachine.source_versions
+    FOR EACH ROW EXECUTE FUNCTION ledger.forbid_mutation();
+
+DROP TRIGGER IF EXISTS trg_ledger_audit_log_immutable ON ledger.audit_log;
+CREATE TRIGGER trg_ledger_audit_log_immutable
+    BEFORE UPDATE OR DELETE ON ledger.audit_log
+    FOR EACH ROW EXECUTE FUNCTION ledger.forbid_mutation();
