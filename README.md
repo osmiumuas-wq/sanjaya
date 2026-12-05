@@ -9,6 +9,10 @@ Literature sources and reading depth: [investment literature register](docs/rese
 
 Evaluation assumptions and upstream candidates: [method register](docs/research/evaluation-methods.md). Chapter 35 defines the contracts; [Proving Ground instructions](proving/README.md) run eleven synthetic counterexamples.
 
+## Development stack
+
+T0.2 supplies PostgreSQL 17/pgvector, Valkey, Dagster and verified local raw storage. See [setup and persistence checks](docs/development.md). Start with `uv sync --frozen`; local service credentials stay in ignored `.env`.
+
 ## Checks
 
 With uv (Python 3.12, from `.python-version`):

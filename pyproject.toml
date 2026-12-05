@@ -12,10 +12,20 @@ dev = [
     "ruff>=0.8",
     "pyright>=1.1.390",
 ]
+services = [
+    "dagster>=1.13.32",
+    "dagster-postgres>=0.29.32",
+    "dagster-webserver>=1.13.32",
+    "psycopg[binary]>=3.3.9",
+    "redis>=8.2.0",
+]
 
 [build-system]
 requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
+
+[tool.uv]
+default-groups = ["dev", "services"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/sanjaya"]

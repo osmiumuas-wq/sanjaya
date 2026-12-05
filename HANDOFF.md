@@ -1,11 +1,11 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 5 December 2026, by chatgpt (P6 evaluation research finished)
+Last updated: 5 December 2026, by chatgpt (T0.2 development foundation finished)
 
 ## Current task
 
-P1–P6 owner-requested plan upgrades completed. T0.2 Development environment is next.
+P1–P6 plan upgrades and T0.2 Development environment completed. T0.3 Continuous integration is next.
 
 ## Done
 
@@ -26,13 +26,16 @@ P1–P6 owner-requested plan upgrades completed. T0.2 Development environment is
 
 - P6 researched five methodological papers and four upstream project references. Added docs/research/evaluation-methods.md, Chapter 35 Q01–Q06, ADR-074 and integration tasks. Added proving/evaluation-counterexamples.sql with eleven synthetic arithmetic/policy checks and a reproducible command in proving/README.md. Synced plan HTML, summaries, version references and scoring/seasonal guidance. The 93-capability inventory stays unchanged.
 
+- T0.2: established uv/Python 3.12 with uv.lock, added atomic SHA-256 raw storage and corruption checks, configured PostgreSQL 17/pgvector, Valkey and Dagster webserver/daemon with named volumes and health checks. Added a synthetic Dagster job, PostgreSQL manifest tables and scripts/check_stack.py. All four services are running healthy. Dagster is at http://localhost:3000; PostgreSQL binds only to loopback. No Valkey host port. A generated local database credential lives only in ignored .env.
+- T0.2 fresh read-only review found Windows sharing-violation cleanup and new-root durability defects. Both were reproduced with failing tests and fixed. ObjectStore now requires an existing durable private root. Full suite: 67 passing on Windows/Python 3.12.14; object-store suite: 15 passing in Linux/Python 3.12.16. Lint, format, Pyright and Compose validation pass. Ordinary restart, full container replacement and final-image verification retained probe t02_20261205_a, raw checksum/manifest, Valkey marker and Dagster successful run history.
+
 ## In progress
 
-Nothing.
+Nothing half-written. Production integrations and the later foundation tasks remain unimplemented. The local development stack is running and contains synthetic probe data only.
 
 ## Next step
 
-Run `uv sync` to establish Python 3.12, then implement T0.2 using PostgreSQL 17 with pgvector, Valkey, Dagster and local content-addressed raw storage. Read Chapters 30–35 and ADR-069 through ADR-074 first. Literature checks L01–L18 attach to their existing implementation prerequisites; they are not a separate parallel build. Q01–Q06 similarly attach to existing evaluation prerequisites. The latest owner instruction was to continue research after briefly requesting building; this session completed P6 without starting T0.2. Downloads were authorised by the owner's request to install what is needed. Test restart persistence and atomic object publication.
+Implement T0.3: add a GitHub Actions workflow using Python 3.12 and locked uv dependencies to run Ruff, formatting, Pyright and pytest. Read docs/development.md for the current stack. Do not recreate or delete existing volumes. T0.4 follows for the settings loader and secret-log protections; T0.5 remains exact-release/transitive dependency admission.
 
 ## Waiting on the owner
 
@@ -42,9 +45,15 @@ Run `uv sync` to establish Python 3.12, then implement T0.2 using PostgreSQL 17 
 
 ## Problems
 
-- Python 3.12 is not installed yet (this machine has 3.13 and 3.14). The checks so far ran on Python 3.14 with the globally installed ruff 0.17.4, pyright 1.1.414 and pytest 9.1.1; `uv sync` will put 3.12 in `.venv`.
+- Python 3.12 is now established: host 3.12.14, pinned container 3.12.16. Earlier P1–P6 verification used Python 3.14 as recorded below. Use uv and the lockfile for current checks.
+- Windows physical power-loss durability and full RPO/RTO are not proven by T0.2. Full transitive licence admission remains T0.5, including LGPL-family database adapters installed unmodified for development. Do not treat local installation as approval to distribute a bundled application.
+- Deferred minor from review: the .env prerequisite paragraph in docs/development.md follows the initial command block; setup is documented, but ordering can be improved.
 
 ## How to run the tests
+
+Current: `uv sync --frozen`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright`, `uv run pytest`. Runtime: `docker compose config --quiet`, `docker compose up -d --wait --wait-timeout 180`, then `docker compose exec -T dagster-webserver python scripts/check_stack.py verify t02_20261205_a`. Full seed/restart procedure and service controls are in docs/development.md. Do not print expanded Compose configuration or .env.
+
+Historical research-phase evidence follows:
 
 - After `uv sync`: `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright`, `uv run pytest`.
 - Before it: `ruff check .`, `ruff format --check .`, `pyright`, `python -m pytest`.

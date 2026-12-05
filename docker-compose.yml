@@ -1,0 +1,85 @@
+name: sanjaya-dev
+
+x-dagster: &dagster
+  build: .
+  image: sanjaya-dev:local
+  environment:
+    DAGSTER_HOME: /opt/sanjaya/config
+    POSTGRES_HOST: postgres
+    POSTGRES_USER: ${POSTGRES_USER:-sanjaya}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    POSTGRES_DB: ${POSTGRES_DB:-sanjaya}
+    POSTGRES_PORT: "5432"
+    RAW_STORE_ROOT: /var/lib/sanjaya/raw
+    VALKEY_HOST: valkey
+  volumes:
+    - raw-data:/var/lib/sanjaya/raw
+    - dagster-data:/var/lib/sanjaya/dagster
+  depends_on:
+    postgres:
+      condition: service_healthy
+    valkey:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sanjaya}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-sanjaya}
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./config/postgres-init.sql:/docker-entrypoint-initdb.d/001-sanjaya.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  valkey:
+    image: valkey/valkey:8.1.12-trixie@sha256:834e588e42f3fbed0a43899ce655e5426b5315752170c8f9d80056ec6b3f0c5f
+    command: ["valkey-server", "--appendonly", "yes", "--appendfsync", "always"]
+    # No host port: only this private development network can reach the cache.
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  dagster-webserver:
+    <<: *dagster
+    command: ["dagster-webserver", "-h", "0.0.0.0", "-p", "3000", "-w", "config/workspace.yaml"]
+    ports:
+      - "127.0.0.1:${DAGSTER_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/server_info', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  dagster-daemon:
+    <<: *dagster
+    command: ["dagster-daemon", "run", "-w", "config/workspace.yaml"]
+    healthcheck:
+      test: ["CMD", "dagster-daemon", "liveness-check"]
+      interval: 20s
+      timeout: 15s
+      retries: 10
+      start_period: 60s
+
+volumes:
+  postgres-data:
+  valkey-data:
+  raw-data:
+  dagster-data:
