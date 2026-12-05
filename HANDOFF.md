@@ -1,11 +1,11 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 5 December 2026, by deepseek (T0.8 security master finished)
+Last updated: 5 December 2026, by deepseek (T0.9 registry started; primary verification outstanding)
 
 ## Current task
 
-P1–P6 plan upgrades and T0.1–T0.8 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9, the session calendar and cost tables, is next. No candidate dependency is admitted to runtime.
+P1–P6 plan upgrades and T0.1–T0.8 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 is in progress: the dated registry, loader and tests exist, but every row is unresolved because no primary source has been read. No candidate dependency is admitted to runtime; the registry is JSON, so no parser dependency was added.
 
 ## Done
 
@@ -55,13 +55,15 @@ P1–P6 plan upgrades and T0.1–T0.8 implementation completed. T0.3 hosted exec
 - T0.8: validation refuses a duplicate ISIN, overlapping names, overlapping or shared symbols, a symbol outside its listing, a delisting before listing, a resumption after delisting and a symbol exchange with no lifecycle event; it reports every problem, not the first. The calendar refuses unordered sessions and undeclared holidays; `adjust_series` never looks past `as_of`.
 - T0.8 verification: Windows Python 3.12.14 — Ruff, formatting (166 files), Pyright (0 errors) and 146 tests pass, 31 of them new. `docs/secmaster.md` records the data contract, refusals and limits; fixtures are synthetic only. No dependency, service, image or volume changed; `third_party/` is untouched.
 
+- T0.9 (partial): added `config/market_structure.json` and `src/sanjaya/execution/market_structure.py`. The registry names all nine dated changes in plan 6.7, nine cost components from plan 6.4 and five session regimes; the loader refuses a verified claim without a primary source and observation date, refuses overlapping cost versions and a session break without a regime, and `priceable_on` raises `UnverifiedCost` while anything selected is unverified. Thirteen tests cover coverage, honesty, selection and refusals. Every shipped row is `unresolved` or `scheduled`: the plan is the only source, no timetable is filled, and T0.9 stays unticked until primary sources are read.
+
 ## In progress
 
-Nothing half-written. Production integrations and the later foundation tasks remain unimplemented. The local development stack is running and contains synthetic probe data only.
+T0.9 is half-written by design. The registry, loader and tests are committed and green, but every row cites only the plan: no primary source has been read, no cost rate is verified and no intraday timetable is filled. The task must not be ticked until each row carries a primary source link and an observation date, or a recorded reason why it cannot. Production integrations and the later foundation tasks remain unimplemented; the local development stack is running with synthetic probe data only.
 
 ## Next step
 
-Begin T0.9: the session calendar and cost tables covering every change in plan 6.7 (plan 6.4, 6.7, 30.7). Each row needs its primary source link, effective date, review date and unresolved status where applicable. Do not copy a holiday or cost figure from an unofficial page; if the primary source is not reachable, record the gap rather than a guess. Until O1 and O2 are settled, the tables stay synthetic or explicitly unverified. Keep A0/A1 only, leave the running stack and its volumes alone, and keep every `third_party/` digest unchanged. The order-state-machine specification is now `formal/`; do not change it unless the design changes, and if it does, re-run `scripts/check_formal.py` and add a mutant for any new invariant.
+Finish T0.9: take `config/market_structure.json` row by row and read the primary source for each break, cost component and session regime (exchange circular, SEBI regulation, gazette, depository tariff). Set the URL, `tier: primary`, `observed_on` and `status: verified` only for what was actually read; fill a timetable only from that source; if the source is unreachable, record the attempt and leave the row unresolved. Do not copy a figure from an unofficial page and do not tick T0.9 while any row still cites only the plan. Keep A0/A1 only, leave the running stack and its volumes alone, and keep every `third_party/` digest unchanged. The order-state-machine specification is `formal/`; change it only if the design changes, and then re-run `scripts/check_formal.py` and add a mutant for any new invariant.
 
 ## Waiting on the owner
 
@@ -72,6 +74,8 @@ Begin T0.9: the session calendar and cost tables covering every change in plan 6
 - O6: confirm the agent name for a third assistant. AGENTS.md names only `claude` and `chatgpt`; this session used `deepseek:` in the commit and in this file so as not to claim either identity. Amend the convention, or say which prefix the next agent should use.
 
 ## Problems
+
+- T0.9 every row is unresolved. The plan's dates describe 2026 changes that the system has not observed in a primary source, and the cost table is the plan's approximation, not an exchange or depository tariff. Verified rows need a real read; a guessed timetable or rate would be worse than a visible gap. The registry therefore refuses to price a trade, and the task stays unticked. The registry is JSON (valid YAML 1.2) so the loader needs only the standard library; a YAML parser would have changed `uv.lock`, which the T0.5 admission gate correctly refuses without a fresh review.
 
 - T0.8 records carry valid time only and nothing is stored yet. Knowledge time, revisions, late arrivals, the query API and the Time Machine fixtures belong to T0.11; the 99.5% reconciliation and the exit gate belong to T0.14. No real holiday list, security universe or price exists: the fixtures are synthetic, and the dividend factor uses the caller's cum close, so an adjusted series is an approximation, not a vendor-grade total-return series. Mergers and demergers are refused rather than modelled. Hypothesis remains unadmitted pending an owner licence disposition, so property tests use a fixed seed.
 

@@ -1,0 +1,395 @@
+{
+  "notes": [
+    "Every row is unresolved: it records a claim from MASTER_PLAN.md, not a primary observation.",
+    "Cost values are the plan's December 2026 approximations, not an exchange or depository tariff.",
+    "Empty session windows mean the timetable is unverified, not that no session exists."
+  ],
+  "schema": 1,
+  "observed_on": null,
+  "review_by": "2026-12-31",
+  "breaks": [
+    {
+      "id": "t1-settlement",
+      "effective_from": "2023-01-27",
+      "area": "settlement",
+      "summary": "T+1 settlement for all stocks; the ex-date and the record date fall on the same day, so a buyer must buy at least one trading day before the record date to receive a dividend, bonus or rights entitlement.",
+      "session_effect": false,
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.7",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31"
+    },
+    {
+      "id": "t0-settlement",
+      "effective_from": "2024-03-28",
+      "area": "settlement",
+      "summary": "Optional T+0 settlement runs alongside T+1 and was later widened toward the top 500 stocks; uptake is thin and SANJAYA monitors it without depending on it.",
+      "session_effect": false,
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.7",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31"
+    },
+    {
+      "id": "block-windows",
+      "effective_from": "2025-12-07",
+      "area": "block",
+      "summary": "Block windows at 08:45-09:00 and 14:05-14:20, a 3% price band and a minimum order value of INR 25 crore; block-deal features change definition.",
+      "session_effect": true,
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.7",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31"
+    },
+    {
+      "id": "stt-fno",
+      "effective_from": "2026-04-01",
+      "area": "tax",
+      "summary": "Higher securities transaction tax on futures and options; derivative volumes and hedge costs shift. The cash-market rate is not part of this change.",
+      "session_effect": false,
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.7",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31"
+    },
+    {
+      "id": "retail-algo",
+      "effective_from": "2026-04-01",
+      "area": "algo",
+      "summary": "The retail algo framework applies to all brokers; every API order carries its algo ID and the two-orders-a-second ceiling.",
+      "session_effect": false,
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.7",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31"
+    },
+    {
+      "id": "closing-auction-live",
+      "effective_from": "2026-08-03",
+      "area": "auction",
+      "summary": "The closing auction session first goes live; official closes are formed by auction for covered stocks.",
+      "session_effect": true,
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.7",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31"
+    },
+    {
+      "id": "pre-open-revised",
+      "effective_from": "2026-09-07",
+      "area": "pre_open",
+      "summary": "Revised pre-open session; opening-price formation changes and opening-gap features must be retested on data after the break.",
+      "session_effect": true,
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.7",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31"
+    },
+    {
+      "id": "closing-auction-ten-minute",
+      "effective_from": "2026-12-07",
+      "area": "auction",
+      "summary": "Ten-minute closing auction; derivatives trade until 15:45. Close, last-half-hour and expiry dynamics change again.",
+      "session_effect": true,
+      "status": "scheduled",
+      "source": {
+        "title": "MASTER_PLAN.md 6.7",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31"
+    },
+    {
+      "id": "closing-auction-unexecuted",
+      "effective_from": "2027-02-08",
+      "area": "auction",
+      "summary": "Revised treatment of unexecuted closing-auction orders (scheduled); closing-auction models must be re-validated on post-change data.",
+      "session_effect": false,
+      "status": "scheduled",
+      "source": {
+        "title": "MASTER_PLAN.md 6.7",
+        "tier": "plan"
+      },
+      "review_by": "2027-03-31"
+    }
+  ],
+  "costs": [
+    {
+      "id": "stt-delivery",
+      "charge": "stt",
+      "product": "delivery",
+      "side": "both",
+      "basis": "turnover_fraction",
+      "value": "0.001",
+      "effective_from": "2026-12-05",
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.4",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "note": "Plan states 0.1% on the buy and on the sell; primary rate not yet read."
+    },
+    {
+      "id": "stt-intraday-sell",
+      "charge": "stt",
+      "product": "intraday",
+      "side": "sell",
+      "basis": "turnover_fraction",
+      "value": "0.00025",
+      "effective_from": "2026-12-05",
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.4",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "note": "Plan states 0.025% on the sell; intraday is excluded by the constitution."
+    },
+    {
+      "id": "stamp-delivery-buy",
+      "charge": "stamp_duty",
+      "product": "delivery",
+      "side": "buy",
+      "basis": "turnover_fraction",
+      "value": "0.00015",
+      "effective_from": "2026-12-05",
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.4",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "note": "Plan states 0.015% on the buy; the state and central split is not modelled."
+    },
+    {
+      "id": "stamp-intraday-buy",
+      "charge": "stamp_duty",
+      "product": "intraday",
+      "side": "buy",
+      "basis": "turnover_fraction",
+      "value": "0.00003",
+      "effective_from": "2026-12-05",
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.4",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "note": "Plan states 0.003% on the buy; intraday is excluded by the constitution."
+    },
+    {
+      "id": "exchange-turnover",
+      "charge": "exchange",
+      "product": "both",
+      "side": "both",
+      "basis": "turnover_fraction",
+      "value": "0.00003",
+      "effective_from": "2026-12-05",
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.4",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "note": "Plan says about 0.003% of turnover on each side for NSE; the exact slab is not recorded here."
+    },
+    {
+      "id": "sebi-turnover",
+      "charge": "sebi",
+      "product": "both",
+      "side": "both",
+      "basis": "turnover_fraction",
+      "value": "0.000001",
+      "effective_from": "2026-12-05",
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.4",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "note": "INR 10 per crore of turnover is a fraction of 0.000001 (0.0001%); verify the current fee before use."
+    },
+    {
+      "id": "gst",
+      "charge": "gst",
+      "product": "both",
+      "side": "both",
+      "basis": "on_charges",
+      "value": "0.18",
+      "effective_from": "2026-12-05",
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.4",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "note": "18% on brokerage, exchange charges and the SEBI fee."
+    },
+    {
+      "id": "brokerage",
+      "charge": "brokerage",
+      "product": "both",
+      "side": "both",
+      "basis": "per_order",
+      "value_min": "0",
+      "value_max": "20",
+      "effective_from": "2026-12-05",
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.4",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "note": "Broker-dependent; this is the plan's discount-broker range, not a tariff."
+    },
+    {
+      "id": "depository",
+      "charge": "depository",
+      "product": "delivery",
+      "side": "sell",
+      "basis": "per_sell_day",
+      "value_min": "15",
+      "value_max": "20",
+      "effective_from": "2026-12-05",
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.4",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "note": "About INR 15-20 per stock on each day it is sold; the depository tariff is not yet read."
+    }
+  ],
+  "sessions": [
+    {
+      "id": "baseline",
+      "effective_from": "2000-01-01",
+      "label": "Baseline cash session",
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6; no primary timetable read yet",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "windows": [],
+      "block_windows": [],
+      "changes": [
+        "No verified intraday timetable is recorded before the first break."
+      ]
+    },
+    {
+      "id": "block-windows",
+      "effective_from": "2025-12-07",
+      "label": "Block windows",
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.7",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "windows": [],
+      "block_windows": [
+        {
+          "opens": "08:45",
+          "closes": "09:00"
+        },
+        {
+          "opens": "14:05",
+          "closes": "14:20"
+        }
+      ],
+      "changes": [
+        "Block windows and the accompanying 3% band and INR 25 crore minimum apply."
+      ]
+    },
+    {
+      "id": "closing-auction-live",
+      "effective_from": "2026-08-03",
+      "label": "Closing auction live",
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.7",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "windows": [],
+      "block_windows": [
+        {
+          "opens": "08:45",
+          "closes": "09:00"
+        },
+        {
+          "opens": "14:05",
+          "closes": "14:20"
+        }
+      ],
+      "changes": [
+        "The closing auction session first goes live for covered stocks."
+      ]
+    },
+    {
+      "id": "pre-open-revised",
+      "effective_from": "2026-09-07",
+      "label": "Revised pre-open",
+      "status": "unresolved",
+      "source": {
+        "title": "MASTER_PLAN.md 6.7",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "windows": [],
+      "block_windows": [
+        {
+          "opens": "08:45",
+          "closes": "09:00"
+        },
+        {
+          "opens": "14:05",
+          "closes": "14:20"
+        }
+      ],
+      "changes": [
+        "The revised pre-open session changes opening-price formation."
+      ]
+    },
+    {
+      "id": "closing-auction-ten-minute",
+      "effective_from": "2026-12-07",
+      "label": "Ten-minute closing auction",
+      "status": "scheduled",
+      "source": {
+        "title": "MASTER_PLAN.md 6.7",
+        "tier": "plan"
+      },
+      "review_by": "2026-12-31",
+      "windows": [],
+      "block_windows": [
+        {
+          "opens": "08:45",
+          "closes": "09:00"
+        },
+        {
+          "opens": "14:05",
+          "closes": "14:20"
+        }
+      ],
+      "changes": [
+        "The closing auction lasts ten minutes; derivatives trade until 15:45."
+      ]
+    }
+  ]
+}
