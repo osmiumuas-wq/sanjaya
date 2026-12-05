@@ -1,0 +1,23 @@
+{
+  "command": [
+    "uv",
+    "pip",
+    "compile",
+    "third_party\\qlib\\requirements.in",
+    "--python-version",
+    "3.12",
+    "--python-platform",
+    "x86_64-unknown-linux-gnu",
+    "--only-binary",
+    ":all:",
+    "--generate-hashes",
+    "--no-header",
+    "--no-annotate",
+    "--output-file",
+    "third_party\\qlib\\requirements-linux.txt"
+  ],
+  "exit_code": 1,
+  "stdout": "",
+  "stderr": "error: No solution found when resolving dependencies\n  cause: Because all versions of gym have no usable wheels and pyqlib>=0.9.7 depends on gym, we can conclude that pyqlib>=0.9.7 cannot be used.\n         And because you require pyqlib==0.9.7, we can conclude that your requirements are unsatisfiable.\n\nhint: Wheels are required for `gym` because building from source is disabled for all packages (i.e., with `--no-build`)\n",
+  "scope": "Python 3.12 Linux x86_64, default extras, wheels only, no source builds; no runtime installation"
+}

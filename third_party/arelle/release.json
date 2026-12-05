@@ -1,0 +1,115 @@
+{
+  "info": {
+    "name": "arelle-release",
+    "version": "2.48.0",
+    "requires_python": ">=3.11",
+    "license": null,
+    "license_expression": "Apache-2.0",
+    "classifiers": [
+      "Development Status :: 5 - Production/Stable",
+      "Intended Audience :: Developers",
+      "Intended Audience :: End Users/Desktop",
+      "Natural Language :: English",
+      "Operating System :: OS Independent",
+      "Programming Language :: Python :: 3",
+      "Programming Language :: Python :: 3.11",
+      "Programming Language :: Python :: 3.12",
+      "Programming Language :: Python :: 3.13",
+      "Programming Language :: Python :: 3.14",
+      "Topic :: Text Processing :: Markup :: XML"
+    ],
+    "requires_dist": [
+      "bottle<0.14,>=0.13",
+      "certifi",
+      "filelock",
+      "isodate<1,>=0",
+      "jaconv<1,>=0",
+      "jsonschema<5,>=4",
+      "lxml!=6.0.0,<7,>=4",
+      "numpy<3,>=1",
+      "openpyxl<4,>=3",
+      "pillow<14,>=10",
+      "pyparsing<4,>=3",
+      "python-dateutil<5,>=2",
+      "regex",
+      "truststore<1,>=0",
+      "typing-extensions<5,>=4",
+      "pycryptodome<5,>=3; extra == \"crypto\"",
+      "oracledb<27,>=3; extra == \"db\"",
+      "pg8000<2,>=1; extra == \"db\"",
+      "PyMySQL<2,>=1; extra == \"db\"",
+      "pyodbc<6,>=4; extra == \"db\"",
+      "rdflib<8,>=5; extra == \"db\"",
+      "aniso8601<11,>=10; extra == \"efm\"",
+      "holidays<1,>=0; extra == \"efm\"",
+      "matplotlib<4,>=3; extra == \"efm\"",
+      "pytz; extra == \"efm\"",
+      "pythonmonkey<2,>=1; extra == \"efm\"",
+      "tinycss2<2,>=1; extra == \"esef\"",
+      "pywin32<400,>=300; sys_platform == \"win32\" and extra == \"gui\"",
+      "graphviz<1,>=0; extra == \"objectmaker\"",
+      "ixbrl-viewer<2,>=1; extra == \"viewer\"",
+      "cheroot<12,>=8; extra == \"webserver\"",
+      "tornado<7,>=6; extra == \"webserver\"",
+      "aniso8601<11,>=10; extra == \"xule\""
+    ],
+    "project_urls": {
+      "Blog": "https://arelle.org/updates/",
+      "Bug Reports": "https://github.com/Arelle/Arelle/issues/",
+      "Documentation": "https://arelle.readthedocs.io/en/latest/",
+      "Downloads": "https://arelle.org/download/",
+      "Homepage": "https://arelle.org/",
+      "Source Code": "https://github.com/Arelle/Arelle/",
+      "Support": "https://groups.google.com/g/arelle-users/"
+    }
+  },
+  "urls": [
+    {
+      "comment_text": null,
+      "core-metadata": {
+        "sha256": "8513444e9d1f32ff5ddecd5b541bd5450bd85317ac989f800c7bcf47495fd759"
+      },
+      "digests": {
+        "blake2b_256": "4ceceab7e0798fbd26a75df7c8a4f400a72bc261951718a7a46b5837b8a8f7da",
+        "md5": "153f177522898247aee02c1c9a4055b2",
+        "sha256": "d9a4c219cbb70d14c0461514d6f9743f765da491102c3246e69becc2b9bfece1"
+      },
+      "downloads": -1,
+      "filename": "arelle_release-2.48.0-py3-none-any.whl",
+      "has_sig": false,
+      "md5_digest": "153f177522898247aee02c1c9a4055b2",
+      "packagetype": "bdist_wheel",
+      "python_version": "py3",
+      "requires_python": ">=3.11",
+      "size": 6228904,
+      "upload_time": "2026-12-04T18:11:38",
+      "upload_time_iso_8601": "2026-12-04T18:11:38.318056Z",
+      "url": "https://files.pythonhosted.org/packages/4c/ec/eab7e0798fbd26a75df7c8a4f400a72bc261951718a7a46b5837b8a8f7da/arelle_release-2.48.0-py3-none-any.whl",
+      "yanked": false,
+      "yanked_reason": null
+    },
+    {
+      "comment_text": null,
+      "core-metadata": false,
+      "digests": {
+        "blake2b_256": "dafaf62b65db3be10b46636e57c3eae416c3861289e8572f4269b19de0d87237",
+        "md5": "994c364efd485d101ee04396931a0638",
+        "sha256": "520a1aa7a3ae014e50bd486f4a9812269437edf2179143bb6a4201e62bed4841"
+      },
+      "downloads": -1,
+      "filename": "arelle_release-2.48.0.tar.gz",
+      "has_sig": false,
+      "md5_digest": "994c364efd485d101ee04396931a0638",
+      "packagetype": "sdist",
+      "python_version": "source",
+      "requires_python": ">=3.11",
+      "size": 5790915,
+      "upload_time": "2026-12-04T18:11:40",
+      "upload_time_iso_8601": "2026-12-04T18:11:40.647361Z",
+      "url": "https://files.pythonhosted.org/packages/da/fa/f62b65db3be10b46636e57c3eae416c3861289e8572f4269b19de0d87237/arelle_release-2.48.0.tar.gz",
+      "yanked": false,
+      "yanked_reason": null
+    }
+  ],
+  "note": "Selected fields from the exact PyPI JSON endpoint; description omitted. Artifact digests are registry declarations checked against the downloaded primary wheel."
+}

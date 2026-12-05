@@ -1,0 +1,23 @@
+{
+  "command": [
+    "uv",
+    "pip",
+    "compile",
+    "third_party\\docling\\requirements.in",
+    "--python-version",
+    "3.12",
+    "--python-platform",
+    "x86_64-unknown-linux-gnu",
+    "--only-binary",
+    ":all:",
+    "--generate-hashes",
+    "--no-header",
+    "--no-annotate",
+    "--output-file",
+    "third_party\\docling\\requirements-linux.txt"
+  ],
+  "exit_code": 0,
+  "stdout": "Written to requirements-linux.txt",
+  "stderr": "Resolved 127 packages in 1.56s\n",
+  "scope": "Python 3.12 Linux x86_64, default extras, wheels only, no source builds; no runtime installation"
+}

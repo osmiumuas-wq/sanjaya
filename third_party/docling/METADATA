@@ -1,0 +1,49 @@
+Metadata-Version: 2.5
+Name: docling
+Version: 2.156.0
+Summary: SDK and CLI for parsing PDF, DOCX, HTML, and more, to a unified document representation for powering downstream workflows such as gen AI applications.
+Project-URL: homepage, https://github.com/docling-project/docling
+Project-URL: repository, https://github.com/docling-project/docling
+Project-URL: issues, https://github.com/docling-project/docling/issues
+Project-URL: changelog, https://github.com/docling-project/docling/blob/main/CHANGELOG.md
+Author-email: Christoph Auer <cau@zurich.ibm.com>, Michele Dolfi <dol@zurich.ibm.com>, Maxim Lysak <mly@zurich.ibm.com>, Nikos Livathinos <nli@zurich.ibm.com>, Ahmed Nassar <ahn@zurich.ibm.com>, Panos Vagenas <pva@zurich.ibm.com>, Peter Staar <taa@zurich.ibm.com>
+License-Expression: MIT
+Keywords: convert,docling,document,docx,html,layout model,markdown,pdf,segmentation,table former,table structure
+Classifier: Development Status :: 5 - Production/Stable
+Classifier: Intended Audience :: Developers
+Classifier: Intended Audience :: Science/Research
+Classifier: Operating System :: MacOS :: MacOS X
+Classifier: Operating System :: Microsoft :: Windows
+Classifier: Operating System :: POSIX :: Linux
+Classifier: Programming Language :: Python :: 3
+Classifier: Programming Language :: Python :: 3.10
+Classifier: Programming Language :: Python :: 3.11
+Classifier: Programming Language :: Python :: 3.12
+Classifier: Programming Language :: Python :: 3.13
+Classifier: Programming Language :: Python :: 3.14
+Classifier: Topic :: Scientific/Engineering :: Artificial Intelligence
+Requires-Python: <4.0,>=3.10
+Requires-Dist: docling-slim[standard]==2.156.0
+Provides-Extra: asr
+Requires-Dist: docling-slim[models-asr-inline]==2.156.0; extra == 'asr'
+Provides-Extra: audio
+Requires-Dist: docling-slim[format-audio]==2.156.0; extra == 'audio'
+Provides-Extra: easyocr
+Requires-Dist: docling-slim[feat-ocr-easyocr]==2.156.0; extra == 'easyocr'
+Provides-Extra: htmlrender
+Requires-Dist: docling-slim[format-html-render]==2.156.0; extra == 'htmlrender'
+Provides-Extra: ocrmac
+Requires-Dist: docling-slim[feat-ocr-mac]==2.156.0; extra == 'ocrmac'
+Provides-Extra: onnxruntime
+Requires-Dist: docling-slim[models-onnxruntime]==2.156.0; extra == 'onnxruntime'
+Provides-Extra: rapidocr
+Requires-Dist: docling-slim[feat-ocr-rapidocr-onnx]==2.156.0; extra == 'rapidocr'
+Provides-Extra: remote-serving
+Requires-Dist: docling-slim[models-remote]==2.156.0; extra == 'remote-serving'
+Provides-Extra: tesserocr
+Requires-Dist: docling-slim[feat-ocr-tesserocr]==2.156.0; extra == 'tesserocr'
+Provides-Extra: vlm
+Requires-Dist: docling-slim[models-vlm-inline]==2.156.0; extra == 'vlm'
+Provides-Extra: xbrl
+Requires-Dist: docling-slim[format-xml-xbrl]==2.156.0; extra == 'xbrl'
+Description-Content-Type: text/markdown

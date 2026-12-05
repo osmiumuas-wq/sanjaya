@@ -1,0 +1,30 @@
+{
+  "project": "qlib",
+  "package": "pyqlib",
+  "version": "0.9.7",
+  "repository": "https://github.com/microsoft/qlib",
+  "commit": "da920b7f954f48ab1bb64117c976710de198373e",
+  "release_metadata_url": "https://pypi.org/pypi/pyqlib/0.9.7/json",
+  "wheel": {
+    "filename": "pyqlib-0.9.7-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    "url": "https://files.pythonhosted.org/packages/db/ef/0551c323968fedc41b05a211c0766a5379337d34c822b1c091130c0aa95d/pyqlib-0.9.7-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    "sha256": "b50e70d127976d973c447af667b51aa2bb088d79bc0c344e295e9aadc753b86e"
+  },
+  "source": {
+    "url": "https://codeload.github.com/microsoft/qlib/tar.gz/da920b7f954f48ab1bb64117c976710de198373e",
+    "sha256": "016ec8f5d415e4b4251412e60a395154332cb2db0239c20a522b04de6198131f"
+  },
+  "source_notice_files": [
+    "LICENSE"
+  ],
+  "wheel_evidence_files": [
+    "METADATA"
+  ],
+  "status": "blocked",
+  "runtime_admitted": false,
+  "metadata_scope": "METADATA contains wheel headers only; package description omitted.",
+  "review_date": "2026-12-05",
+  "accessible_credentials": [],
+  "upgrade_owner": "Current shared-checkout maintainer; owner signs any policy or live-promotion change",
+  "integration_mode": "future-isolated-research-worker"
+}

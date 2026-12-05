@@ -1,0 +1,30 @@
+{
+  "project": "docling",
+  "package": "docling",
+  "version": "2.156.0",
+  "repository": "https://github.com/docling-project/docling",
+  "commit": "24b03bbd75eedc45e1213310b076401fe5dd40dd",
+  "release_metadata_url": "https://pypi.org/pypi/docling/2.156.0/json",
+  "wheel": {
+    "filename": "docling-2.156.0-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/a1/04/78100f2c98ac8dc8474d84daca8948150cc9f511651e03a3aaf173e996db/docling-2.156.0-py3-none-any.whl",
+    "sha256": "10bc0c1b4b11e9c8542f6d59636efa4d79a7e216b60f8958f471ffa88a8c3b38"
+  },
+  "source": {
+    "url": "https://codeload.github.com/docling-project/docling/tar.gz/24b03bbd75eedc45e1213310b076401fe5dd40dd",
+    "sha256": "6fdc67c93b8f2dbf980b3569d7ec1a763d96df76d3d87ad9fa71b364599ca1d4"
+  },
+  "source_notice_files": [
+    "LICENSE"
+  ],
+  "wheel_evidence_files": [
+    "METADATA"
+  ],
+  "status": "review-only",
+  "runtime_admitted": false,
+  "metadata_scope": "METADATA contains wheel headers only; package description omitted.",
+  "review_date": "2026-12-05",
+  "accessible_credentials": [],
+  "upgrade_owner": "Current shared-checkout maintainer; owner signs any policy or live-promotion change",
+  "integration_mode": "future-isolated-document-worker"
+}

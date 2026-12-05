@@ -1,0 +1,31 @@
+{
+  "project": "pykiteconnect",
+  "package": "kiteconnect",
+  "version": "5.2.2",
+  "repository": "https://github.com/zerodha/pykiteconnect",
+  "commit": "2f67c46ead6864425744abe5ec386979ee39c69f",
+  "release_metadata_url": "https://pypi.org/pypi/kiteconnect/5.2.2/json",
+  "wheel": {
+    "filename": "kiteconnect-5.2.2-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/bb/f0/1bca7624c94b0542b1d0fb9963b813d1db59c4e3affd0a14320cc36ae4aa/kiteconnect-5.2.2-py3-none-any.whl",
+    "sha256": "16adcd62b0a3f364c9b68f5941acbb1ed2354be4d116517eb2572a64569f3fc6"
+  },
+  "source": {
+    "url": "https://codeload.github.com/zerodha/pykiteconnect/tar.gz/2f67c46ead6864425744abe5ec386979ee39c69f",
+    "sha256": "b4f25142176c86c7a8b743e8c9e33718b9588122bfbae29fe12cd7c41fdf40bf"
+  },
+  "source_notice_files": [
+    "LICENSE"
+  ],
+  "wheel_evidence_files": [
+    "licenses__LICENSE",
+    "METADATA"
+  ],
+  "status": "review-only",
+  "runtime_admitted": false,
+  "metadata_scope": "METADATA contains wheel headers only; package description omitted.",
+  "review_date": "2026-12-05",
+  "accessible_credentials": [],
+  "upgrade_owner": "Current shared-checkout maintainer; owner signs any policy or live-promotion change",
+  "integration_mode": "future-execution-service-only"
+}

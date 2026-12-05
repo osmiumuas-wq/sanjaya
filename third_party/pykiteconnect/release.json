@@ -1,0 +1,86 @@
+{
+  "info": {
+    "name": "kiteconnect",
+    "version": "5.2.2",
+    "requires_python": null,
+    "license": "MIT",
+    "license_expression": null,
+    "classifiers": [
+      "Development Status :: 5 - Production/Stable",
+      "Intended Audience :: Developers",
+      "Intended Audience :: Financial and Insurance Industry",
+      "License :: OSI Approved :: MIT License",
+      "Natural Language :: English",
+      "Programming Language :: Python",
+      "Programming Language :: Python :: 3.5",
+      "Programming Language :: Python :: 3.6",
+      "Programming Language :: Python :: 3.7",
+      "Topic :: Office/Business :: Financial :: Investment",
+      "Topic :: Software Development :: Libraries",
+      "Topic :: Software Development :: Libraries :: Python Modules"
+    ],
+    "requires_dist": [
+      "service_identity>=18.1.0",
+      "requests>=2.18.4",
+      "six>=1.11.0",
+      "pyOpenSSL>=17.5.0",
+      "python-dateutil>=2.6.1",
+      "autobahn[twisted]==19.11.2",
+      "pdoc; extra == \"doc\"",
+      "pywin32; sys_platform == \"win32\""
+    ],
+    "project_urls": {
+      "Download": "https://github.com/zerodhatech/pykiteconnect",
+      "Homepage": "https://kite.trade"
+    }
+  },
+  "urls": [
+    {
+      "comment_text": null,
+      "core-metadata": {
+        "sha256": "776d14b30da2b6e0d2fde67bee0043705cf0676af6ec922f89a811c2effca1c7"
+      },
+      "digests": {
+        "blake2b_256": "bbf01bca7624c94b0542b1d0fb9963b813d1db59c4e3affd0a14320cc36ae4aa",
+        "md5": "80ad6a36048515be19320a46c7dacb7a",
+        "sha256": "16adcd62b0a3f364c9b68f5941acbb1ed2354be4d116517eb2572a64569f3fc6"
+      },
+      "downloads": -1,
+      "filename": "kiteconnect-5.2.2-py3-none-any.whl",
+      "has_sig": false,
+      "md5_digest": "80ad6a36048515be19320a46c7dacb7a",
+      "packagetype": "bdist_wheel",
+      "python_version": "py3",
+      "requires_python": null,
+      "size": 25885,
+      "upload_time": "2026-09-15T06:34:51",
+      "upload_time_iso_8601": "2026-09-15T06:34:51.048319Z",
+      "url": "https://files.pythonhosted.org/packages/bb/f0/1bca7624c94b0542b1d0fb9963b813d1db59c4e3affd0a14320cc36ae4aa/kiteconnect-5.2.2-py3-none-any.whl",
+      "yanked": false,
+      "yanked_reason": null
+    },
+    {
+      "comment_text": null,
+      "core-metadata": false,
+      "digests": {
+        "blake2b_256": "fd7c818cce6e394a9f3d942a9d23e3873aeb4bd5a7f631aa56e9fffd4cc9aa59",
+        "md5": "dab5a81d2b29fe72d291b064d40f22c1",
+        "sha256": "60bc1ea846f3f25210c4c2e2871ca6def04933216c615c6be45d67d02054be1e"
+      },
+      "downloads": -1,
+      "filename": "kiteconnect-5.2.2.tar.gz",
+      "has_sig": false,
+      "md5_digest": "dab5a81d2b29fe72d291b064d40f22c1",
+      "packagetype": "sdist",
+      "python_version": "source",
+      "requires_python": null,
+      "size": 27152,
+      "upload_time": "2026-09-15T06:34:52",
+      "upload_time_iso_8601": "2026-09-15T06:34:52.196266Z",
+      "url": "https://files.pythonhosted.org/packages/fd/7c/818cce6e394a9f3d942a9d23e3873aeb4bd5a7f631aa56e9fffd4cc9aa59/kiteconnect-5.2.2.tar.gz",
+      "yanked": false,
+      "yanked_reason": null
+    }
+  ],
+  "note": "Selected fields from the exact PyPI JSON endpoint; description omitted. Artifact digests are registry declarations checked against the downloaded primary wheel."
+}

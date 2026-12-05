@@ -1,11 +1,11 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 5 December 2026, by chatgpt (T0.4 settings and secret-log protection finished)
+Last updated: 5 December 2026, by deepseek (T0.5 dependency admission finished)
 
 ## Current task
 
-P1–P6 plan upgrades and T0.1–T0.4 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.5 Dependency admission is next.
+P1–P6 plan upgrades and T0.1–T0.5 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.6 decision records are next. No candidate dependency is admitted to runtime.
 
 ## Done
 
@@ -36,13 +36,19 @@ P1–P6 plan upgrades and T0.1–T0.4 implementation completed. T0.3 hosted exec
 - T0.4: core/logging.py protects application-owned JSON output, including registered credential strings/standard encodings, numeric identifiers, URL user-info, nested sensitive keys, exception chains and stack text. Formatting/sink failures never fall back to dumping raw arguments. scripts/check_stack.py now uses these boundaries and the configured PostgreSQL port.
 - T0.4 review found a numeric-field credential leak, reproduced with failing integer/float tests and fixed. Final checks passed on Windows and a clean Linux container: Ruff, formatting (80 files), Pyright and 95 tests on each (Python 3.12.14). No package versions changed; already locked Pydantic/python-dotenv became direct dependencies. Built the updated development image, recreated only the two Dagster containers and verified all four services healthy. Existing t02_20261205_a persistence probe passes on the updated image; volumes retained.
 
+
+- T0.5: pinned pykiteconnect (kiteconnect 5.2.2), Docling 2.156.0, Arelle 2.48.0 and Qlib (pyqlib 0.9.7) under `third_party/` with exact wheel and source SHA-256, upstream commits, retained licence files, selected PyPI release metadata, wheel-only Linux/Python 3.12 resolutions and review notes. Qlib's resolution failed on `gym` and stays blocked; no partial closure is presented. A separate 83-package application-lock inventory records declared licence metadata, including the MPL-2.0 and LGPL-family declarations that still need an owner disposition before any distributed release.
+- T0.5: scripts/check_dependencies.py verifies the evidence offline — catalogue digests and complete file coverage, application-lock freshness and coverage, per-candidate pins, notices, closures and non-admission — without installing, resolving or importing any candidate. 13 fail-closed tests cover tampered evidence, a stale lock, escaped paths, forged admission, dropped notices, a misleading resolution record and lock-name evasion.
+- T0.5 review: the inherited step could not run its own tests — `pytest` could not import `scripts/` and Ruff flagged import order in that test module. Both were configuration defects and are fixed. Fresh review then reproduced two fail-closed gaps with failing tests before fixing them: wheel licence evidence could be deleted together with its catalogue entry, and the runtime-lock guard compared raw package names, so a differently written candidate name evaded it. Release metadata must now also name the pinned package.
+- T0.5 verification: Windows Python 3.12.14 — Ruff, formatting (83 files), Pyright, 108 tests and the verifier pass. Linux Python 3.12 against a read-only source mount — the verifier and the 13 evidence tests pass; the full suite was not rerun on Linux in this session. No candidate was installed or imported, no package version changed, no service, image or volume was touched, and Arelle keeps its separate-unmodified-service boundary.
+
 ## In progress
 
 Nothing half-written. Production integrations and the later foundation tasks remain unimplemented. The local development stack is running and contains synthetic probe data only.
 
 ## Next step
 
-Begin T0.5: read plan 3.2, 19.11 and 30.2 plus third_party/README.md, inventory the current uv.lock and prepare exact-release admission records for pykiteconnect, docling, Arelle and Qlib. Record licences/transitive dependencies, external calls, tests and rollback before integrating code. Respect separate-service restrictions and do not load real credentials. The local stack runs the T0.4 image; preserve existing volumes.
+Begin T0.6: write decision records ADR-001 to ADR-068 as files in `docs/decisions/`, following the existing template and plan Appendix B. Record only decisions the plan or the owner actually took, each with its plan reference and status; do not invent one to fill a number. Keep every `third_party/` candidate unadmitted and leave the running stack and its volumes alone.
 
 ## Waiting on the owner
 
@@ -50,18 +56,21 @@ Begin T0.5: read plan 3.2, 19.11 and 30.2 plus third_party/README.md, inventory 
 - O2: choose the brokers, and set up DDPI and a static IP.
 - O3: draft the mandate.
 - O5: identify/configure the intended GitHub repository and push the committed workflow, then verify both hosted CI jobs. No remote exists yet; hosted execution and branch protection remain unverified.
+- O6: confirm the agent name for a third assistant. AGENTS.md names only `claude` and `chatgpt`; this session used `deepseek:` in the commit and in this file so as not to claim either identity. Amend the convention, or say which prefix the next agent should use.
 
 ## Problems
+
+- T0.5 admission evidence is a Git-reviewed integrity record, not a signature, legal opinion or security audit. The verifier proves internal coherence, file coverage, lock freshness and continued non-admission; the REVIEW.md prose is reviewed by people, not parsed. It cannot certify licence compatibility, bundled native notices, vulnerabilities or artifact safety. Qlib stays blocked; Docling's native and model artifacts and Arelle's taxonomy bundles remain unadmitted. The application inventory is metadata only: certifi, psycopg, psycopg2-binary and tqdm still need an owner licence disposition before any distributed or bundled release.
 
 - T0.4 is an application-owned output boundary, not a process-wide secret sandbox. Independent Dagster/third-party handlers, direct prints, unknown free-text secrets, deliberate transformations and traceback-local capture are not covered. Future adapters require output tests before receiving credentials. Failed log sinks drop events; operational sink monitoring, keychain/vault adapters and wider infrastructure controls remain future work. Actual .env secret quality was not audited. Review details and rulings are in docs/superpowers/plans/2026-12-05-secrets-handling.md.
 
 - Python 3.12 is now established: host 3.12.14, pinned container 3.12.16. Earlier P1–P6 verification used Python 3.14 as recorded below. Use uv and the lockfile for current checks.
-- Windows physical power-loss durability and full RPO/RTO are not proven by T0.2. Full transitive licence admission remains T0.5, including LGPL-family database adapters installed unmodified for development. Do not treat local installation as approval to distribute a bundled application.
+- Windows physical power-loss durability and full RPO/RTO are not proven by T0.2. T0.5 recorded licence metadata, not a distribution decision: the LGPL-family database adapters installed unmodified for development still need an owner disposition. Do not treat local installation as approval to distribute a bundled application.
 - Deferred minor from review: the .env prerequisite paragraph in docs/development.md follows the initial command block; setup is documented, but ordering can be improved.
 
 ## How to run the tests
 
-Current: `uv sync --locked`, `uv run --no-sync ruff check .`, `uv run --no-sync ruff format --check .`, `uv run --no-sync pyright`, `uv run --no-sync pytest`. Runtime: `docker compose config --quiet`, `docker compose up -d --wait --wait-timeout 180`, then `docker compose exec -T dagster-webserver python scripts/check_stack.py verify t02_20261205_a`. Full seed/restart procedure and service controls are in docs/development.md. Do not print expanded Compose configuration or .env.
+Current: `uv sync --locked`, `uv run --no-sync ruff check .`, `uv run --no-sync ruff format --check .`, `uv run --no-sync pyright`, `uv run --no-sync pytest`, `uv run --no-sync python scripts/check_dependencies.py`. Runtime: `docker compose config --quiet`, `docker compose up -d --wait --wait-timeout 180`, then `docker compose exec -T dagster-webserver python scripts/check_stack.py verify t02_20261205_a`. Full seed/restart procedure and service controls are in docs/development.md. Do not print expanded Compose configuration or .env.
 
 Historical research-phase evidence follows:
 

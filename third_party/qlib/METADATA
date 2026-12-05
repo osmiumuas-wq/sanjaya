@@ -1,0 +1,68 @@
+Metadata-Version: 2.4
+Name: pyqlib
+Version: 0.9.7
+Summary: A Quantitative-research Platform
+Classifier: Operating System :: POSIX :: Linux
+Classifier: Operating System :: Microsoft :: Windows
+Classifier: Operating System :: MacOS
+Classifier: License :: OSI Approved :: MIT License
+Classifier: Development Status :: 3 - Alpha
+Classifier: Programming Language :: Python
+Classifier: Programming Language :: Python :: 3
+Classifier: Programming Language :: Python :: 3.8
+Classifier: Programming Language :: Python :: 3.9
+Classifier: Programming Language :: Python :: 3.10
+Classifier: Programming Language :: Python :: 3.11
+Classifier: Programming Language :: Python :: 3.12
+Requires-Python: >=3.8.0
+Description-Content-Type: text/markdown
+Requires-Dist: pyyaml
+Requires-Dist: numpy
+Requires-Dist: pandas>=0.24
+Requires-Dist: mlflow
+Requires-Dist: filelock>=3.16.0
+Requires-Dist: redis
+Requires-Dist: dill
+Requires-Dist: fire
+Requires-Dist: ruamel.yaml>=0.17.38
+Requires-Dist: python-redis-lock
+Requires-Dist: tqdm
+Requires-Dist: pymongo
+Requires-Dist: loguru
+Requires-Dist: lightgbm
+Requires-Dist: gym
+Requires-Dist: cvxpy
+Requires-Dist: joblib
+Requires-Dist: matplotlib
+Requires-Dist: jupyter
+Requires-Dist: nbconvert
+Requires-Dist: pyarrow
+Requires-Dist: pydantic-settings
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"
+Requires-Dist: statsmodels; extra == "dev"
+Provides-Extra: rl
+Requires-Dist: tianshou<=0.4.10; extra == "rl"
+Requires-Dist: torch; extra == "rl"
+Requires-Dist: numpy<2.0.0; extra == "rl"
+Provides-Extra: lint
+Requires-Dist: black; extra == "lint"
+Requires-Dist: pylint; extra == "lint"
+Requires-Dist: mypy<1.5.0; extra == "lint"
+Requires-Dist: flake8; extra == "lint"
+Requires-Dist: nbqa; extra == "lint"
+Provides-Extra: docs
+Requires-Dist: scipy<=1.15.3; extra == "docs"
+Requires-Dist: sphinx; extra == "docs"
+Requires-Dist: sphinx_rtd_theme; extra == "docs"
+Requires-Dist: readthedocs_sphinx_ext; extra == "docs"
+Requires-Dist: snowballstemmer<3.0; extra == "docs"
+Provides-Extra: package
+Requires-Dist: twine; extra == "package"
+Requires-Dist: build; extra == "package"
+Provides-Extra: test
+Requires-Dist: yahooquery; extra == "test"
+Requires-Dist: baostock; extra == "test"
+Provides-Extra: analysis
+Requires-Dist: plotly; extra == "analysis"
+Requires-Dist: statsmodels; extra == "analysis"

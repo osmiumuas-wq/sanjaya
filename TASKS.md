@@ -33,7 +33,7 @@ Exit gate: at least 99.5% reconciliation with a second source, and point-in-time
 - [x] T0.2 Development environment: WSL2 and Docker; `docker-compose.yml` with Postgres 17 and pgvector, Valkey and Dagster, with local content-addressed raw storage (plan 19.1, 19.6, amended by 30.2). Verify health checks, restart persistence and atomic object publication.
 - [x] T0.3 Continuous integration: GitHub Actions workflow for ruff, formatting, pyright and pytest (plan 19.1, 19.7). Locally validated on Windows/Linux; first hosted run remains O5.
 - [x] T0.4 Secrets handling: explicit settings loader, `.env` ignored by git, application-owned log redaction and safe failures (plan 19.9). Synthetic leakage tests pass; independent third-party handlers and wider infrastructure controls require later admission.
-- [ ] T0.5 Pin the first upstream projects under `third_party/` with review notes: pykiteconnect, docling, Arelle, Qlib (plan 3.2, 19.11, 30.2). Record exact pins, licences, transitive dependencies, external calls, tests and rollback.
+- [x] T0.5 Pin the first upstream projects under `third_party/` with review notes: pykiteconnect, docling, Arelle, Qlib (plan 3.2, 19.11, 30.2). Record exact pins, licences, transitive dependencies, external calls, tests and rollback. All four remain unadmitted: three review-only, Qlib blocked on its `gym` resolution. The offline verifier and its 13 fail-closed tests pass.
 - [ ] T0.6 Decision records ADR-001 to ADR-068 as files in `docs/decisions/` (plan Appendix B).
 - [ ] T0.7 First TLA+ specification of the order state machine (plan 26.5, invention 19).
 - [ ] T0.8 Security master, trading calendar and corporate actions (engine E1; plan 21.1, week 2).

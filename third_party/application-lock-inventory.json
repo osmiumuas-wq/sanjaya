@@ -1,0 +1,2098 @@
+{
+  "schema_version": 1,
+  "review_date": "2026-12-05",
+  "scope": "All registry packages in uv.lock; includes platform-specific branches and development groups. Declarations only; bundled notices and transitive licence compatibility are not certified.",
+  "lock_sha256": "d76d8566e723486559d4380d3a824ce27083be6f6a389ab94a356b345f031929",
+  "packages": [
+    {
+      "name": "alembic",
+      "version": "1.20.1",
+      "metadata_url": "https://pypi.org/pypi/alembic/1.20.1/json",
+      "metadata_response_sha256": "3a4e18ae6ae5789f76d3ff518b40dae5fbaf4b3bef8e0b5318a9ea6c19de47ef",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "SQLAlchemy>=2.0",
+        "Mako",
+        "typing-extensions>=4.12",
+        "tomli; python_version < \"3.11\"",
+        "tzdata; extra == \"tz\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "mako"
+        },
+        {
+          "name": "sqlalchemy"
+        },
+        {
+          "name": "typing-extensions"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "metadata_url": "https://pypi.org/pypi/annotated-types/0.8.0/json",
+      "metadata_response_sha256": "a6e8e5b10c8fd2f596bba53e015cd37f6279fb5cec26ce0c5e9968625be4fefa",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "antlr4-python3-runtime",
+      "version": "4.13.2",
+      "metadata_url": "https://pypi.org/pypi/antlr4-python3-runtime/4.13.2/json",
+      "metadata_response_sha256": "c36790d3d513862109de3fc285c50f0c26693871bedb52bae707754d37dfba42",
+      "license_expression": null,
+      "license_declaration": "BSD",
+      "license_classifiers": [],
+      "requires_dist": [
+        "typing; python_version < \"3.5\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "anyio",
+      "version": "4.16.0",
+      "metadata_url": "https://pypi.org/pypi/anyio/4.16.0/json",
+      "metadata_response_sha256": "0ea1314e4706d64fe828b76006f7c790b193979f9fb18c6ce416939a89fca1ff",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "exceptiongroup>=1.0.2; python_version < \"3.11\"",
+        "idna>=2.8",
+        "typing_extensions>=4.16.0; python_version < \"3.15\"",
+        "trio>=0.32.0; extra == \"trio\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "idna"
+        },
+        {
+          "name": "typing-extensions",
+          "marker": "python_full_version < '3.15'"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "backoff",
+      "version": "2.2.1",
+      "metadata_url": "https://pypi.org/pypi/backoff/2.2.1/json",
+      "metadata_response_sha256": "2d7a7c88c04bc320385c05bbec6b7f99b7e91a7ef690a7bdee2e61fd2ba06489",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "certifi",
+      "version": "2026.11.20",
+      "metadata_url": "https://pypi.org/pypi/certifi/2026.11.20/json",
+      "metadata_response_sha256": "6959a4fa5a31855d093cdd90f5724ea5403dbdcec1402b4b4f00a6825dfdd5f7",
+      "license_expression": null,
+      "license_declaration": "MPL-2.0",
+      "license_classifiers": [
+        "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "charset-normalizer",
+      "version": "3.5.3",
+      "metadata_url": "https://pypi.org/pypi/charset-normalizer/3.5.3/json",
+      "metadata_response_sha256": "d21167f429cd9fe4d65ee4cec6da2c12c46d827d6856d57e55957be0ee1a9fa8",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "click",
+      "version": "8.5.1",
+      "metadata_url": "https://pypi.org/pypi/click/8.5.1/json",
+      "metadata_response_sha256": "d6ec5ff9b41fc09d046eb431973dae2eec594dba3a853d03f369c4e3b2fde9b6",
+      "license_expression": "BSD-3-Clause",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "colorama",
+      "version": "0.4.6",
+      "metadata_url": "https://pypi.org/pypi/colorama/0.4.6/json",
+      "metadata_response_sha256": "43fb351344384a44c2b7d7fff1c63496b89ac830aea714301525c1f3718addd1",
+      "license_expression": null,
+      "license_declaration": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "coloredlogs",
+      "version": "14.0",
+      "metadata_url": "https://pypi.org/pypi/coloredlogs/14.0/json",
+      "metadata_response_sha256": "2bc1694d66f01b1406f3b37903e39a44a8c95ed12328457f89126d31a94c9ead",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [
+        "humanfriendly (>=7.1)",
+        "capturer (>=2.4) ; extra == 'cron'"
+      ],
+      "locked_dependencies": [
+        {
+          "name": "humanfriendly"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "dagster",
+      "version": "1.13.32",
+      "metadata_url": "https://pypi.org/pypi/dagster/1.13.32/json",
+      "metadata_response_sha256": "7bf147948cd69a315f7f6449a20123b23e9640ee9241900d3a266e9c8d1e3608",
+      "license_expression": "Apache-2.0",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "alembic!=1.11.0,!=1.6.3,!=1.7.0,>=1.2.1",
+        "antlr4-python3-runtime<4.14",
+        "click<9.0,>=5.0",
+        "coloredlogs<=14.0,>=6.1",
+        "dagster-pipes==1.13.32",
+        "dagster-shared==1.13.32",
+        "docstring-parser",
+        "filelock",
+        "grpcio-health-checking!=1.82.0,>=1.44.0; python_version < \"3.13\"",
+        "grpcio-health-checking!=1.82.0,>=1.66.2; python_version >= \"3.13\"",
+        "grpcio>=1.44.0; python_version < \"3.13\"",
+        "grpcio>=1.66.2; python_version >= \"3.13\"",
+        "jinja2",
+        "protobuf<8,>=4",
+        "psutil>=1.0; platform_system == \"Windows\"",
+        "python-dotenv",
+        "pytz",
+        "pywin32!=226; platform_system == \"Windows\"",
+        "requests",
+        "rich",
+        "six",
+        "sqlalchemy<3,>=1.0",
+        "structlog",
+        "tabulate",
+        "tomli<3",
+        "toposort>=1.0",
+        "tqdm<5",
+        "tzdata",
+        "universal-pathlib; python_version < \"3.12\"",
+        "universal-pathlib>=0.2.0; python_version >= \"3.12\"",
+        "watchdog<7,>=0.8.3",
+        "docker; extra == \"docker\"",
+        "mypy==1.8.0; extra == \"mypy\"",
+        "pandas-stubs; extra == \"pyright\"",
+        "pyright==1.1.389; extra == \"pyright\"",
+        "types-backports; extra == \"pyright\"",
+        "types-certifi; extra == \"pyright\"",
+        "types-chardet; extra == \"pyright\"",
+        "types-cryptography; extra == \"pyright\"",
+        "types-mock; extra == \"pyright\"",
+        "types-paramiko; extra == \"pyright\"",
+        "types-pyopenssl; extra == \"pyright\"",
+        "types-python-dateutil~=2.9.0.20240316; extra == \"pyright\"",
+        "types-pytz; extra == \"pyright\"",
+        "types-pyyaml; extra == \"pyright\"",
+        "types-requests; extra == \"pyright\"",
+        "types-simplejson; extra == \"pyright\"",
+        "types-six; extra == \"pyright\"",
+        "types-tabulate; extra == \"pyright\"",
+        "types-toml; extra == \"pyright\"",
+        "types-tzlocal; extra == \"pyright\"",
+        "ruff==0.17.6; extra == \"ruff\"",
+        "docker; extra == \"test\"",
+        "grpcio-tools>=1.44.0; python_version < \"3.13\" and extra == \"test\"",
+        "grpcio-tools>=1.66.2; python_version >= \"3.13\" and extra == \"test\"",
+        "morefs[asynclocal]; extra == \"test\"",
+        "mypy-protobuf; extra == \"test\"",
+        "objgraph; extra == \"test\"",
+        "psutil; extra == \"test\"",
+        "pytest-asyncio; extra == \"test\"",
+        "pytest-cov==5.0.0; extra == \"test\"",
+        "pytest-mock==3.14.0; extra == \"test\"",
+        "pytest-rerunfailures; extra == \"test\"",
+        "pytest-split; extra == \"test\"",
+        "pytest-timeout; extra == \"test\"",
+        "pytest-xdist==3.6.1; extra == \"test\"",
+        "pytest>=8; extra == \"test\"",
+        "rapidfuzz; extra == \"test\"",
+        "responses<=0.23.1; extra == \"test\"",
+        "ruff==0.17.6; extra == \"test\"",
+        "syrupy>=4.0.0; extra == \"test\"",
+        "tox-uv>=1.16; extra == \"test\"",
+        "tox>=4.22; extra == \"test\"",
+        "duckdb; extra == \"test-components\"",
+        "jsonschema; extra == \"test-components\"",
+        "pandas<3.0.0; extra == \"test-components\"",
+        "tomlkit; extra == \"test-components\"",
+        "boto3-stubs[essential]; extra == \"ty\"",
+        "pandas-stubs; extra == \"ty\"",
+        "ty==0.0.91; extra == \"ty\"",
+        "types-backports; extra == \"ty\"",
+        "types-certifi; extra == \"ty\"",
+        "types-chardet; extra == \"ty\"",
+        "types-cryptography; extra == \"ty\"",
+        "types-freezegun; extra == \"ty\"",
+        "types-mock; extra == \"ty\"",
+        "types-paramiko; extra == \"ty\"",
+        "types-protobuf; extra == \"ty\"",
+        "types-pyopenssl; extra == \"ty\"",
+        "types-python-dateutil~=2.9.0.20240316; extra == \"ty\"",
+        "types-pytz; extra == \"ty\"",
+        "types-pyyaml; extra == \"ty\"",
+        "types-redis; extra == \"ty\"",
+        "types-requests; extra == \"ty\"",
+        "types-simplejson; extra == \"ty\"",
+        "types-six; extra == \"ty\"",
+        "types-tabulate; extra == \"ty\"",
+        "types-toml; extra == \"ty\"",
+        "types-tzlocal; extra == \"ty\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "alembic"
+        },
+        {
+          "name": "antlr4-python3-runtime"
+        },
+        {
+          "name": "click"
+        },
+        {
+          "name": "coloredlogs"
+        },
+        {
+          "name": "dagster-pipes"
+        },
+        {
+          "name": "dagster-shared"
+        },
+        {
+          "name": "docstring-parser"
+        },
+        {
+          "name": "filelock"
+        },
+        {
+          "name": "grpcio"
+        },
+        {
+          "name": "grpcio-health-checking"
+        },
+        {
+          "name": "jinja2"
+        },
+        {
+          "name": "protobuf"
+        },
+        {
+          "name": "psutil",
+          "marker": "sys_platform == 'win32'"
+        },
+        {
+          "name": "python-dotenv"
+        },
+        {
+          "name": "pytz"
+        },
+        {
+          "name": "pywin32",
+          "marker": "sys_platform == 'win32'"
+        },
+        {
+          "name": "requests"
+        },
+        {
+          "name": "rich"
+        },
+        {
+          "name": "six"
+        },
+        {
+          "name": "sqlalchemy"
+        },
+        {
+          "name": "structlog"
+        },
+        {
+          "name": "tabulate"
+        },
+        {
+          "name": "tomli"
+        },
+        {
+          "name": "toposort"
+        },
+        {
+          "name": "tqdm"
+        },
+        {
+          "name": "tzdata"
+        },
+        {
+          "name": "universal-pathlib"
+        },
+        {
+          "name": "watchdog"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "dagster-graphql",
+      "version": "1.13.32",
+      "metadata_url": "https://pypi.org/pypi/dagster-graphql/1.13.32/json",
+      "metadata_response_sha256": "406ba51c45ea1362dc244a27bd6bfd3f7cf38161beb8633df75b7221dcf887b4",
+      "license_expression": "Apache-2.0",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "dagster==1.13.32",
+        "gql[requests]<5,>=3",
+        "graphene<4,>=3",
+        "requests",
+        "starlette"
+      ],
+      "locked_dependencies": [
+        {
+          "name": "dagster"
+        },
+        {
+          "name": "gql",
+          "extra": [
+            "requests"
+          ]
+        },
+        {
+          "name": "graphene"
+        },
+        {
+          "name": "requests"
+        },
+        {
+          "name": "starlette"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "dagster-pipes",
+      "version": "1.13.32",
+      "metadata_url": "https://pypi.org/pypi/dagster-pipes/1.13.32/json",
+      "metadata_response_sha256": "f41baddf995fca736d9dc643786d7ec8610a90e2bbd82850f950df7d59c77628",
+      "license_expression": "Apache-2.0",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "google-cloud-storage; extra == \"stubs\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "dagster-postgres",
+      "version": "0.29.32",
+      "metadata_url": "https://pypi.org/pypi/dagster-postgres/0.29.32/json",
+      "metadata_response_sha256": "ce895c9e85a4e61f5f646a599b81c5e8caca723056a716de0936780400543e92",
+      "license_expression": "Apache-2.0",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "dagster==1.13.32",
+        "psycopg2-binary",
+        "boto3>=1.26.0; extra == \"aws\"",
+        "azure-identity>=1.12.0; extra == \"azure\"",
+        "google-auth>=2.0.0; extra == \"gcp\"",
+        "azure-identity>=1.12.0; extra == \"wif\"",
+        "boto3>=1.26.0; extra == \"wif\"",
+        "google-auth>=2.0.0; extra == \"wif\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "dagster"
+        },
+        {
+          "name": "psycopg2-binary"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "dagster-shared",
+      "version": "1.13.32",
+      "metadata_url": "https://pypi.org/pypi/dagster-shared/1.13.32/json",
+      "metadata_response_sha256": "780f14a4e565d8c2840cd578fbaa3cd32fba2a92d41180d4d2baad4653e1ce8c",
+      "license_expression": "Apache-2.0",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "packaging>=20.9",
+        "platformdirs",
+        "pydantic<3.0.0,>=2",
+        "pyyaml>=5.1",
+        "tomlkit",
+        "typing-extensions<5,>=4.11.0"
+      ],
+      "locked_dependencies": [
+        {
+          "name": "packaging"
+        },
+        {
+          "name": "platformdirs"
+        },
+        {
+          "name": "pydantic"
+        },
+        {
+          "name": "pyyaml"
+        },
+        {
+          "name": "tomlkit"
+        },
+        {
+          "name": "typing-extensions"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "dagster-webserver",
+      "version": "1.13.32",
+      "metadata_url": "https://pypi.org/pypi/dagster-webserver/1.13.32/json",
+      "metadata_response_sha256": "021b3be73b547560ddbab38194ecd4d6ebc0f9375da8dce1c5eac4fffb25c3bc",
+      "license_expression": "Apache-2.0",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "click<9.0,>=7.0",
+        "dagster-graphql==1.13.32",
+        "dagster==1.13.32",
+        "starlette!=0.36.0",
+        "uvicorn[standard]",
+        "nbconvert; extra == \"notebook\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "click"
+        },
+        {
+          "name": "dagster"
+        },
+        {
+          "name": "dagster-graphql"
+        },
+        {
+          "name": "starlette"
+        },
+        {
+          "name": "uvicorn",
+          "extra": [
+            "standard"
+          ]
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "docstring-parser",
+      "version": "0.18.0",
+      "metadata_url": "https://pypi.org/pypi/docstring-parser/0.18.0/json",
+      "metadata_response_sha256": "9e282eea92f477e73addd5f62efdc523ea9b6c0cc74b3e967334b6b2c4caec7e",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [
+        "pre-commit>=2.16.0; python_version >= \"3.9\" and extra == \"dev\"",
+        "pydoctor>=25.4.0; extra == \"dev\"",
+        "pytest; extra == \"dev\"",
+        "pydoctor>=25.4.0; extra == \"docs\"",
+        "pytest; extra == \"test\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "filelock",
+      "version": "4.3.3",
+      "metadata_url": "https://pypi.org/pypi/filelock/4.3.3/json",
+      "metadata_response_sha256": "030b347b03563b041fa405ca3e7205a78e1ff319cbd02f76a5ae9ef8c524a752",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "fsspec",
+      "version": "2026.9.0",
+      "metadata_url": "https://pypi.org/pypi/fsspec/2026.9.0/json",
+      "metadata_response_sha256": "4a93a853911936a59262f3ccc1a36a42cfbff106beec53d6e247d00f7a3aa1e9",
+      "license_expression": "BSD-3-Clause",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "adlfs; extra == \"abfs\"",
+        "adlfs; extra == \"adl\"",
+        "pyarrow>=1; extra == \"arrow\"",
+        "dask; extra == \"dask\"",
+        "distributed; extra == \"dask\"",
+        "pre-commit; extra == \"dev\"",
+        "ruff>=0.5; extra == \"dev\"",
+        "numpydoc; extra == \"doc\"",
+        "sphinx; extra == \"doc\"",
+        "sphinx-design; extra == \"doc\"",
+        "sphinx-rtd-theme; extra == \"doc\"",
+        "yarl; extra == \"doc\"",
+        "dropbox; extra == \"dropbox\"",
+        "dropboxdrivefs; extra == \"dropbox\"",
+        "requests; extra == \"dropbox\"",
+        "adlfs; extra == \"full\"",
+        "aiohttp!=4.0.0a0,!=4.0.0a1; extra == \"full\"",
+        "dask; extra == \"full\"",
+        "distributed; extra == \"full\"",
+        "dropbox; extra == \"full\"",
+        "dropboxdrivefs; extra == \"full\"",
+        "fusepy; extra == \"full\"",
+        "gcsfs>=2026.4.0; extra == \"full\"",
+        "libarchive-c; extra == \"full\"",
+        "ocifs; extra == \"full\"",
+        "panel; extra == \"full\"",
+        "paramiko; extra == \"full\"",
+        "pyarrow>=1; extra == \"full\"",
+        "pygit2; extra == \"full\"",
+        "requests; extra == \"full\"",
+        "s3fs>=2026.6.0; extra == \"full\"",
+        "smbprotocol; extra == \"full\"",
+        "tqdm; extra == \"full\"",
+        "fusepy; extra == \"fuse\"",
+        "gcsfs>=2026.4.0; extra == \"gcs\"",
+        "pygit2; extra == \"git\"",
+        "requests; extra == \"github\"",
+        "gcsfs>=2026.4.0; extra == \"gs\"",
+        "panel; extra == \"gui\"",
+        "pyarrow>=1; extra == \"hdfs\"",
+        "aiohttp!=4.0.0a0,!=4.0.0a1; extra == \"http\"",
+        "libarchive-c; extra == \"libarchive\"",
+        "ocifs; extra == \"oci\"",
+        "s3fs>=2026.6.0; extra == \"s3\"",
+        "paramiko; extra == \"sftp\"",
+        "smbprotocol; extra == \"smb\"",
+        "paramiko; extra == \"ssh\"",
+        "aiohttp!=4.0.0a0,!=4.0.0a1; extra == \"test\"",
+        "numpy; extra == \"test\"",
+        "pytest; extra == \"test\"",
+        "pytest-asyncio!=0.22.0; extra == \"test\"",
+        "pytest-benchmark; extra == \"test\"",
+        "pytest-cov; extra == \"test\"",
+        "pytest-mock; extra == \"test\"",
+        "pytest-recording; extra == \"test\"",
+        "pytest-rerunfailures; extra == \"test\"",
+        "requests; extra == \"test\"",
+        "aiobotocore<3.0.0,>=2.5.4; extra == \"test-downstream\"",
+        "dask[dataframe,test]; extra == \"test-downstream\"",
+        "moto[server]<5,>4; extra == \"test-downstream\"",
+        "pytest-timeout; extra == \"test-downstream\"",
+        "xarray; extra == \"test-downstream\"",
+        "zarr; extra == \"test-downstream\"",
+        "adlfs; extra == \"test-full\"",
+        "aiohttp!=4.0.0a0,!=4.0.0a1; extra == \"test-full\"",
+        "backports-zstd; python_version < \"3.14\" and extra == \"test-full\"",
+        "cloudpickle; extra == \"test-full\"",
+        "dask; extra == \"test-full\"",
+        "distributed; extra == \"test-full\"",
+        "dropbox; extra == \"test-full\"",
+        "dropboxdrivefs; extra == \"test-full\"",
+        "fastparquet; extra == \"test-full\"",
+        "fusepy; extra == \"test-full\"",
+        "gcsfs>=2026.4.0; extra == \"test-full\"",
+        "jinja2; extra == \"test-full\"",
+        "kerchunk; extra == \"test-full\"",
+        "libarchive-c; extra == \"test-full\"",
+        "lz4; extra == \"test-full\"",
+        "notebook; extra == \"test-full\"",
+        "numpy; extra == \"test-full\"",
+        "ocifs; extra == \"test-full\"",
+        "pandas<3.0.0; extra == \"test-full\"",
+        "panel; extra == \"test-full\"",
+        "paramiko; extra == \"test-full\"",
+        "pyarrow>=1; extra == \"test-full\"",
+        "pyftpdlib; extra == \"test-full\"",
+        "pygit2; extra == \"test-full\"",
+        "pytest; extra == \"test-full\"",
+        "pytest-asyncio!=0.22.0; extra == \"test-full\"",
+        "pytest-benchmark; extra == \"test-full\"",
+        "pytest-cov; extra == \"test-full\"",
+        "pytest-mock; extra == \"test-full\"",
+        "pytest-recording; extra == \"test-full\"",
+        "pytest-rerunfailures; extra == \"test-full\"",
+        "python-snappy; extra == \"test-full\"",
+        "requests; extra == \"test-full\"",
+        "s3fs>=2026.6.0; extra == \"test-full\"",
+        "smbprotocol; extra == \"test-full\"",
+        "tqdm; extra == \"test-full\"",
+        "urllib3; extra == \"test-full\"",
+        "zarr<3.2.0; extra == \"test-full\"",
+        "zstandard; python_version < \"3.14\" and extra == \"test-full\"",
+        "tqdm; extra == \"tqdm\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "gql",
+      "version": "4.0.0",
+      "metadata_url": "https://pypi.org/pypi/gql/4.0.0/json",
+      "metadata_response_sha256": "7cfa0132f4b8fd3ba9a9158bc862519bc317595d6733d28f424bdfc92448f705",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [],
+      "requires_dist": [
+        "graphql-core<3.3,>=3.2",
+        "yarl<2.0,>=1.6",
+        "backoff<3.0,>=1.11.1",
+        "anyio<5,>=3.0",
+        "aiohttp<4,>=3.11.2; extra == \"all\"",
+        "requests<3,>=2.26; extra == \"all\"",
+        "requests_toolbelt<2,>=1.0.0; extra == \"all\"",
+        "httpx<1,>=0.27.0; extra == \"all\"",
+        "websockets<16,>=14.2; extra == \"all\"",
+        "botocore<2,>=1.21; extra == \"all\"",
+        "aiofiles; extra == \"all\"",
+        "aiohttp<4,>=3.11.2; extra == \"test\"",
+        "requests<3,>=2.26; extra == \"test\"",
+        "requests_toolbelt<2,>=1.0.0; extra == \"test\"",
+        "httpx<1,>=0.27.0; extra == \"test\"",
+        "websockets<16,>=14.2; extra == \"test\"",
+        "botocore<2,>=1.21; extra == \"test\"",
+        "aiofiles; extra == \"test\"",
+        "parse==1.20.2; extra == \"test\"",
+        "pytest==8.3.4; extra == \"test\"",
+        "pytest-asyncio==0.25.3; extra == \"test\"",
+        "pytest-console-scripts==1.4.1; extra == \"test\"",
+        "pytest-cov==6.0.0; extra == \"test\"",
+        "vcrpy==7.0.0; extra == \"test\"",
+        "aiofiles; extra == \"test\"",
+        "parse==1.20.2; extra == \"test-no-transport\"",
+        "pytest==8.3.4; extra == \"test-no-transport\"",
+        "pytest-asyncio==0.25.3; extra == \"test-no-transport\"",
+        "pytest-console-scripts==1.4.1; extra == \"test-no-transport\"",
+        "pytest-cov==6.0.0; extra == \"test-no-transport\"",
+        "vcrpy==7.0.0; extra == \"test-no-transport\"",
+        "aiofiles; extra == \"test-no-transport\"",
+        "aiohttp<4,>=3.11.2; extra == \"dev\"",
+        "requests<3,>=2.26; extra == \"dev\"",
+        "requests_toolbelt<2,>=1.0.0; extra == \"dev\"",
+        "httpx<1,>=0.27.0; extra == \"dev\"",
+        "websockets<16,>=14.2; extra == \"dev\"",
+        "botocore<2,>=1.21; extra == \"dev\"",
+        "aiofiles; extra == \"dev\"",
+        "black==25.1.0; extra == \"dev\"",
+        "check-manifest<1,>=0.42; extra == \"dev\"",
+        "flake8==7.1.2; extra == \"dev\"",
+        "isort==6.0.1; extra == \"dev\"",
+        "mypy==1.15; extra == \"dev\"",
+        "sphinx<8,>=7.0.0; python_version <= \"3.9\" and extra == \"dev\"",
+        "sphinx<9,>=8.1.0; python_version > \"3.9\" and extra == \"dev\"",
+        "sphinx_rtd_theme<4,>=3.0.2; extra == \"dev\"",
+        "sphinx-argparse==0.5.2; extra == \"dev\"",
+        "types-aiofiles; extra == \"dev\"",
+        "types-requests; extra == \"dev\"",
+        "parse==1.20.2; extra == \"dev\"",
+        "pytest==8.3.4; extra == \"dev\"",
+        "pytest-asyncio==0.25.3; extra == \"dev\"",
+        "pytest-console-scripts==1.4.1; extra == \"dev\"",
+        "pytest-cov==6.0.0; extra == \"dev\"",
+        "vcrpy==7.0.0; extra == \"dev\"",
+        "aiofiles; extra == \"dev\"",
+        "aiohttp<4,>=3.11.2; extra == \"aiohttp\"",
+        "requests<3,>=2.26; extra == \"requests\"",
+        "requests_toolbelt<2,>=1.0.0; extra == \"requests\"",
+        "httpx<1,>=0.27.0; extra == \"httpx\"",
+        "websockets<16,>=14.2; extra == \"websockets\"",
+        "botocore<2,>=1.21; extra == \"botocore\"",
+        "aiofiles; extra == \"aiofiles\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "anyio"
+        },
+        {
+          "name": "backoff"
+        },
+        {
+          "name": "graphql-core"
+        },
+        {
+          "name": "yarl"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "graphene",
+      "version": "3.4.3",
+      "metadata_url": "https://pypi.org/pypi/graphene/3.4.3/json",
+      "metadata_response_sha256": "8a3e19f616b10e876cf7aa19c35dc1c788a32af02e339297a69d68450575edc3",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [],
+      "requires_dist": [
+        "graphql-core<3.3,>=3.1",
+        "graphql-relay<3.3,>=3.1",
+        "python-dateutil<3,>=2.7.0",
+        "typing-extensions<5,>=4.7.1",
+        "ruff==0.5.0; extra == \"dev\"",
+        "types-python-dateutil<3,>=2.8.1; extra == \"dev\"",
+        "mypy<2,>=1.10; extra == \"dev\"",
+        "pytest<9,>=8; extra == \"dev\"",
+        "pytest-benchmark<5,>=4; extra == \"dev\"",
+        "pytest-cov<6,>=5; extra == \"dev\"",
+        "pytest-mock<4,>=3; extra == \"dev\"",
+        "pytest-asyncio<2,>=0.16; extra == \"dev\"",
+        "coveralls<5,>=3.3; extra == \"dev\"",
+        "pytest<9,>=8; extra == \"test\"",
+        "pytest-benchmark<5,>=4; extra == \"test\"",
+        "pytest-cov<6,>=5; extra == \"test\"",
+        "pytest-mock<4,>=3; extra == \"test\"",
+        "pytest-asyncio<2,>=0.16; extra == \"test\"",
+        "coveralls<5,>=3.3; extra == \"test\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "graphql-core"
+        },
+        {
+          "name": "graphql-relay"
+        },
+        {
+          "name": "python-dateutil"
+        },
+        {
+          "name": "typing-extensions"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "graphql-core",
+      "version": "3.2.14",
+      "metadata_url": "https://pypi.org/pypi/graphql-core/3.2.14/json",
+      "metadata_response_sha256": "e3b57d54dd18d0bbd45ffe712ef6ca4e043f88ee8cb13c65a6788038fc715756",
+      "license_expression": null,
+      "license_declaration": "MIT license",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [
+        "typing-extensions<5,>=4.7; python_version < \"3.10\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "graphql-relay",
+      "version": "3.2.0",
+      "metadata_url": "https://pypi.org/pypi/graphql-relay/3.2.0/json",
+      "metadata_response_sha256": "809bc92e3caba4464d419b7288ac86d9837149a3065d5e1f9509d48de551d53a",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [
+        "graphql-core (<3.3,>=3.2)",
+        "typing-extensions (<5,>=4.1) ; python_version < \"3.8\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "graphql-core"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "grpcio",
+      "version": "1.86.0",
+      "metadata_url": "https://pypi.org/pypi/grpcio/1.86.0/json",
+      "metadata_response_sha256": "2af3bff45b02f57b330761501ce41e22c34cf4073ad54fca9266b8c8fd0a41d9",
+      "license_expression": "Apache-2.0",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "typing-extensions~=4.12",
+        "grpcio-tools>=1.86.0; extra == \"protobuf\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "typing-extensions"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "grpcio-health-checking",
+      "version": "1.86.0",
+      "metadata_url": "https://pypi.org/pypi/grpcio-health-checking/1.86.0/json",
+      "metadata_response_sha256": "84910e400ed165c931f0de9e983f11fd80e263b8eba935c842b0cfc7427ec0b2",
+      "license_expression": "Apache-2.0",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "protobuf<8.0.0,>=7.35.1",
+        "grpcio>=1.86.0"
+      ],
+      "locked_dependencies": [
+        {
+          "name": "grpcio"
+        },
+        {
+          "name": "protobuf"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "h11",
+      "version": "0.16.0",
+      "metadata_url": "https://pypi.org/pypi/h11/0.16.0/json",
+      "metadata_response_sha256": "97f4efb9cc00826f0408076983adc1a1e48e8f2cabf403aaf250f724e081440d",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "httptools",
+      "version": "0.9.0",
+      "metadata_url": "https://pypi.org/pypi/httptools/0.9.0/json",
+      "metadata_response_sha256": "a003f6b4fa7a559cd12b39ab3ec53cb4a256631d6004d1b1a78271b7bc8ab03d",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "humanfriendly",
+      "version": "10.0",
+      "metadata_url": "https://pypi.org/pypi/humanfriendly/10.0/json",
+      "metadata_response_sha256": "665722712a34f81db0dabb0936cbb6e9754f925aa45b48f06aa4f3c12adec738",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [
+        "monotonic ; python_version == \"2.7\"",
+        "pyreadline ; sys_platform == \"win32\" and python_version<\"3.8\"",
+        "pyreadline3 ; sys_platform == \"win32\" and python_version>=\"3.8\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "pyreadline3",
+          "marker": "sys_platform == 'win32'"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "idna",
+      "version": "3.21",
+      "metadata_url": "https://pypi.org/pypi/idna/3.21/json",
+      "metadata_response_sha256": "99ac4bd84e6ed71f1f0e44c4155843432c1b4ecc85027afa3c49884363f712cd",
+      "license_expression": "BSD-3-Clause",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "ruff>=0.16.0; extra == \"all\"",
+        "mypy>=1.11.2; extra == \"all\"",
+        "ty>=0.0.37; extra == \"all\"",
+        "pytest>=8.3.2; extra == \"all\"",
+        "hypothesis>=6.141.1; extra == \"all\"",
+        "coverage>=7.10.0; extra == \"all\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "iniconfig",
+      "version": "2.3.1",
+      "metadata_url": "https://pypi.org/pypi/iniconfig/2.3.1/json",
+      "metadata_response_sha256": "ab4d5df71d2a4f01a0eb418d7809bb22dca3293991a369309f068c07c1471557",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "jinja2",
+      "version": "3.1.6",
+      "metadata_url": "https://pypi.org/pypi/jinja2/3.1.6/json",
+      "metadata_response_sha256": "1bc757d7065f3e67d3a49e72ebc731d0774055575732592eede9820c136329cc",
+      "license_expression": null,
+      "license_declaration": null,
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "requires_dist": [
+        "MarkupSafe>=2.0",
+        "Babel>=2.7; extra == \"i18n\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "markupsafe"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "mako",
+      "version": "1.4.3",
+      "metadata_url": "https://pypi.org/pypi/mako/1.4.3/json",
+      "metadata_response_sha256": "d8150ed85799eea2ec6e01c2386e3331c6a01e0caed32b0d6ff0749dec100aa7",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "MarkupSafe>=2.0",
+        "pytest; extra == \"testing\"",
+        "Babel; extra == \"babel\"",
+        "lingua>=4.16; extra == \"lingua\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "markupsafe"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "markdown-it-py",
+      "version": "4.3.0",
+      "metadata_url": "https://pypi.org/pypi/markdown-it-py/4.3.0/json",
+      "metadata_response_sha256": "a9ff25f0e776d677ab8f6e85d7db1f5b07fe64ca9da0dd809873d48f24b03e2f",
+      "license_expression": null,
+      "license_declaration": null,
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [
+        "mdurl~=0.1",
+        "psutil; extra == \"benchmarking\"",
+        "pytest; extra == \"benchmarking\"",
+        "pytest-benchmark; extra == \"benchmarking\"",
+        "markdown~=3.4; extra == \"compare\"",
+        "mistletoe~=1.0; extra == \"compare\"",
+        "mistune~=3.0; extra == \"compare\"",
+        "panflute~=2.3; extra == \"compare\"",
+        "markdown-it-pyrs; extra == \"compare\"",
+        "coverage; extra == \"coverage\"",
+        "pytest-cov; extra == \"coverage\"",
+        "linkify-it-py<3,>=1; extra == \"linkify\"",
+        "mdit-py-plugins>=0.5.0; extra == \"plugins\"",
+        "gprof2dot; extra == \"profiling\"",
+        "mdit-py-plugins>=0.5.0; extra == \"rtd\"",
+        "myst-parser; extra == \"rtd\"",
+        "pyyaml; extra == \"rtd\"",
+        "sphinx; extra == \"rtd\"",
+        "sphinx-copybutton; extra == \"rtd\"",
+        "sphinx-design; extra == \"rtd\"",
+        "sphinx-book-theme~=1.0; extra == \"rtd\"",
+        "jupyter_sphinx; extra == \"rtd\"",
+        "ipykernel; extra == \"rtd\"",
+        "flit_core<5,>=3.4; extra == \"testing\"",
+        "pytest; extra == \"testing\"",
+        "pytest-regressions; extra == \"testing\"",
+        "pytest-timeout; extra == \"testing\"",
+        "requests; extra == \"testing\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "mdurl"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "markupsafe",
+      "version": "3.0.4",
+      "metadata_url": "https://pypi.org/pypi/markupsafe/3.0.4/json",
+      "metadata_response_sha256": "85cd5bce3f85e67ab0b921be9c9ba144a7cc01a2d02b85ad65b1f8dabeac4c57",
+      "license_expression": "BSD-3-Clause",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "mdurl",
+      "version": "0.1.2",
+      "metadata_url": "https://pypi.org/pypi/mdurl/0.1.2/json",
+      "metadata_response_sha256": "c7baac0b363d92cf55f1f3a313f4bb0564bff27343e6a0a4e9d7ff03afc8a6c7",
+      "license_expression": null,
+      "license_declaration": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "multidict",
+      "version": "7.2.1",
+      "metadata_url": "https://pypi.org/pypi/multidict/7.2.1/json",
+      "metadata_response_sha256": "49fb04bf7bdb872b9fffc930a3e5e5f1a34c2fc35f7304815fadf3f167467a4d",
+      "license_expression": "Apache-2.0",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "nodeenv",
+      "version": "1.12.0",
+      "metadata_url": "https://pypi.org/pypi/nodeenv/1.12.0/json",
+      "metadata_response_sha256": "8d869b95ada17e9634f7841a39237c6f83faf9968bba2efaa8f1d62efb943c2b",
+      "license_expression": null,
+      "license_declaration": "BSD",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "requires_dist": [
+        "certifi; extra == \"certifi\"",
+        "shtab>=1.11; extra == \"completion\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "packaging",
+      "version": "26.4",
+      "metadata_url": "https://pypi.org/pypi/packaging/26.4/json",
+      "metadata_response_sha256": "43555127cd40135ada16366b068cce77e01f3837e4c26113ca553b3847fad4a1",
+      "license_expression": "Apache-2.0 OR BSD-2-Clause",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "pathlib-abc",
+      "version": "0.5.2",
+      "metadata_url": "https://pypi.org/pypi/pathlib-abc/0.5.2/json",
+      "metadata_response_sha256": "162d9197f6747473e12816a20e14e73ac98fb9a90ad35a87212c800f72efcd7b",
+      "license_expression": null,
+      "license_declaration": "1. This LICENSE AGREEMENT is between the Python Software Foundation\n        (\"PSF\"), and the Individual or Organization (\"Licensee\") accessing and\n        otherwise using this software (\"Python\") in source or binary form and\n        its associated documentation.\n        \n        2. Subject to the terms and conditions of this License Agreement, PSF hereby\n        grants Licensee a nonexclusive, royalty-free, world-wide license to reproduce,\n        analyze, test, perform and/or display publicly, prepare derivative works,\n        distribute, and otherwise use Python alone or in any derivative version,\n        provided, however, that PSF's License Agreement and PSF's notice of copyright,\n        i.e., \"Copyright (c) 2001-2024 Python Software Foundation; All Rights Reserved\"\n        are retained in Python alone or in any derivative version prepared by Licensee.\n        \n        3. In the event Licensee prepares a derivative work that is based on\n        or incorporates Python or any part thereof, and wants to make\n        the derivative work available to others as provided herein, then\n        Licensee hereby agrees to include in any such work a brief summary of\n        the changes made to Python.\n        \n        4. PSF is making Python available to Licensee on an \"AS IS\"\n        basis.  PSF MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR\n        IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PSF MAKES NO AND\n        DISCLAIMS ANY REPRESENTATION OR WARRANTY OF MERCHANTABILITY OR FITNESS\n        FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF PYTHON WILL NOT\n        INFRINGE ANY THIRD PARTY RIGHTS.\n        \n        5. PSF SHALL NOT BE LIABLE TO LICENSEE OR ANY OTHER USERS OF PYTHON\n        FOR ANY INCIDENTAL, SPECIAL, OR CONSEQUENTIAL DAMAGES OR LOSS AS\n        A RESULT OF MODIFYING, DISTRIBUTING, OR OTHERWISE USING PYTHON,\n        OR ANY DERIVATIVE THEREOF, EVEN IF ADVISED OF THE POSSIBILITY THEREOF.\n        \n        6. This License Agreement will automatically terminate upon a material\n        breach of its terms and conditions.\n        \n        7. Nothing in this License Agreement shall be deemed to create any\n        relationship of agency, partnership, or joint venture between PSF and\n        Licensee.  This License Agreement does not grant permission to use PSF\n        trademarks or trade name in a trademark sense to endorse or promote\n        products or services of Licensee, or any third party.\n        \n        8. By copying, installing or otherwise using Python, Licensee\n        agrees to be bound by the terms and conditions of this License\n        Agreement.\n        ",
+      "license_classifiers": [
+        "License :: OSI Approved :: Python Software Foundation License"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "platformdirs",
+      "version": "4.14.9",
+      "metadata_url": "https://pypi.org/pypi/platformdirs/4.14.9/json",
+      "metadata_response_sha256": "ae018ed0c34ec03a7fe61ed71f324b7931bf4b2fc866e8e8a32b89e14d4eb280",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "pluggy",
+      "version": "1.7.0",
+      "metadata_url": "https://pypi.org/pypi/pluggy/1.7.0/json",
+      "metadata_response_sha256": "9e8f441bba8382eabf6febf386a5b9610cfe0c16b60b96e7b4b1831bd6d96361",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "propcache",
+      "version": "0.5.4",
+      "metadata_url": "https://pypi.org/pypi/propcache/0.5.4/json",
+      "metadata_response_sha256": "253a90067f5c44ffec37f3f1081934c91fb60edda0dc1e9bdf805edc8cecf693",
+      "license_expression": null,
+      "license_declaration": "Apache-2.0",
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "protobuf",
+      "version": "7.36.2",
+      "metadata_url": "https://pypi.org/pypi/protobuf/7.36.2/json",
+      "metadata_response_sha256": "38d5c8ef9f0bc79403979baa746281979abdebeeb72fc180194731d71e3d87a4",
+      "license_expression": null,
+      "license_declaration": "3-Clause BSD License",
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "psutil",
+      "version": "7.2.2",
+      "metadata_url": "https://pypi.org/pypi/psutil/7.2.2/json",
+      "metadata_response_sha256": "84f9d2597c3c15fe19d1ce069bfdbf25951dc423dc51d67c3979468c029b6415",
+      "license_expression": null,
+      "license_declaration": "BSD-3-Clause",
+      "license_classifiers": [],
+      "requires_dist": [
+        "psleak; extra == \"dev\"",
+        "pytest; extra == \"dev\"",
+        "pytest-instafail; extra == \"dev\"",
+        "pytest-xdist; extra == \"dev\"",
+        "setuptools; extra == \"dev\"",
+        "pywin32; (os_name == \"nt\" and implementation_name != \"pypy\") and extra == \"dev\"",
+        "wheel; (os_name == \"nt\" and implementation_name != \"pypy\") and extra == \"dev\"",
+        "wmi; (os_name == \"nt\" and implementation_name != \"pypy\") and extra == \"dev\"",
+        "abi3audit; extra == \"dev\"",
+        "black; extra == \"dev\"",
+        "check-manifest; extra == \"dev\"",
+        "coverage; extra == \"dev\"",
+        "packaging; extra == \"dev\"",
+        "pylint; extra == \"dev\"",
+        "pyperf; extra == \"dev\"",
+        "pypinfo; extra == \"dev\"",
+        "pytest-cov; extra == \"dev\"",
+        "requests; extra == \"dev\"",
+        "rstcheck; extra == \"dev\"",
+        "ruff; extra == \"dev\"",
+        "sphinx; extra == \"dev\"",
+        "sphinx_rtd_theme; extra == \"dev\"",
+        "toml-sort; extra == \"dev\"",
+        "twine; extra == \"dev\"",
+        "validate-pyproject[all]; extra == \"dev\"",
+        "virtualenv; extra == \"dev\"",
+        "vulture; extra == \"dev\"",
+        "wheel; extra == \"dev\"",
+        "colorama; os_name == \"nt\" and extra == \"dev\"",
+        "pyreadline3; os_name == \"nt\" and extra == \"dev\"",
+        "psleak; extra == \"test\"",
+        "pytest; extra == \"test\"",
+        "pytest-instafail; extra == \"test\"",
+        "pytest-xdist; extra == \"test\"",
+        "setuptools; extra == \"test\"",
+        "pywin32; (os_name == \"nt\" and implementation_name != \"pypy\") and extra == \"test\"",
+        "wheel; (os_name == \"nt\" and implementation_name != \"pypy\") and extra == \"test\"",
+        "wmi; (os_name == \"nt\" and implementation_name != \"pypy\") and extra == \"test\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "psycopg",
+      "version": "3.3.9",
+      "metadata_url": "https://pypi.org/pypi/psycopg/3.3.9/json",
+      "metadata_response_sha256": "1f12c5d78952e3d48740ce71a57a600b4a35c19d4820dc3f38f744a5524472ca",
+      "license_expression": "LGPL-3.0-only",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "typing-extensions>=4.6; python_version < \"3.13\"",
+        "tzdata; sys_platform == \"win32\"",
+        "psycopg-c==3.3.9; implementation_name != \"pypy\" and extra == \"c\"",
+        "psycopg-binary==3.3.9; implementation_name != \"pypy\" and extra == \"binary\"",
+        "psycopg-pool; extra == \"pool\"",
+        "anyio>=4.0; extra == \"test\"",
+        "mypy>=2.1.0; implementation_name != \"pypy\" and extra == \"test\"",
+        "pproxy>=2.7; extra == \"test\"",
+        "pytest>=6.2.5; extra == \"test\"",
+        "pytest-cov>=3.0; extra == \"test\"",
+        "pytest-randomly>=3.5; extra == \"test\"",
+        "ast-comments>=1.1.2; extra == \"dev\"",
+        "black>=26.1.0; extra == \"dev\"",
+        "codespell>=2.2; extra == \"dev\"",
+        "cython-lint>=0.21; extra == \"dev\"",
+        "dnspython>=2.1; extra == \"dev\"",
+        "flake8>=4.0; extra == \"dev\"",
+        "isort[colors]>=6.0; extra == \"dev\"",
+        "isort-psycopg>=0.0.3; extra == \"dev\"",
+        "mypy>=2.1.0; extra == \"dev\"",
+        "pre-commit>=4.0.1; extra == \"dev\"",
+        "types-setuptools>=57.4; extra == \"dev\"",
+        "types-shapely>=2.0; extra == \"dev\"",
+        "wheel>=0.37; extra == \"dev\"",
+        "Sphinx>=9.1; extra == \"docs\"",
+        "furo==2025.12.19; extra == \"docs\"",
+        "sphinx-autobuild>=2025.8.25; extra == \"docs\"",
+        "sphinx-autodoc-typehints>=3.10.2; extra == \"docs\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "typing-extensions",
+          "marker": "python_full_version < '3.13'"
+        },
+        {
+          "name": "tzdata",
+          "marker": "sys_platform == 'win32'"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "psycopg-binary",
+      "version": "3.3.9",
+      "metadata_url": "https://pypi.org/pypi/psycopg-binary/3.3.9/json",
+      "metadata_response_sha256": "2bf13ba4fc03aedf792b04bd85c3778770328a9bdad3704241077b40269430f1",
+      "license_expression": "LGPL-3.0-only",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "psycopg2-binary",
+      "version": "2.9.13",
+      "metadata_url": "https://pypi.org/pypi/psycopg2-binary/2.9.13/json",
+      "metadata_response_sha256": "b9958ba60611188dd203cc7f00286dd39a592fe71f3c89e44a64b6a204cfb069",
+      "license_expression": null,
+      "license_declaration": "LGPL with exceptions",
+      "license_classifiers": [
+        "License :: OSI Approved :: GNU Library or Lesser General Public License (LGPL)"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "pydantic",
+      "version": "2.14.4",
+      "metadata_url": "https://pypi.org/pypi/pydantic/2.14.4/json",
+      "metadata_response_sha256": "5d722dd4d4d25910be858c847dc61d0ca53d641ed016db61da937c8af49e35a9",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "annotated-types>=0.6.0",
+        "pydantic-core==2.50.5",
+        "typing-extensions>=4.16.0",
+        "typing-inspection>=0.4.4",
+        "email-validator>=2.0.0; extra == \"email\"",
+        "tzdata; platform_system == \"Windows\" and extra == \"timezone\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "annotated-types"
+        },
+        {
+          "name": "pydantic-core"
+        },
+        {
+          "name": "typing-extensions"
+        },
+        {
+          "name": "typing-inspection"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "pydantic-core",
+      "version": "2.50.5",
+      "metadata_url": "https://pypi.org/pypi/pydantic-core/2.50.5/json",
+      "metadata_response_sha256": "680b0b965140b7d57c09767852ad8cb1687367b17c0c2c9ca96a02a393174d87",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "typing-extensions>=4.16.0"
+      ],
+      "locked_dependencies": [
+        {
+          "name": "typing-extensions"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "pygments",
+      "version": "2.21.0",
+      "metadata_url": "https://pypi.org/pypi/pygments/2.21.0/json",
+      "metadata_response_sha256": "330104a10adc8a587e3f98f4e207557125ca0c1d489e129334da5acb2b813a03",
+      "license_expression": "BSD-2-Clause",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "colorama>=0.4.6; extra == \"windows-terminal\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "pyreadline3",
+      "version": "3.5.6",
+      "metadata_url": "https://pypi.org/pypi/pyreadline3/3.5.6/json",
+      "metadata_response_sha256": "136a2184b0d3e9fa25022db9d5344c404236ad02cccd0bc70b54ca16452592d2",
+      "license_expression": null,
+      "license_declaration": "BSD",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "requires_dist": [
+        "build; extra == \"dev\"",
+        "flake8; extra == \"dev\"",
+        "mypy; extra == \"dev\"",
+        "pytest; extra == \"dev\"",
+        "twine; extra == \"dev\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "pyright",
+      "version": "1.1.414",
+      "metadata_url": "https://pypi.org/pypi/pyright/1.1.414/json",
+      "metadata_response_sha256": "5e4974acd62672f941b4904a857d9834fde7a53ae4857c05d241dd6332b87b56",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [],
+      "requires_dist": [
+        "nodeenv>=1.6.0",
+        "typing-extensions>=4.1",
+        "twine>=3.4.1; extra == \"dev\"",
+        "nodejs-wheel-binaries; extra == \"nodejs\"",
+        "twine>=3.4.1; extra == \"all\"",
+        "nodejs-wheel-binaries; extra == \"all\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "nodeenv"
+        },
+        {
+          "name": "typing-extensions"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "pytest",
+      "version": "9.2.0",
+      "metadata_url": "https://pypi.org/pypi/pytest/9.2.0/json",
+      "metadata_response_sha256": "9bfb2ab87f53ac4e1770fb14b2431e5a4a1db5d8bd39189f441b92d8b59e94cc",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "colorama>=0.4; sys_platform == \"win32\"",
+        "exceptiongroup>=1; python_version < \"3.11\"",
+        "iniconfig>=2",
+        "packaging>=24",
+        "pluggy<2,>=1.6",
+        "pygments>=2.15",
+        "tomli>=2; python_version < \"3.11\"",
+        "argcomplete; extra == \"dev\"",
+        "asynctest; python_version < \"3.11\" and extra == \"dev\"",
+        "attrs>=23.1; extra == \"dev\"",
+        "coverage>=7.5; extra == \"dev\"",
+        "hypothesis>=6.75; extra == \"dev\"",
+        "mock; extra == \"dev\"",
+        "numpy>=1.26; extra == \"dev\"",
+        "pexpect>=4.9; extra == \"dev\"",
+        "pytest-xdist>=3.5; extra == \"dev\"",
+        "pyyaml; extra == \"dev\"",
+        "requests; extra == \"dev\"",
+        "setuptools; extra == \"dev\"",
+        "xmlschema; extra == \"dev\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "colorama",
+          "marker": "sys_platform == 'win32'"
+        },
+        {
+          "name": "iniconfig"
+        },
+        {
+          "name": "packaging"
+        },
+        {
+          "name": "pluggy"
+        },
+        {
+          "name": "pygments"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "python-dateutil",
+      "version": "2.9.0.post0",
+      "metadata_url": "https://pypi.org/pypi/python-dateutil/2.9.0.post0/json",
+      "metadata_response_sha256": "7938916002e8d70c9d32cbaf43c467d163af3aadd8c3b358bda5babd1f7836ee",
+      "license_expression": null,
+      "license_declaration": "Dual License",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License",
+        "License :: OSI Approved :: BSD License"
+      ],
+      "requires_dist": [
+        "six >=1.5"
+      ],
+      "locked_dependencies": [
+        {
+          "name": "six"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "python-dotenv",
+      "version": "1.2.4",
+      "metadata_url": "https://pypi.org/pypi/python-dotenv/1.2.4/json",
+      "metadata_response_sha256": "89701376846132aefd76202d07dad6e84febe4a426a12973004e13018af15c41",
+      "license_expression": null,
+      "license_declaration": "BSD-3-Clause",
+      "license_classifiers": [],
+      "requires_dist": [
+        "click>=5.0; extra == \"cli\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "pytz",
+      "version": "2026.6",
+      "metadata_url": "https://pypi.org/pypi/pytz/2026.6/json",
+      "metadata_response_sha256": "21ae0b1b7e9cebaf550fd1fed0acc147ec068024e65449e45320e3f9a70ee60e",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "pywin32",
+      "version": "312",
+      "metadata_url": "https://pypi.org/pypi/pywin32/312/json",
+      "metadata_response_sha256": "f142c39d2740c13a932c795fb7f47af150185dbf6713cefa93ee5bd1e030d31f",
+      "license_expression": null,
+      "license_declaration": "PSF",
+      "license_classifiers": [
+        "License :: OSI Approved :: Python Software Foundation License"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.4",
+      "metadata_url": "https://pypi.org/pypi/pyyaml/6.0.4/json",
+      "metadata_response_sha256": "45e5d23e958fbc6502a0e96777921072545f2f2fb9978d27ef1a1ce9c180f765",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "redis",
+      "version": "8.2.0",
+      "metadata_url": "https://pypi.org/pypi/redis/8.2.0/json",
+      "metadata_response_sha256": "61f3028978fd390bda9ce7d90d28ad9608db5d631f953a877aa8a9f4c5ef28ef",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [
+        "async-timeout>=4.0.3; python_full_version < \"3.11.3\"",
+        "pybreaker>=1.4.0; extra == \"circuit-breaker\"",
+        "hiredis>=3.2.0; extra == \"hiredis\"",
+        "pyjwt>=2.15.1; extra == \"jwt\"",
+        "cryptography>=41.0.0; extra == \"ocsp\"",
+        "pyopenssl>=23.2.0; extra == \"ocsp\"",
+        "requests>=2.31.0; extra == \"ocsp\"",
+        "opentelemetry-api>=1.39.1; extra == \"otel\"",
+        "opentelemetry-exporter-otlp-proto-http>=1.39.1; extra == \"otel\"",
+        "opentelemetry-sdk>=1.39.1; extra == \"otel\"",
+        "xxhash~=3.6.0; extra == \"xxhash\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "requests",
+      "version": "2.34.2",
+      "metadata_url": "https://pypi.org/pypi/requests/2.34.2/json",
+      "metadata_response_sha256": "8622e50ffd295ed759ec793f2a009172a4ed0204bbc5e948de23111bc3d2aeae",
+      "license_expression": null,
+      "license_declaration": "Apache-2.0",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License"
+      ],
+      "requires_dist": [
+        "charset_normalizer<4,>=2",
+        "idna<4,>=2.5",
+        "urllib3<3,>=1.26",
+        "certifi>=2023.5.7",
+        "PySocks!=1.5.7,>=1.5.6; extra == \"socks\"",
+        "chardet<8,>=3.0.2; extra == \"use-chardet-on-py3\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "certifi"
+        },
+        {
+          "name": "charset-normalizer"
+        },
+        {
+          "name": "idna"
+        },
+        {
+          "name": "urllib3"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "requests-toolbelt",
+      "version": "1.0.0",
+      "metadata_url": "https://pypi.org/pypi/requests-toolbelt/1.0.0/json",
+      "metadata_response_sha256": "77572be079b3e272fe239c8a0e1ae3491e90ee3c58eb63614ea4d7e5bcbc2b8e",
+      "license_expression": null,
+      "license_declaration": "Apache 2.0",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License"
+      ],
+      "requires_dist": [
+        "requests (<3.0.0,>=2.0.1)"
+      ],
+      "locked_dependencies": [
+        {
+          "name": "requests"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "rich",
+      "version": "15.0.0",
+      "metadata_url": "https://pypi.org/pypi/rich/15.0.0/json",
+      "metadata_response_sha256": "455015cb0b237a24819d91236152ad0e71b2be39a83cbe6afa0e29ea8aafa550",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [
+        "ipywidgets<9,>=7.5.1; extra == \"jupyter\"",
+        "markdown-it-py>=2.2.0",
+        "pygments<3.0.0,>=2.13.0"
+      ],
+      "locked_dependencies": [
+        {
+          "name": "markdown-it-py"
+        },
+        {
+          "name": "pygments"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "ruff",
+      "version": "0.17.6",
+      "metadata_url": "https://pypi.org/pypi/ruff/0.17.6/json",
+      "metadata_response_sha256": "7fb5685cc4ff06971b70776f83b05ba21100b6b8c7bd5c8b1a7edb3222a072d2",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "six",
+      "version": "1.17.0",
+      "metadata_url": "https://pypi.org/pypi/six/1.17.0/json",
+      "metadata_response_sha256": "d8de39dd52b73048d81a8fd78022ee2bc72f8b568bcf0d88e5d5069c302b1208",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "sqlalchemy",
+      "version": "2.1.10",
+      "metadata_url": "https://pypi.org/pypi/sqlalchemy/2.1.10/json",
+      "metadata_response_sha256": "59b6188f14246f775d04f0acd7c1ad490037750189c018823249d80e2e003b8d",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "typing-extensions>=4.6.0",
+        "greenlet>=1; extra == \"asyncio\"",
+        "mypy>=2.4; extra == \"mypy\"",
+        "types-greenlet>=2; extra == \"mypy\"",
+        "pyodbc; extra == \"mssql\"",
+        "pymssql; extra == \"mssql-pymssql\"",
+        "pyodbc; extra == \"mssql-pyodbc\"",
+        "mssql-python>=1.9.0; extra == \"mssql-python\"",
+        "mysqlclient>=1.4.0; extra == \"mysql\"",
+        "mysql-connector-python; extra == \"mysql-connector\"",
+        "mariadb!=1.1.10,!=1.1.2,!=1.1.5,>=1.0.1; extra == \"mariadb-connector\"",
+        "oracledb>=2.0.1; extra == \"oracle\"",
+        "cx_oracle>=8; extra == \"oracle-cxoracle\"",
+        "oracledb>=2.0.1; extra == \"oracle-oracledb\"",
+        "psycopg!=3.1.15,>=3.0.7; extra == \"postgresql\"",
+        "pg8000>=1.29.3; extra == \"postgresql-pg8000\"",
+        "sqlalchemy[asyncio]; extra == \"postgresql-asyncpg\"",
+        "asyncpg; extra == \"postgresql-asyncpg\"",
+        "psycopg2-binary; extra == \"postgresql-psycopg2binary\"",
+        "psycopg2cffi; extra == \"postgresql-psycopg2cffi\"",
+        "psycopg!=3.1.15,>=3.0.7; extra == \"postgresql-psycopg\"",
+        "psycopg[binary]!=3.1.15,>=3.0.7; extra == \"postgresql-psycopgbinary\"",
+        "pymysql; extra == \"pymysql\"",
+        "cymysql; extra == \"cymysql\"",
+        "sqlalchemy[asyncio]; extra == \"aiomysql\"",
+        "aiomysql; extra == \"aiomysql\"",
+        "sqlalchemy[asyncio]; extra == \"aioodbc\"",
+        "aioodbc; extra == \"aioodbc\"",
+        "sqlalchemy[asyncio]; extra == \"asyncmy\"",
+        "asyncmy>=0.2.12; extra == \"asyncmy\"",
+        "sqlalchemy[asyncio]; extra == \"aiosqlite\"",
+        "aiosqlite; extra == \"aiosqlite\"",
+        "sqlcipher3_binary; extra == \"sqlcipher\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "typing-extensions"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "starlette",
+      "version": "1.10.0",
+      "metadata_url": "https://pypi.org/pypi/starlette/1.10.0/json",
+      "metadata_response_sha256": "97b97206e2e6e29b5283cd401a9c8d0a75738705f3fbc7f5db1fc487dfafdc9a",
+      "license_expression": "BSD-3-Clause",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "anyio<5,>=4.0.0",
+        "typing-extensions>=4.10.0; python_version < \"3.13\"",
+        "httpx2>=2.0.0; extra == \"full\"",
+        "httpx<0.29.0,>=0.27.0; extra == \"full\"",
+        "itsdangerous; extra == \"full\"",
+        "jinja2; extra == \"full\"",
+        "opentelemetry-api; extra == \"full\"",
+        "python-multipart>=0.0.18; extra == \"full\"",
+        "pyyaml; extra == \"full\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "anyio"
+        },
+        {
+          "name": "typing-extensions",
+          "marker": "python_full_version < '3.13'"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "structlog",
+      "version": "26.1.0",
+      "metadata_url": "https://pypi.org/pypi/structlog/26.1.0/json",
+      "metadata_response_sha256": "2b85dd0ff3498da7f9d8ba48e1a8069e822ce1f29dcc54068786d4375da1d3e0",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_declaration": null,
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License",
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [
+        "typing-extensions; python_version < \"3.11\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "tabulate",
+      "version": "0.10.0",
+      "metadata_url": "https://pypi.org/pypi/tabulate/0.10.0/json",
+      "metadata_response_sha256": "322b7e93eb2cc071467a6576f4a7f282b1b3957418d238030f898de253057821",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "wcwidth; extra == \"widechars\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "tomli",
+      "version": "2.5.0",
+      "metadata_url": "https://pypi.org/pypi/tomli/2.5.0/json",
+      "metadata_response_sha256": "db3dcc9ba38b7c7fe8021b68b66112b8df90840ca826acfa55b3698f76992eb1",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "tomlkit",
+      "version": "0.15.3",
+      "metadata_url": "https://pypi.org/pypi/tomlkit/0.15.3/json",
+      "metadata_response_sha256": "dec36defa9111b00274150f8fb9467ef526f33a3d2c9a99d6f7a600d23c04ed6",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "toposort",
+      "version": "1.10",
+      "metadata_url": "https://pypi.org/pypi/toposort/1.10/json",
+      "metadata_response_sha256": "6af2ce0fc36bd9ee86ec6844e6a5795fd08010421972953f8ff3bd4de6b76d57",
+      "license_expression": null,
+      "license_declaration": "Apache License Version 2.0",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License"
+      ],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "tqdm",
+      "version": "4.70.1",
+      "metadata_url": "https://pypi.org/pypi/tqdm/4.70.1/json",
+      "metadata_response_sha256": "0589819a1bc3437c8f215d95f3f64ff24d602dc6a62598eb8d2e420c8e6a0b25",
+      "license_expression": null,
+      "license_declaration": "MPL-2.0 AND MIT",
+      "license_classifiers": [],
+      "requires_dist": [
+        "colorama; platform_system == \"Windows\"",
+        "requests; extra == \"discord\"",
+        "envwrap; extra == \"discord\"",
+        "slack-sdk; extra == \"slack\"",
+        "envwrap; extra == \"slack\"",
+        "requests; extra == \"telegram\"",
+        "envwrap; extra == \"telegram\"",
+        "ipywidgets>=6; extra == \"notebook\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "colorama",
+          "marker": "sys_platform == 'win32'"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "metadata_url": "https://pypi.org/pypi/typing-extensions/4.16.0/json",
+      "metadata_response_sha256": "2140da00d62dde967f52d0be0ae28444f1d6a3fe603f52c83c23988c32122d5a",
+      "license_expression": "PSF-2.0",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "typing-inspection",
+      "version": "0.4.5",
+      "metadata_url": "https://pypi.org/pypi/typing-inspection/0.4.5/json",
+      "metadata_response_sha256": "5143a2b62f3dcf4202e44c2b48d661a1251059f65fc4a996040278adc4a8c5eb",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "typing-extensions>=4.15.0"
+      ],
+      "locked_dependencies": [
+        {
+          "name": "typing-extensions"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "tzdata",
+      "version": "2026.6",
+      "metadata_url": "https://pypi.org/pypi/tzdata/2026.6/json",
+      "metadata_response_sha256": "82888ae1ccdc2ed984ce983353520631122c4504e5af2dc40b8eddf8398206a0",
+      "license_expression": null,
+      "license_declaration": "Apache-2.0",
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "universal-pathlib",
+      "version": "0.3.11",
+      "metadata_url": "https://pypi.org/pypi/universal-pathlib/0.3.11/json",
+      "metadata_response_sha256": "6bad0301951c7cbeb1dc9cd98950321b7e23a04cc85f728b30e970b857a37332",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "fsspec>=2024.5.0",
+        "pathlib-abc<0.6.0,>=0.5.1",
+        "pytest>=8; extra == \"tests\"",
+        "pytest-sugar>=0.9.7; extra == \"tests\"",
+        "pytest-cov>=4.1.0; extra == \"tests\"",
+        "pytest-mock>=3.12.0; extra == \"tests\"",
+        "pylint>=2.17.4; extra == \"tests\"",
+        "mypy>=1.10.0; extra == \"tests\"",
+        "pydantic>=2; extra == \"tests\"",
+        "pytest-mypy-plugins>=3.1.2; extra == \"tests\"",
+        "packaging; extra == \"tests\"",
+        "mypy>=1.10.0; extra == \"typechecking\"",
+        "pytest-mypy-plugins>=3.1.2; extra == \"typechecking\"",
+        "fsspec[adl,gcs,github,http,s3,smb,ssh]>=2024.5.0; extra == \"dev\"",
+        "s3fs>=2024.5.0; extra == \"dev\"",
+        "gcsfs>=2024.5.0; extra == \"dev\"",
+        "adlfs>=2024; extra == \"dev\"",
+        "huggingface_hub; extra == \"dev\"",
+        "webdav4[fsspec]; extra == \"dev\"",
+        "moto[s3,server]; extra == \"dev\"",
+        "wsgidav; extra == \"dev\"",
+        "cheroot; extra == \"dev\"",
+        "pyftpdlib; extra == \"dev\"",
+        "typing_extensions; python_version < \"3.11\" and extra == \"dev\"",
+        "pydantic; extra == \"dev-third-party\"",
+        "pydantic-settings; extra == \"dev-third-party\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "fsspec"
+        },
+        {
+          "name": "pathlib-abc"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "urllib3",
+      "version": "2.8.0",
+      "metadata_url": "https://pypi.org/pypi/urllib3/2.8.0/json",
+      "metadata_response_sha256": "5315e7401db3cacccd0c2ce5daf81f752a9cc3614b18c37f2b79930b7159ce2f",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "brotli>=1.2.0; platform_python_implementation == \"CPython\" and extra == \"brotli\"",
+        "brotlicffi>=1.2.0.0; platform_python_implementation != \"CPython\" and extra == \"brotli\"",
+        "h2<5,>=4; extra == \"h2\"",
+        "pysocks!=1.5.7,<2.0,>=1.5.6; extra == \"socks\"",
+        "backports-zstd>=1.0.0; python_version < \"3.14\" and extra == \"zstd\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "uvicorn",
+      "version": "0.55.0",
+      "metadata_url": "https://pypi.org/pypi/uvicorn/0.55.0/json",
+      "metadata_response_sha256": "35b3cfcb53dbe4cc4583eb6b2c52807eaaedac7c69e0a7ab024a77b392e2d515",
+      "license_expression": "BSD-3-Clause",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "click>=7.0",
+        "h11>=0.8",
+        "httptools>=0.8.0; extra == \"standard\"",
+        "python-dotenv>=0.13; extra == \"standard\"",
+        "pyyaml>=5.1; extra == \"standard\"",
+        "uvloop>=0.15.1; (sys_platform != \"win32\" and (sys_platform != \"cygwin\" and platform_python_implementation != \"PyPy\")) and extra == \"standard\"",
+        "watchfiles>=0.20; extra == \"standard\"",
+        "websockets>=13.0; extra == \"standard\""
+      ],
+      "locked_dependencies": [
+        {
+          "name": "click"
+        },
+        {
+          "name": "h11"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "uvloop",
+      "version": "0.23.0",
+      "metadata_url": "https://pypi.org/pypi/uvloop/0.23.0/json",
+      "metadata_response_sha256": "32406ae3cbefbdc83a9b713ba9a4cee587513f1919e1a0e3bb42e0ae6986caae",
+      "license_expression": null,
+      "license_declaration": "MIT License",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License",
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [
+        "aiohttp>=3.10.5; extra == \"test\"",
+        "flake8~=6.1; extra == \"test\"",
+        "psutil; extra == \"test\"",
+        "pycodestyle~=2.11.0; extra == \"test\"",
+        "pyOpenSSL~=25.3.0; python_version < \"3.9\" and extra == \"test\"",
+        "pyOpenSSL~=26.4.0; python_version >= \"3.9\" and extra == \"test\"",
+        "mypy>=0.800; extra == \"test\"",
+        "packaging>=20; extra == \"dev\"",
+        "setuptools>=60; extra == \"dev\"",
+        "Cython~=3.1; extra == \"dev\"",
+        "Sphinx~=4.1.2; extra == \"docs\"",
+        "sphinxcontrib-asyncio~=0.3.0; extra == \"docs\"",
+        "sphinx_rtd_theme~=0.5.2; extra == \"docs\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "watchdog",
+      "version": "6.0.0",
+      "metadata_url": "https://pypi.org/pypi/watchdog/6.0.0/json",
+      "metadata_response_sha256": "318461ca643ff038d46c184fe5d7c0082a82f28c5ee00908b917240a7da13a32",
+      "license_expression": null,
+      "license_declaration": "Apache-2.0",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License"
+      ],
+      "requires_dist": [
+        "PyYAML>=3.10; extra == \"watchmedo\""
+      ],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "watchfiles",
+      "version": "1.3.0",
+      "metadata_url": "https://pypi.org/pypi/watchfiles/1.3.0/json",
+      "metadata_response_sha256": "ba585baa9af3fdcdb897e9e6f5711a7551aa994c617318e898b3ec749383f73a",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [
+        "anyio>=3.0.0"
+      ],
+      "locked_dependencies": [
+        {
+          "name": "anyio"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "websockets",
+      "version": "17.4",
+      "metadata_url": "https://pypi.org/pypi/websockets/17.4/json",
+      "metadata_response_sha256": "44c13cba2bf7f1b8adec49e89259c2cb2bd5e1a17d2eb89c01261282a0c3f846",
+      "license_expression": "BSD-3-Clause",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "locked_dependencies": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "yarl",
+      "version": "1.25.1",
+      "metadata_url": "https://pypi.org/pypi/yarl/1.25.1/json",
+      "metadata_response_sha256": "a07cf3b564a15e3be66faacf0c81a23497ebfbf1ec849a3a77b494ba4b60cf0f",
+      "license_expression": null,
+      "license_declaration": "Apache-2.0",
+      "license_classifiers": [],
+      "requires_dist": [
+        "idna>=2.0",
+        "multidict>=4.0",
+        "propcache>=0.2.1"
+      ],
+      "locked_dependencies": [
+        {
+          "name": "idna"
+        },
+        {
+          "name": "multidict"
+        },
+        {
+          "name": "propcache"
+        }
+      ],
+      "admission": "not-a-licence-approval"
+    }
+  ]
+}

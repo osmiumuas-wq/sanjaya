@@ -1,0 +1,359 @@
+{
+  "scope": "Exact resolved Linux Python 3.12 closure including the candidate; default extras. Declared metadata only; wheel-embedded/native libraries and compatibility require further admission.",
+  "requirements_sha256": "13c444cda403b65b1a8812d0d753d9fca0f9f92fe44dab66e06959ef52cf2684",
+  "packages": [
+    {
+      "name": "arelle-release",
+      "version": "2.48.0",
+      "metadata_url": "https://pypi.org/pypi/arelle-release/2.48.0/json",
+      "metadata_response_sha256": "336ec028cc9feb3a5f2ead5e994767ac64cf1c554d5eff423b956e648db256c9",
+      "license_expression": "Apache-2.0",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "bottle<0.14,>=0.13",
+        "certifi",
+        "filelock",
+        "isodate<1,>=0",
+        "jaconv<1,>=0",
+        "jsonschema<5,>=4",
+        "lxml!=6.0.0,<7,>=4",
+        "numpy<3,>=1",
+        "openpyxl<4,>=3",
+        "pillow<14,>=10",
+        "pyparsing<4,>=3",
+        "python-dateutil<5,>=2",
+        "regex",
+        "truststore<1,>=0",
+        "typing-extensions<5,>=4",
+        "pycryptodome<5,>=3; extra == \"crypto\"",
+        "oracledb<27,>=3; extra == \"db\"",
+        "pg8000<2,>=1; extra == \"db\"",
+        "PyMySQL<2,>=1; extra == \"db\"",
+        "pyodbc<6,>=4; extra == \"db\"",
+        "rdflib<8,>=5; extra == \"db\"",
+        "aniso8601<11,>=10; extra == \"efm\"",
+        "holidays<1,>=0; extra == \"efm\"",
+        "matplotlib<4,>=3; extra == \"efm\"",
+        "pytz; extra == \"efm\"",
+        "pythonmonkey<2,>=1; extra == \"efm\"",
+        "tinycss2<2,>=1; extra == \"esef\"",
+        "pywin32<400,>=300; sys_platform == \"win32\" and extra == \"gui\"",
+        "graphviz<1,>=0; extra == \"objectmaker\"",
+        "ixbrl-viewer<2,>=1; extra == \"viewer\"",
+        "cheroot<12,>=8; extra == \"webserver\"",
+        "tornado<7,>=6; extra == \"webserver\"",
+        "aniso8601<11,>=10; extra == \"xule\""
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "attrs",
+      "version": "26.1.0",
+      "metadata_url": "https://pypi.org/pypi/attrs/26.1.0/json",
+      "metadata_response_sha256": "a882bf941fb4a0bb748d0194df544121cc130f5fb15a710ab6b804c17d2899b7",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "bottle",
+      "version": "0.13.5",
+      "metadata_url": "https://pypi.org/pypi/bottle/0.13.5/json",
+      "metadata_response_sha256": "c3ff511562e54966e36f33bc5c1f86bc67328b6a4a93204609d50ff876d1528d",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "certifi",
+      "version": "2026.11.20",
+      "metadata_url": "https://pypi.org/pypi/certifi/2026.11.20/json",
+      "metadata_response_sha256": "6959a4fa5a31855d093cdd90f5724ea5403dbdcec1402b4b4f00a6825dfdd5f7",
+      "license_expression": null,
+      "license_declaration": "MPL-2.0",
+      "license_classifiers": [
+        "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)"
+      ],
+      "requires_dist": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "et-xmlfile",
+      "version": "2.0.0",
+      "metadata_url": "https://pypi.org/pypi/et-xmlfile/2.0.0/json",
+      "metadata_response_sha256": "807b439c620d04dc8b1680d18d462233b4c4711d11a32a2e6d74b47949af9bf0",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "filelock",
+      "version": "4.3.3",
+      "metadata_url": "https://pypi.org/pypi/filelock/4.3.3/json",
+      "metadata_response_sha256": "030b347b03563b041fa405ca3e7205a78e1ff319cbd02f76a5ae9ef8c524a752",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "isodate",
+      "version": "0.7.2",
+      "metadata_url": "https://pypi.org/pypi/isodate/0.7.2/json",
+      "metadata_response_sha256": "fd12a88dad35ade2d98bfa2ee0f35a7f3306a915e394fee44329bc4fc88116b3",
+      "license_expression": null,
+      "license_declaration": "Copyright (c) 2021, Hugo van Kemenade and contributors Copyright (c) 2009-2018, Gerhard Weis and contributors Copyright (c) 2009, Gerhard Weis All rights reserved.  Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met: * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer. * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution. * Neither the name of the <organization> nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL <COPYRIGHT HOLDER> BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. ",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "requires_dist": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "jaconv",
+      "version": "0.5.0",
+      "metadata_url": "https://pypi.org/pypi/jaconv/0.5.0/json",
+      "metadata_response_sha256": "52b51bb7dd6b13ca037582fc610171d44ce890345ebef3b5f22a10d1124fef88",
+      "license_expression": null,
+      "license_declaration": "MIT License",
+      "license_classifiers": [],
+      "requires_dist": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "jsonschema",
+      "version": "4.26.0",
+      "metadata_url": "https://pypi.org/pypi/jsonschema/4.26.0/json",
+      "metadata_response_sha256": "d0c9ccdfa30c3cdc57b048c2be21123dfb0c2f4d6bef2e8324dcb4eac985cfcf",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "attrs>=22.2.0",
+        "jsonschema-specifications>=2023.03.6",
+        "referencing>=0.28.4",
+        "rpds-py>=0.25.0",
+        "fqdn; extra == \"format\"",
+        "idna; extra == \"format\"",
+        "isoduration; extra == \"format\"",
+        "jsonpointer>1.13; extra == \"format\"",
+        "rfc3339-validator; extra == \"format\"",
+        "rfc3987; extra == \"format\"",
+        "uri-template; extra == \"format\"",
+        "webcolors>=1.11; extra == \"format\"",
+        "fqdn; extra == \"format-nongpl\"",
+        "idna; extra == \"format-nongpl\"",
+        "isoduration; extra == \"format-nongpl\"",
+        "jsonpointer>1.13; extra == \"format-nongpl\"",
+        "rfc3339-validator; extra == \"format-nongpl\"",
+        "rfc3986-validator>0.1.0; extra == \"format-nongpl\"",
+        "rfc3987-syntax>=1.1.0; extra == \"format-nongpl\"",
+        "uri-template; extra == \"format-nongpl\"",
+        "webcolors>=24.6.0; extra == \"format-nongpl\""
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "jsonschema-specifications",
+      "version": "2025.9.1",
+      "metadata_url": "https://pypi.org/pypi/jsonschema-specifications/2025.9.1/json",
+      "metadata_response_sha256": "91810d8f79384375ad0c0cf631e06903e2790b030d3fad2f1ad657b20ddd839e",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "referencing>=0.31.0"
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "lxml",
+      "version": "6.2.1",
+      "metadata_url": "https://pypi.org/pypi/lxml/6.2.1/json",
+      "metadata_response_sha256": "c3bc3e6c46e7158a537f690e2048f87ccfa2d77e09c468b0907bad982d18ebb2",
+      "license_expression": null,
+      "license_declaration": "BSD-3-Clause",
+      "license_classifiers": [],
+      "requires_dist": [
+        "cssselect>=0.7; extra == \"cssselect\"",
+        "html5lib; extra == \"html5\"",
+        "BeautifulSoup4; extra == \"htmlsoup\"",
+        "lxml_html_clean; extra == \"html-clean\""
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "numpy",
+      "version": "2.5.5",
+      "metadata_url": "https://pypi.org/pypi/numpy/2.5.5/json",
+      "metadata_response_sha256": "02d3102fe56e3deefd9c75982046607864db0487b854e611e6c43edd6a2235a4",
+      "license_expression": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "openpyxl",
+      "version": "3.1.5",
+      "metadata_url": "https://pypi.org/pypi/openpyxl/3.1.5/json",
+      "metadata_response_sha256": "6a922b57aebf0a54ec276b48bab917fa6684a5822e2d40a465972098d46be12e",
+      "license_expression": null,
+      "license_declaration": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "requires_dist": [
+        "et-xmlfile"
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "pillow",
+      "version": "13.0.0",
+      "metadata_url": "https://pypi.org/pypi/pillow/13.0.0/json",
+      "metadata_response_sha256": "183d4151cbc909acf39d4d5d48469d6bc66d5516e7f506854241839d0611b69e",
+      "license_expression": "MIT-CMU",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "furo; extra == \"docs\"",
+        "olefile; extra == \"docs\"",
+        "sphinx>=8.2; extra == \"docs\"",
+        "sphinx-autobuild; extra == \"docs\"",
+        "sphinx-copybutton; extra == \"docs\"",
+        "sphinx-inline-tabs; extra == \"docs\"",
+        "sphinxext-opengraph; extra == \"docs\"",
+        "olefile; extra == \"fpx\"",
+        "olefile; extra == \"mic\"",
+        "arro3-compute; extra == \"test-arrow\"",
+        "arro3-core; extra == \"test-arrow\"",
+        "nanoarrow; extra == \"test-arrow\"",
+        "pyarrow; extra == \"test-arrow\"",
+        "coverage>=7.4.2; extra == \"tests\"",
+        "defusedxml; extra == \"tests\"",
+        "markdown2; extra == \"tests\"",
+        "olefile; extra == \"tests\"",
+        "packaging; extra == \"tests\"",
+        "psutil; (sys_platform == \"linux\" or sys_platform == \"darwin\") and extra == \"tests\"",
+        "pytest; extra == \"tests\"",
+        "pytest-cov; extra == \"tests\"",
+        "pytest-timeout; extra == \"tests\"",
+        "pytest-xdist; extra == \"tests\"",
+        "setuptools; extra == \"tests\"",
+        "trove-classifiers>=2024.10.12; extra == \"tests\"",
+        "defusedxml; extra == \"xmp\""
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "pyparsing",
+      "version": "3.3.3",
+      "metadata_url": "https://pypi.org/pypi/pyparsing/3.3.3/json",
+      "metadata_response_sha256": "d74a337d30c5066a508be11bbd271d21aa94c8394e7b631753fd49bc0dd128a1",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "railroad-diagrams; extra == \"diagrams\"",
+        "jinja2; extra == \"diagrams\""
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "python-dateutil",
+      "version": "4.0.0",
+      "metadata_url": "https://pypi.org/pypi/python-dateutil/4.0.0/json",
+      "metadata_response_sha256": "b13eb57b123adf7f9268e59818dd21bd119d1c55e0f3a2bcceb7057e37c36436",
+      "license_expression": "BSD-3-Clause",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "tzdata"
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "referencing",
+      "version": "0.37.0",
+      "metadata_url": "https://pypi.org/pypi/referencing/0.37.0/json",
+      "metadata_response_sha256": "a67968d8e03aa45e650fc2ff0d07796676db1a7841ce8e810bf2dba5af689464",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [
+        "attrs>=22.2.0",
+        "rpds-py>=0.7.0",
+        "typing-extensions>=4.4.0; python_version < \"3.13\""
+      ],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "regex",
+      "version": "2026.12.2",
+      "metadata_url": "https://pypi.org/pypi/regex/2026.12.2/json",
+      "metadata_response_sha256": "44412b84d1a721395ab5d70331d12780837018a30cb1749becb97f698b9d5915",
+      "license_expression": "Apache-2.0 AND CNRI-Python",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "rpds-py",
+      "version": "2026.9.1",
+      "metadata_url": "https://pypi.org/pypi/rpds-py/2026.9.1/json",
+      "metadata_response_sha256": "93808b9ff27aabe26d9a4f03b28422d1d05c3fb8716d88f3826e7ddf4b0b258b",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "truststore",
+      "version": "0.10.5",
+      "metadata_url": "https://pypi.org/pypi/truststore/0.10.5/json",
+      "metadata_response_sha256": "3aa1222ab6468e1e01b751aeda8db44afca8117297c93cb497c8d27e8f37e17b",
+      "license_expression": "MIT",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "metadata_url": "https://pypi.org/pypi/typing-extensions/4.16.0/json",
+      "metadata_response_sha256": "2140da00d62dde967f52d0be0ae28444f1d6a3fe603f52c83c23988c32122d5a",
+      "license_expression": "PSF-2.0",
+      "license_declaration": null,
+      "license_classifiers": [],
+      "requires_dist": [],
+      "admission": "not-a-licence-approval"
+    },
+    {
+      "name": "tzdata",
+      "version": "2026.6",
+      "metadata_url": "https://pypi.org/pypi/tzdata/2026.6/json",
+      "metadata_response_sha256": "82888ae1ccdc2ed984ce983353520631122c4504e5af2dc40b8eddf8398206a0",
+      "license_expression": null,
+      "license_declaration": "Apache-2.0",
+      "license_classifiers": [],
+      "requires_dist": [],
+      "admission": "not-a-licence-approval"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "project": "arelle",
+  "package": "arelle-release",
+  "version": "2.48.0",
+  "repository": "https://github.com/Arelle/Arelle",
+  "commit": "3364310f3e50f629c3819bb25cc56658cbdb0715",
+  "release_metadata_url": "https://pypi.org/pypi/arelle-release/2.48.0/json",
+  "wheel": {
+    "filename": "arelle_release-2.48.0-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/4c/ec/eab7e0798fbd26a75df7c8a4f400a72bc261951718a7a46b5837b8a8f7da/arelle_release-2.48.0-py3-none-any.whl",
+    "sha256": "d9a4c219cbb70d14c0461514d6f9743f765da491102c3246e69becc2b9bfece1"
+  },
+  "source": {
+    "url": "https://codeload.github.com/Arelle/Arelle/tar.gz/3364310f3e50f629c3819bb25cc56658cbdb0715",
+    "sha256": "ec9b8b06c0ede72346c5c89d5ac4e3ae66f8e2ee964c0783567cba460075cdf0"
+  },
+  "source_notice_files": [
+    "LICENSE.md"
+  ],
+  "wheel_evidence_files": [
+    "licenses__LICENSE.md",
+    "METADATA"
+  ],
+  "status": "review-only",
+  "runtime_admitted": false,
+  "metadata_scope": "METADATA contains wheel headers only; package description omitted.",
+  "review_date": "2026-12-05",
+  "accessible_credentials": [],
+  "upgrade_owner": "Current shared-checkout maintainer; owner signs any policy or live-promotion change",
+  "integration_mode": "separate-unmodified-service"
+}
