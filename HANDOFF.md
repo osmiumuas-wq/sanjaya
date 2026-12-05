@@ -1,11 +1,11 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 5 December 2026, by chatgpt (T0.2 development foundation finished)
+Last updated: 5 December 2026, by chatgpt (T0.3 continuous integration implemented and locally verified)
 
 ## Current task
 
-P1–P6 plan upgrades and T0.2 Development environment completed. T0.3 Continuous integration is next.
+P1–P6 plan upgrades and T0.1–T0.3 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.4 Secrets handling is next.
 
 ## Done
 
@@ -29,19 +29,23 @@ P1–P6 plan upgrades and T0.2 Development environment completed. T0.3 Continuou
 - T0.2: established uv/Python 3.12 with uv.lock, added atomic SHA-256 raw storage and corruption checks, configured PostgreSQL 17/pgvector, Valkey and Dagster webserver/daemon with named volumes and health checks. Added a synthetic Dagster job, PostgreSQL manifest tables and scripts/check_stack.py. All four services are running healthy. Dagster is at http://localhost:3000; PostgreSQL binds only to loopback. No Valkey host port. A generated local database credential lives only in ignored .env.
 - T0.2 fresh read-only review found Windows sharing-violation cleanup and new-root durability defects. Both were reproduced with failing tests and fixed. ObjectStore now requires an existing durable private root. Full suite: 67 passing on Windows/Python 3.12.14; object-store suite: 15 passing in Linux/Python 3.12.16. Lint, format, Pyright and Compose validation pass. Ordinary restart, full container replacement and final-image verification retained probe t02_20261205_a, raw checksum/manifest, Valkey marker and Dagster successful run history.
 
+- T0.3: added .github/workflows/ci.yml for pushes, pull requests and manual runs on Ubuntu 24.04 and Windows Server 2025. SHA-pinned actions, checksum-verified uv 0.12.17, read-only token and locked dependency installation. Pyright now includes scripts. Fixed the Windows sharing-error test fixture to type-check on Linux.
+- T0.3 validation: actionlint passed; locked sync, Ruff, formatting, Pyright and all 67 tests passed on Windows and a clean Linux source copy (both Python 3.12.14). A deliberate dependency-drift fixture was rejected without rewriting its lock. Fresh read-only review reported no findings. Linux validation required libatomic1 in its disposable slim container for Pyright's downloaded Node runtime; application images and running services were untouched.
+
 ## In progress
 
 Nothing half-written. Production integrations and the later foundation tasks remain unimplemented. The local development stack is running and contains synthetic probe data only.
 
 ## Next step
 
-Implement T0.3: add a GitHub Actions workflow using Python 3.12 and locked uv dependencies to run Ruff, formatting, Pyright and pytest. Read docs/development.md for the current stack. Do not recreate or delete existing volumes. T0.4 follows for the settings loader and secret-log protections; T0.5 remains exact-release/transitive dependency admission.
+Implement T0.4: read plan 19.9 and .env.example, then add a settings loader and secret-log protections with synthetic credential tests. Never print or read out the real .env. Read docs/development.md for the current stack; do not recreate or delete existing volumes. T0.5 remains exact-release/transitive dependency admission.
 
 ## Waiting on the owner
 
 - O1: choose the licensed price-history source.
 - O2: choose the brokers, and set up DDPI and a static IP.
 - O3: draft the mandate.
+- O5: identify/configure the intended GitHub repository and push the committed workflow, then verify both hosted CI jobs. No remote exists yet; hosted execution and branch protection remain unverified.
 
 ## Problems
 
@@ -51,7 +55,7 @@ Implement T0.3: add a GitHub Actions workflow using Python 3.12 and locked uv de
 
 ## How to run the tests
 
-Current: `uv sync --frozen`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright`, `uv run pytest`. Runtime: `docker compose config --quiet`, `docker compose up -d --wait --wait-timeout 180`, then `docker compose exec -T dagster-webserver python scripts/check_stack.py verify t02_20261205_a`. Full seed/restart procedure and service controls are in docs/development.md. Do not print expanded Compose configuration or .env.
+Current: `uv sync --locked`, `uv run --no-sync ruff check .`, `uv run --no-sync ruff format --check .`, `uv run --no-sync pyright`, `uv run --no-sync pytest`. Runtime: `docker compose config --quiet`, `docker compose up -d --wait --wait-timeout 180`, then `docker compose exec -T dagster-webserver python scripts/check_stack.py verify t02_20261205_a`. Full seed/restart procedure and service controls are in docs/development.md. Do not print expanded Compose configuration or .env.
 
 Historical research-phase evidence follows:
 

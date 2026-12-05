@@ -35,10 +35,11 @@ def test_store_requires_existing_root(tmp_path: Path) -> None:
 def test_windows_reader_can_delay_staging_cleanup(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    class SharingViolation(PermissionError):
+        winerror = 32
+
     def sharing_violation(*args, **kwargs):
-        error = PermissionError("reader holds file open")
-        error.winerror = 32
-        raise error
+        raise SharingViolation("reader holds file open")
 
     store = ObjectStore(tmp_path)
     monkeypatch.setattr(Path, "unlink", sharing_violation)

@@ -43,6 +43,25 @@ Create database manifests only after `put` succeeds. A process failure may leave
 
 The storage root must already exist durably and be private and trusted, on a filesystem supporting atomic hard links. The mounted Docker volume supplies this root. Do not place attacker-controlled symlinks or mounts inside it. Linux publication fsyncs the file and relevant directories. Windows lacks this directory-fsync implementation: atomic visibility/process interruption are tested, but physical power-loss durability is not claimed. A Windows reader can temporarily prevent staging-link deletion; that specific sharing violation leaves an orphan without turning successful publication into failure. Reads currently buffer a complete object in memory; size quotas/streamed consumers belong to ingestion. These checks do not establish the full RPO/RTO or disaster-recovery gate.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs Ruff, formatting, Pyright (including `scripts`) and pytest on Ubuntu 24.04 and Windows Server 2025 using Python 3.12 from `.python-version`. It runs on pushes, pull requests and manual dispatch. Actions are pinned to verified release commits, uv is pinned to 0.12.17 with required checksum verification, and the token has read-only content access. No repository secrets or local `.env` are needed. The workflow tests the synthetic in-process Dagster job; it does not start the Compose stack or certify persistence.
+
+`uv sync --locked` fails on dependency metadata drift instead of silently rewriting the lock. Each subsequent check uses `uv run --no-sync`, so it runs against exactly that installation. Local equivalent:
+
+```powershell
+uv python install
+uv sync --locked
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
+uv run --no-sync pyright
+uv run --no-sync pytest
+```
+
+This checkout has no GitHub remote at the time of T0.3. After the owner configures the intended repository and pushes, confirm both hosted matrix jobs pass before relying on CI or making them required branch checks. Local validation is not a hosted Actions run.
+
+Sources: [uv's GitHub Actions guide](https://docs.astral.sh/uv/guides/integration/github/) and [GitHub's action-security reference](https://docs.github.com/en/actions/reference/security/secure-use).
+
 ## Versions and upstream sources
 
 `uv.lock` pins package artifacts for Python 3.12. The development machine uses 3.12.14; the pinned container currently supplies 3.12.16. Both meet the plan's Python 3.12 requirement. `docker-compose.yml` pins pgvector/PostgreSQL and Valkey by repository digest; `Dockerfile` pins the Python base digest and uv 0.12.17. Upgrade through a reviewed lock/image change with the same acceptance checks.

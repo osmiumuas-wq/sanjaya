@@ -46,7 +46,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
 
 [tool.pyright]
 pythonVersion = "3.12"
-include = ["src", "tests"]
+include = ["src", "tests", "scripts"]
 exclude = ["third_party", "notebooks", "**/__pycache__", ".venv"]
 extraPaths = ["src"]
 typeCheckingMode = "standard"
