@@ -1,6 +1,6 @@
 # HANDOFF: where the work stands
 
-Working now: nobody
+Working now: antigravity (5 December 2026, 18:32 IST)
 Last updated: 5 December 2026, by antigravity (Hardening Passes 1–3 + Q01 OutcomeContract offline core)
 
 ## Current task
@@ -8,6 +8,8 @@ Last updated: 5 December 2026, by antigravity (Hardening Passes 1–3 + Q01 Outc
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- Q02 offline unweighted interval scoring and ranking eligibility (Chapter 35.2): added `src/sanjaya/research/interval_scoring.py` (`IntervalPrediction`, `IntervalScoreResult`, `IntervalScoreAggregate`, `score_interval`, `aggregate_interval_scores`) and `tests/unit/test_interval_scoring_q02.py` (`3` tests). Verifies exact unweighted interval score formula (`2`, `20`, upper/lower tail `42`), formal empty sets (undefined score blocking scalar ranking), whole-line sets (`+Infinity` retained in mean), point intervals (`[a, a]`), percentage-confidence rejection (`alpha` strictly in `(0, 1)`), and cross-unit aggregation refusal without declared normalisation.
 
 - Q01 offline OutcomeContract and observable target-separation ledger (Chapter 35.1): added `src/sanjaya/research/outcomes.py` (`OutcomeContract`, `ForecastRecord`, `OutcomeObservation`, `AdjudicationRecord`, `ScoreRecord`, `evaluate_outcome`, `OutcomeScoreLedger`) and `tests/unit/test_outcomes_q01.py` (`5` tests). Covers all four Chapter 35.1 acceptance cases: 3-year forecast fed to a 12-month scorer stays `pending`, subsequent share price or peer-model agreement supplied for latent intrinsic value is rejected (`OutcomeTypeMismatchError` / `OutcomeIndependenceError`), later restatements preserve original scored vintages and append separately labelled restatement vintages, and qualitative impairment labels require independent adjudication (`AdjudicationRequiredError`). Also enforces issue deadlines, look-ahead cutoffs, competing-event preservation, and explicit proxy interpretation/limits. Full suite: `425 passed`, Ruff format/check, Pyright, dependency evidence, and `git diff --check` passed.
 
