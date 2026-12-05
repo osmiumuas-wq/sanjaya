@@ -17,6 +17,8 @@ The point-in-time security master, exchange calendar and corporate-action adjust
 
 The bitemporal source core is in `src/sanjaya/time_machine.py`; public and observed history, the 30.3 fixture and the limits are in [the Time Machine note](docs/time-machine.md).
 
+The health check and static data-quality dashboard are in `src/sanjaya/doctor.py`; the checks, exit codes and limits are in [the doctor note](docs/doctor.md).
+
 ## Checks
 
 With uv (Python 3.12, from `.python-version`):

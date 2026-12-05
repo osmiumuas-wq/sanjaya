@@ -1,11 +1,11 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 5 December 2026, by deepseek (T0.11 complete; T0.10 waits on O1, so T0.12 is next)
+Last updated: 5 December 2026, by deepseek (T0.12 complete; T0.10, T0.13 and T0.14 wait on O1)
 
 ## Current task
 
-P1–P6 plan upgrades and T0.1–T0.9 plus T0.11 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.10 is blocked on O1, so the next unblocked foundation task is T0.12 (data-quality dashboard and `sanjaya-doctor` v0). No candidate dependency is admitted to runtime.
+P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.10 still waits on O1, so T0.13's golden day and T0.14's reconciliation cannot start. No candidate dependency is admitted to runtime.
 
 ## Done
 
@@ -59,13 +59,15 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11 implementation completed. T0.3 
 
 - T0.11: added `src/sanjaya/time_machine.py` and `tests/unit/test_time_machine.py`. Frozen `SourceVersion`, `SnapshotManifest`, `Snapshot` and `AsOfResult` records; public reads use dissemination time and observed reads use the latest committed snapshot. Nineteen tests implement the 30.3 fixture, snapshot pinning, equal-time revisions and conflicts, ambiguous and bounded times, backfill, three-step chains and transitive supersession when the middle version was never accepted. `docs/time-machine.md` records the contract and limits; it is in-memory only, with no parser, database, HTTP API or derived-value closure.
 
+- T0.12: added `src/sanjaya/quality.py` and `src/sanjaya/doctor.py`. The scanner checks schema, ISIN, finite and positive prices, OHLC order/range, negative volume, duplicates, future bars, freshness and optional calendar gaps. The doctor reports configuration, market structure and a supplied bar batch; reconciliation, hash chain, Risk Kernel and standing orders are explicitly unavailable. JSON and escaped static HTML output; 23 new tests. No dependency or lock change.
+
 ## In progress
 
-T0.11 is complete and committed: 19 tests, clean Ruff/Pyright, and the limits are documented. No code task is actively in progress. T0.10 cannot start without O1 (licensed price source), so T0.12 (data-quality dashboard and `sanjaya-doctor` v0, plan 13.2) is next. T0.9 remains complete; its baseline and live timetables are empty placeholders. The PDFs were read by downloading them with `Invoke-WebRequest` and extracting text with a temporary `pypdf` install outside the project; no dependency or lock file changed. Production integrations and the later foundation tasks remain unimplemented; the local development stack is running with synthetic probe data only.
+T0.12 is complete and committed: 23 tests, clean Ruff/Pyright/formatting, and the limits are in `docs/doctor.md`. No code task is actively in progress. T0.10 cannot start without O1 (licensed price source). T0.13's first golden day also needs T0.10, and its Streamlit pages need a dependency review before the lock can change; T0.14 needs the 99.5% reconciliation that depends on the same real data. T0.9 remains complete; its baseline and live timetables are empty placeholders. Production integrations remain unimplemented; the local development stack is running with synthetic probe data only.
 
 ## Next step
 
-Start T0.12 (data-quality dashboard and `sanjaya-doctor` v0, plan 13.2) because T0.10 waits on O1. Read plan 13.2, the existing safe logging and settings modules, and the local stack probe; write the failure-mode tests first (missing/stale/duplicate data, a broken database or object store, and an unreadable configuration). Keep A0/A1 only, leave the running stack and its volumes alone, and keep every `third_party/` digest unchanged. If O1 arrives first, do T0.10 instead.
+Ask the owner for O1 (licensed price-history source). When it arrives, do T0.10, then T0.13's golden day. Do not add Streamlit until its version, licence and lock change pass the T0.5 dependency gate. Do not start T0.14 without a second source and a denominator. If the owner wants work before O1, the next Phase 1 task is T1.1, but it needs an explicit source and licence choice first.
 
 ## Waiting on the owner
 
@@ -76,6 +78,8 @@ Start T0.12 (data-quality dashboard and `sanjaya-doctor` v0, plan 13.2) because 
 - O6: confirm the agent name for a third assistant. AGENTS.md names only `claude` and `chatgpt`; this session used `deepseek:` in the commit and in this file so as not to claim either identity. Amend the convention, or say which prefix the next agent should use.
 
 ## Problems
+
+- T0.12 is a v0, not the full doctor. The bar batch is a local file, not a pinned Time Machine snapshot; there is no universe, so a wholly absent security cannot be found; freshness uses calendar days; calendar gaps are warnings because suspensions are not defects; and there is no second-source reconciliation, scheduler, alert delivery or authenticated dashboard. `unavailable` means the evidence does not exist, not that the system is unhealthy.
 
 - T0.9 is complete but its limits are explicit. The baseline and live session regimes have empty timetables; the live regime was superseded on 7 December 2026 and its original intraday times were not read. The SEBI fee's `effective_from` is the 17 April 2026 update of the NSE page, not a statutory commencement, so earlier applicability is not asserted. Brokerage and the depository charge are contractual parameters, not market facts. The registry selects components; it does not total them, compute capital-gains tax or reconcile a second source. The verified block date is 8 December 2025, one day later than plan 6.7. The primary PDFs are not readable through the web-fetch tool, so verification used a temporary local extractor outside the project; no dependency changed.
 

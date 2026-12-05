@@ -43,7 +43,8 @@ Exit gate: at least 99.5% reconciliation with a second source, and point-in-time
   - Blocked on O1: no licensed price-history source has been chosen, so no real series may be loaded.
 - [x] T0.11 Time Machine API with explicit public-history and observed-history modes, immutable snapshot manifests and the late-arrival/revision fixtures (plan 8.3, 30.3).
   - Completed 5 December 2026: `src/sanjaya/time_machine.py` and 19 tests implement the 30.3 fixture, manifest pinning, transitive supersession, equal-time conflicts and backfill. In-memory only; no parser, database or HTTP API.
-- [ ] T0.12 Data-quality dashboard and `sanjaya-doctor` v0 (plan 13.2).
+- [x] T0.12 Data-quality dashboard and `sanjaya-doctor` v0 (plan 13.2).
+  - Completed 5 December 2026: `src/sanjaya/quality.py` scans bar batches for schema, ISIN, finite/positive prices, OHLC order, duplicates, future dates, freshness and calendar gaps. `src/sanjaya/doctor.py` adds the honest status model, JSON output, exit codes and an escaped static HTML dashboard. 23 tests. Unavailable ledger, hash-chain, Risk Kernel and standing-order checks stay `unavailable`, never `pass`.
 - [ ] T0.13 First golden day recorded; first Streamlit pages (plan 21.1, week 3).
 - [ ] T0.14 Exit-gate check: reconciliation with a second source of at least 99.5%; point-in-time tests pass. Report denominators, missingness and critical invariant results, and measure a restore against the RPO/RTO (plan 30.6, 30.8).
 

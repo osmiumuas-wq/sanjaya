@@ -1,0 +1,311 @@
+"""sanjaya-doctor v0: honest health checks and a static dashboard (T0.12).
+
+A check that cannot run is `unavailable`, never `pass`. The doctor reports what the
+repository can prove today and names the evidence it does not yet have.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import sys
+from collections.abc import Mapping, Sequence
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Literal, Self
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+
+from sanjaya.core.settings import SettingsError, load_settings
+from sanjaya.execution.market_structure import load_market_structure
+from sanjaya.quality import BarQualityReport, check_bars
+from sanjaya.secmaster import TradingCalendar
+
+CheckStatus = Literal["pass", "warn", "fail", "unavailable"]
+ReportStatus = Literal["healthy", "degraded", "incomplete", "failed"]
+
+
+class Check(BaseModel):
+    """One doctor check; `unavailable` means the evidence does not exist yet."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str = Field(min_length=1)
+    status: CheckStatus
+    detail: str = Field(min_length=1)
+    findings: tuple[str, ...] = ()
+
+
+def _overall(checks: Sequence[Check]) -> ReportStatus:
+    statuses = {check.status for check in checks}
+    if "fail" in statuses:
+        return "failed"
+    if "warn" in statuses:
+        return "degraded"
+    if "unavailable" in statuses:
+        return "incomplete"
+    return "healthy"
+
+
+class DoctorReport(BaseModel):
+    """The complete v0 report; no wall-clock secret is included."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    generated_at: AwareDatetime
+    as_of: date
+    checks: tuple[Check, ...] = Field(min_length=1)
+    status: ReportStatus
+
+    @model_validator(mode="after")
+    def _status_matches_checks(self) -> Self:
+        expected = _overall(self.checks)
+        if self.status != expected:
+            raise ValueError(f"status must be {expected} for these checks")
+        return self
+
+
+def _configuration(env_file: Path | None, environ: Mapping[str, str] | None) -> Check:
+    try:
+        settings = load_settings(env_file=env_file, environ=environ)
+    except SettingsError:
+        return Check(
+            id="configuration",
+            status="fail",
+            detail="settings could not be loaded safely",
+        )
+    return Check(
+        id="configuration",
+        status="pass",
+        detail=f"settings loaded; {len(settings.secrets())} secret fields masked",
+    )
+
+
+def _market_structure(root: Path) -> Check:
+    try:
+        structure = load_market_structure(root / "config" / "market_structure.json")
+    except (OSError, ValueError) as error:
+        return Check(
+            id="market-structure",
+            status="fail",
+            detail=f"registry failed: {error}",
+        )
+    return Check(
+        id="market-structure",
+        status="pass",
+        detail=(
+            f"{len(structure.breaks)} breaks, {len(structure.costs)} costs, "
+            f"{len(structure.sessions)} regimes"
+        ),
+    )
+
+
+def _finding_lines(report: BarQualityReport) -> tuple[str, ...]:
+    lines = tuple(
+        f"{issue.code}: {issue.subject} - {issue.message}" for issue in report.issues[:12]
+    )
+    if len(report.issues) > 12:
+        lines += (f"... {len(report.issues) - 12} more",)
+    return lines
+
+
+def _price_data(
+    bars_path: Path | None,
+    calendar_path: Path | None,
+    as_of: date,
+    max_age_days: int,
+) -> Check:
+    if bars_path is None:
+        return Check(
+            id="price-data",
+            status="unavailable",
+            detail="no bar file supplied; T0.10 has no licensed price source",
+        )
+    try:
+        payload = json.loads(bars_path.read_text(encoding="utf-8"))
+        rows = payload["bars"] if isinstance(payload, dict) else payload
+        if not isinstance(rows, list):
+            raise ValueError("the bar payload must be a list or an object with a bars list")
+        calendar = TradingCalendar.from_json(calendar_path) if calendar_path else None
+        report = check_bars(
+            rows,
+            as_of=as_of,
+            max_age_days=max_age_days,
+            calendar=calendar,
+        )
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        return Check(
+            id="price-data",
+            status="fail",
+            detail=f"bar check failed: {error}",
+        )
+    errors = sum(1 for issue in report.issues if issue.severity == "error")
+    warnings = sum(1 for issue in report.issues if issue.severity == "warning")
+    if report.status == "failed":
+        status: CheckStatus = "fail"
+    elif report.status == "degraded":
+        status = "warn"
+    else:
+        status = "pass"
+    return Check(
+        id="price-data",
+        status=status,
+        detail=(
+            f"{report.accepted}/{report.rows} bars accepted; {errors} errors, {warnings} warnings"
+        ),
+        findings=_finding_lines(report),
+    )
+
+
+def run_doctor(
+    *,
+    root: Path = Path("."),
+    bars_path: Path | None = None,
+    calendar_path: Path | None = None,
+    as_of: date | None = None,
+    max_age_days: int = 3,
+    env_file: Path | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> DoctorReport:
+    """Run the v0 checks; absent systems stay explicitly unavailable."""
+    if max_age_days < 0:
+        raise ValueError("max_age_days cannot be negative")
+    cutoff = date.today() if as_of is None else as_of
+    checks = [
+        _configuration(env_file, environ),
+        _market_structure(root),
+        _price_data(bars_path, calendar_path, cutoff, max_age_days),
+        Check(
+            id="reconciliation",
+            status="unavailable",
+            detail="no ledger or broker statement is connected",
+        ),
+        Check(
+            id="hash-chain",
+            status="unavailable",
+            detail="the ledger hash chain is not implemented",
+        ),
+        Check(
+            id="risk-limits",
+            status="unavailable",
+            detail="the Risk Kernel is not implemented",
+        ),
+        Check(
+            id="standing-orders",
+            status="unavailable",
+            detail="the standing-order book is not implemented",
+        ),
+    ]
+    return DoctorReport(
+        generated_at=datetime.now(UTC),
+        as_of=cutoff,
+        checks=tuple(checks),
+        status=_overall(checks),
+    )
+
+
+def render_text(report: DoctorReport) -> str:
+    """A stable plain-text report for a terminal or a log."""
+    lines = [
+        f"sanjaya-doctor v0  status={report.status}  as_of={report.as_of.isoformat()}",
+        f"generated={report.generated_at.isoformat()}",
+    ]
+    for check in report.checks:
+        lines.append(f"{check.status:<11} {check.id:<18} {check.detail}")
+        lines.extend(f"    {finding}" for finding in check.findings)
+    return "\n".join(lines)
+
+
+def render_html(report: DoctorReport) -> str:
+    """A self-contained dashboard; every value is escaped."""
+    rows = []
+    for check in report.checks:
+        findings = "".join(f"<li>{html.escape(finding)}</li>" for finding in check.findings)
+        rows.append(
+            "<tr>"
+            f"<td>{html.escape(check.id)}</td>"
+            f'<td class="s-{check.status}">{check.status}</td>'
+            f"<td>{html.escape(check.detail)}"
+            + (f"<ul>{findings}</ul>" if findings else "")
+            + "</td></tr>"
+        )
+    style = (
+        "body{font-family:system-ui,sans-serif;margin:2rem;color:#1f2933;background:#f8fafc}"
+        "table{border-collapse:collapse;width:100%;background:#fff}"
+        "th,td{border:1px solid #cbd5e1;padding:.55rem;text-align:left;vertical-align:top}"
+        "th{background:#e2e8f0}.s-pass{color:#166534}.s-warn{color:#92400e}"
+        ".s-fail{color:#b91c1c}.s-unavailable{color:#475569}"
+    )
+    return (
+        '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8">'
+        "<title>SANJAYA doctor</title>"
+        f"<style>{style}</style></head><body>"
+        "<h1>sanjaya-doctor v0</h1>"
+        f"<p>Status: <strong>{report.status}</strong> &middot; "
+        f"as of {report.as_of.isoformat()} &middot; generated "
+        f"{report.generated_at.isoformat()}</p>"
+        "<table><thead><tr><th>Check</th><th>Status</th><th>Detail</th></tr></thead>"
+        "<tbody>" + "".join(rows) + "</tbody></table></body></html>"
+    )
+
+
+def write_html(report: DoctorReport, path: Path) -> None:
+    """Write the dashboard; the caller chooses the path and owns retention."""
+    path.write_text(render_html(report), encoding="utf-8")
+
+
+def _parse_day(value: str) -> date:
+    try:
+        return date.fromisoformat(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+
+
+def _parse_nonnegative(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("must be an integer") from error
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be non-negative")
+    return number
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="sanjaya-doctor", description="SANJAYA health check v0")
+    parser.add_argument("--root", type=Path, default=Path("."), help="repository root")
+    parser.add_argument("--bars", type=Path, help="JSON bar batch")
+    parser.add_argument("--calendar", type=Path, help="trading-calendar JSON")
+    parser.add_argument("--as-of", type=_parse_day, default=date.today(), help="cutoff date")
+    parser.add_argument(
+        "--max-age-days", type=_parse_nonnegative, default=3, help="freshness limit"
+    )
+    parser.add_argument("--env-file", type=Path, help="explicit settings file")
+    parser.add_argument("--html", type=Path, help="write a static dashboard here")
+    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    args = parser.parse_args(argv)
+    report = run_doctor(
+        root=args.root,
+        bars_path=args.bars,
+        calendar_path=args.calendar,
+        as_of=args.as_of,
+        max_age_days=args.max_age_days,
+        env_file=args.env_file,
+    )
+    if args.html is not None:
+        try:
+            write_html(report, args.html)
+        except OSError as error:
+            print(f"doctor could not write the dashboard: {error}", file=sys.stderr)
+            return 2
+        print(f"dashboard: {args.html}", file=sys.stderr)
+    if args.json:
+        print(json.dumps(report.model_dump(mode="json"), indent=2, sort_keys=True))
+    else:
+        print(render_text(report))
+    return {"healthy": 0, "degraded": 1, "incomplete": 1, "failed": 2}[report.status]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
