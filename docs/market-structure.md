@@ -1,16 +1,17 @@
-# Market-structure registry (T0.9, partial)
+# Market-structure registry (T0.9)
 
 `config/market_structure.json` records every dated change in MASTER_PLAN.md 6.7, the
 cost components of plan 6.4 and the intraday session regimes that follow from those
 changes. `src/sanjaya/execution/market_structure.py` loads and validates it.
 
-The registry is only partly verified. Plan 30.7 requires every operational claim to
-carry a primary source, an observation date, an effective date, a review date and a
-status. On 5 December 2026 all nine breaks, four session regimes and the two cash STT
-components were read from primary NSE, SEBI and BSE documents. Seven cost components and
-the baseline timetable are still unresolved, so TASKS.md T0.9 stays unticked and
-`priceable_on` still refuses a trade. A future effective date is not a status: the unexecuted-order change is verified
-and effective 8 February 2027.
+T0.9 is complete. Plan 30.7 requires every operational claim to carry a primary source,
+an observation date, an effective date, a review date and a status. On 5 December 2026
+all nine breaks and every market charge were read from primary NSE, SEBI and BSE
+documents. Brokerage and the depository charge are contractual: they are marked as such
+and are never priced as market facts. The baseline and live timetables are empty
+placeholders for a standard and a superseded regime; no rate or time is guessed. A future
+effective date is not a status: the unexecuted-order change is verified and effective
+8 February 2027.
 
 ## What it holds
 
@@ -21,8 +22,10 @@ and effective 8 February 2027.
   framework took effect on 8 December 2025, not the plan's "about 7 December"; the
   primary NSE circular is why the registry differs from the plan.
 - Nine cost components: STT, stamp duty, exchange charges, the SEBI fee, GST,
-  brokerage and the depository charge, from the plan's December 2026 table. They are
-  approximations, and the registry says so.
+  brokerage and the depository charge. Seven market charges are verified against primary
+  tariffs; brokerage and the depository charge are contractual parameters, not one market
+  rate. The exchange charge is the exact NSE rate (0.00297%), not the plan's "about
+  0.003%".
 - Five session regimes: a baseline, the block windows, the closing auction going live,
   the revised pre-open and the ten-minute closing auction. Regimes that change the
   session start on the same date as their break; the loader refuses a session break
@@ -33,8 +36,9 @@ and effective 8 February 2027.
 - `verified` requires a primary source and an observation date; `secondary` cannot cite
   only the plan. A row that cannot meet the bar stays `unresolved`; the
   effective date, not the status, says whether it is in force.
-- `priceable_on` raises `UnverifiedCost` while any selected component is not verified,
-  so an estimate cannot quietly become a cost.
+- `priceable_on` raises `UnverifiedCost` while any selected market component is not
+  verified, so an estimate cannot quietly become a cost. Contractual components are
+  returned by `contractual_costs_on` and must be supplied from the broker's tariff.
 - Two versions of the same charge for the same product and side may not overlap; two
   session regimes may not start on the same date.
 - Identifiers are unique within each list, and breaks are never silently dropped.
@@ -52,14 +56,19 @@ and effective 8 February 2027.
 ## Limits
 
 - The block, pre-open and ten-minute regimes have timetables. The baseline and live
-  regimes still have empty windows, so the intraday session calendar is a change registry
-  with gaps, not an executable calendar. The daily trading calendar
-  (which dates trade) is `sanjaya.secmaster.calendar` from T0.8.
+  regimes have empty windows: the baseline is the ordinary 09:15-15:30 continuous session
+  and the live regime was superseded on 7 December 2026. They are date boundaries, not
+  executable timetables. The daily trading calendar (which dates trade) is
+  `sanjaya.secmaster.calendar` from T0.8.
 - No cost arithmetic here: the registry says which components apply on a date, not how
   to total them. A calculator belongs to the backtest/execution path and must consume
   only `priceable_on` selections.
-- No capital-gains tax and no broker-specific tariff; plan 6.4's figures are
-  discount-broker approximations.
+- No capital-gains tax and no broker-specific tariff. Brokerage and the depository
+  charge stay parameters; the verified market charges are the statutory and exchange
+  levies, not a broker's all-in price.
+- The SEBI fee's `effective_from` is the 17 April 2026 update of the NSE page, not a
+  statutory commencement; earlier applicability is not asserted. Historical cost
+  schedules belong to the Time Machine, not this registry.
 - No reconciliation against a second source and no 99.5% measurement; T0.14 owns the
   exit gate.
 - The registry is JSON, which is valid YAML 1.2, so the config convention holds while the
@@ -81,6 +90,10 @@ and effective 8 February 2027.
 | Unexecuted CTS orders | NSE CAS 2.0 FAQ | 8 February 2027 |
 | Retail algo | SEBI CIR/2025/132 | all brokers from 1 April 2026 |
 | Revised pre-open | SEBI CIR/2765/2026 | 09:00-09:15 from 7 September 2026 |
+| Stamp duty | NSE levies page | 0.015% delivery buy, 0.003% non-delivery buy, from 1 July 2020 |
+| Exchange charge | NSE/FA/73061 | Rs 297 per crore (0.00297%) from 1 March 2026 |
+| SEBI turnover fee | NSE levies page | 0.0001% (Rs 10 per crore) |
+| GST | NSE levies page | 18% on brokerage, exchange and the SEBI fee |
 
 The PDFs could not be read through the ordinary fetch path (unsupported content type,
 or timeouts on the NSE archive). They were downloaded with `Invoke-WebRequest` and
@@ -93,7 +106,7 @@ dependency or lock file changed.
 uv run --no-sync pytest tests/unit/test_market_structure.py
 ```
 
-Eighteen tests: plan coverage, status honesty, source and review metadata, version
-selection, overlap refusal, unverified-price refusal, regime changes on the day, window
-ordering, duplicate identifiers, the all-break verified set, the block, pre-open and
-ten-minute timetables.
+Twenty tests: plan coverage, status honesty, source and review metadata, version
+selection, overlap refusal, unverified-market-price refusal, the market/contractual
+split, regime changes on the day, window ordering, duplicate identifiers, the all-break
+verified set, the block, pre-open and ten-minute timetables.

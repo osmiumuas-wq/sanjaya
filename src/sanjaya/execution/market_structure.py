@@ -3,9 +3,9 @@
 Plan 30.7 requires every operational claim to carry a primary source, an observation
 date, an effective date, a review date and a status. This module makes that contract
 executable: a claim cannot be marked verified without a primary source and the date it
-was read, and a cost table refuses to price a trade while any selected component is
-unverified. The registry in ``config/market_structure.json`` is deliberately unresolved:
-its rows come from MASTER_PLAN.md, not from a primary source read by the system.
+was read, and a cost table refuses to price a trade while any selected market component
+is unverified. Contractual charges (brokerage, depository) are a separate kind: they are
+never priced as market facts and must be supplied by the caller from the broker's tariff.
 """
 
 from __future__ import annotations
@@ -19,12 +19,13 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-Status = Literal["verified", "secondary", "unresolved"]
+Status = Literal["verified", "secondary", "unresolved", "contractual"]
 Tier = Literal["primary", "secondary", "plan"]
 Area = Literal["settlement", "block", "tax", "algo", "auction", "pre_open"]
 Product = Literal["delivery", "intraday", "both"]
 Side = Literal["buy", "sell", "both"]
 Basis = Literal["turnover_fraction", "per_order", "per_sell_day", "on_charges"]
+CostKind = Literal["market", "contractual"]
 
 
 class UnverifiedCost(ValueError):
@@ -83,6 +84,7 @@ class CostComponent(Claim):
     charge: str = Field(min_length=1)
     product: Product
     side: Side
+    kind: CostKind = "market"
     basis: Basis
     value: Decimal | None = None
     value_min: Decimal | None = None
@@ -90,6 +92,14 @@ class CostComponent(Claim):
     effective_from: date
     effective_to: date | None = None
     note: str = ""
+
+    @model_validator(mode="after")
+    def _kind_and_status_agree(self) -> Self:
+        if self.kind == "contractual" and self.status != "contractual":
+            raise ValueError("a contractual cost needs status contractual")
+        if self.kind == "market" and self.status == "contractual":
+            raise ValueError("a contractual status needs kind contractual")
+        return self
 
     @model_validator(mode="after")
     def _amount_matches_its_basis(self) -> Self:
@@ -204,15 +214,27 @@ class MarketStructure(BaseModel):
             and item.side in ("both", side)
         )
 
+    def contractual_costs_on(
+        self, on: date, *, product: Product = "delivery", side: Side = "buy"
+    ) -> tuple[CostComponent, ...]:
+        """Broker or depository charges; the caller must supply them, not the market."""
+        return tuple(
+            item
+            for item in self.costs_on(on, product=product, side=side)
+            if item.kind == "contractual"
+        )
+
     def priceable_on(
         self, on: date, *, product: Product = "delivery", side: Side = "buy"
     ) -> tuple[CostComponent, ...]:
-        """The same selection, refusing to proceed while any component is unverified."""
+        """Market components in force, refusing while any market component is unverified."""
         selected = self.costs_on(on, product=product, side=side)
-        blocked = tuple(item.id for item in selected if item.status != "verified")
+        blocked = tuple(
+            item.id for item in selected if item.kind == "market" and item.status != "verified"
+        )
         if blocked:
             raise UnverifiedCost(blocked)
-        return selected
+        return tuple(item for item in selected if item.kind == "market")
 
 
 def load_market_structure(path: Path | str) -> MarketStructure:

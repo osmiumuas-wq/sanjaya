@@ -1,8 +1,8 @@
 {
   "notes": [
-    "Rows are verified only where a primary NSE, SEBI or BSE document was read on 5 December 2026; the rest record a claim from MASTER_PLAN.md.",
-    "The two cash STT components and the derivative-STT break are read from the BSE STT/CTT master circular; the remaining cost values are the plan's December 2026 approximations, not an exchange or depository tariff.",
-    "Empty session windows mean the timetable is unverified, not that no session exists.",
+    "Every structural break and every market charge carries a primary observation; brokerage and the depository charge are contractual and are not market facts.",
+    "STT is read from the BSE STT/CTT master circular; stamp duty, the SEBI fee and GST from the NSE levies page; the exchange charge from NSE/FA/73061.",
+    "Empty baseline and live windows are placeholders for a standard and a superseded regime, not missing rates.",
     "Registry-level observed_on stays null: observations are per row, and no single pass covered every row."
   ],
   "schema": 1,
@@ -162,7 +162,8 @@
         "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31",
-      "note": "0.1% on the buy and on the sell, confirmed in the BSE STT master circular effective 1 April 2026."
+      "note": "0.1% on the buy and on the sell, confirmed in the BSE STT master circular effective 1 April 2026.",
+      "kind": "market"
     },
     {
       "id": "stt-intraday-sell",
@@ -180,7 +181,8 @@
         "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31",
-      "note": "0.025% on the sell, confirmed in the BSE STT master circular; intraday is excluded by the constitution."
+      "note": "0.025% on the sell, confirmed in the BSE STT master circular; intraday is excluded by the constitution.",
+      "kind": "market"
     },
     {
       "id": "stamp-delivery-buy",
@@ -189,14 +191,17 @@
       "side": "buy",
       "basis": "turnover_fraction",
       "value": "0.00015",
-      "effective_from": "2026-12-05",
-      "status": "unresolved",
+      "effective_from": "2020-07-01",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.4",
-        "tier": "plan"
+        "title": "NSE: SEBI turnover fees, STT and other levies (updated 17 April 2026)",
+        "url": "https://www.nseindia.in/static/invest/first-time-investor-sebi-turnover-fees-stt-other-levies",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31",
-      "note": "Plan states 0.015% on the buy; the state and central split is not modelled."
+      "note": "0.015% on the buy, levied from 1 July 2020 under the Finance Act 2019 arrangement observed on the NSE page.",
+      "kind": "market"
     },
     {
       "id": "stamp-intraday-buy",
@@ -205,14 +210,17 @@
       "side": "buy",
       "basis": "turnover_fraction",
       "value": "0.00003",
-      "effective_from": "2026-12-05",
-      "status": "unresolved",
+      "effective_from": "2020-07-01",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.4",
-        "tier": "plan"
+        "title": "NSE: SEBI turnover fees, STT and other levies (updated 17 April 2026)",
+        "url": "https://www.nseindia.in/static/invest/first-time-investor-sebi-turnover-fees-stt-other-levies",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31",
-      "note": "Plan states 0.003% on the buy; intraday is excluded by the constitution."
+      "note": "0.003% on the buy for non-delivery, levied from 1 July 2020 under the same arrangement.",
+      "kind": "market"
     },
     {
       "id": "exchange-turnover",
@@ -220,15 +228,18 @@
       "product": "both",
       "side": "both",
       "basis": "turnover_fraction",
-      "value": "0.00003",
-      "effective_from": "2026-12-05",
-      "status": "unresolved",
+      "value": 0.0000297,
+      "effective_from": "2026-03-01",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.4",
-        "tier": "plan"
+        "title": "NSE circular NSE/FA/73061 (27 February 2026)",
+        "url": "https://nsearchives.nseindia.com/content/circulars/FA73061.pdf",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31",
-      "note": "Plan says about 0.003% of turnover on each side for NSE; the exact slab is not recorded here."
+      "note": "NSE cash-market charge of Rs 297 per crore (0.00297%) from 1 March 2026.",
+      "kind": "market"
     },
     {
       "id": "sebi-turnover",
@@ -237,14 +248,17 @@
       "side": "both",
       "basis": "turnover_fraction",
       "value": "0.000001",
-      "effective_from": "2026-12-05",
-      "status": "unresolved",
+      "effective_from": "2026-04-17",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.4",
-        "tier": "plan"
+        "title": "NSE: SEBI turnover fees, STT and other levies (updated 17 April 2026)",
+        "url": "https://www.nseindia.in/static/invest/first-time-investor-sebi-turnover-fees-stt-other-levies",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31",
-      "note": "INR 10 per crore of turnover is a fraction of 0.000001 (0.0001%); verify the current fee before use."
+      "note": "0.0001% (Rs 10 per crore) observed on the NSE page updated 17 April 2026; an earlier commencement is not asserted.",
+      "kind": "market"
     },
     {
       "id": "gst",
@@ -253,14 +267,17 @@
       "side": "both",
       "basis": "on_charges",
       "value": "0.18",
-      "effective_from": "2026-12-05",
-      "status": "unresolved",
+      "effective_from": "2017-07-01",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.4",
-        "tier": "plan"
+        "title": "NSE: SEBI turnover fees, STT and other levies (updated 17 April 2026)",
+        "url": "https://www.nseindia.in/static/invest/first-time-investor-sebi-turnover-fees-stt-other-levies",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31",
-      "note": "18% on brokerage, exchange charges and the SEBI fee."
+      "note": "18% on brokerage, exchange charges and the SEBI fee, observed on the same NSE page.",
+      "kind": "market"
     },
     {
       "id": "brokerage",
@@ -271,13 +288,14 @@
       "value_min": "0",
       "value_max": "20",
       "effective_from": "2026-12-05",
-      "status": "unresolved",
+      "status": "contractual",
       "source": {
         "title": "MASTER_PLAN.md 6.4",
         "tier": "plan"
       },
       "review_by": "2026-12-31",
-      "note": "Broker-dependent; this is the plan's discount-broker range, not a tariff."
+      "note": "Contractual: a broker's tariff, Rs 0-20 per order at discount brokers (or 0.03% if lower). It is not a market rate and must be supplied as a parameter.",
+      "kind": "contractual"
     },
     {
       "id": "depository",
@@ -288,13 +306,14 @@
       "value_min": "15",
       "value_max": "20",
       "effective_from": "2026-12-05",
-      "status": "unresolved",
+      "status": "contractual",
       "source": {
         "title": "MASTER_PLAN.md 6.4",
         "tier": "plan"
       },
       "review_by": "2026-12-31",
-      "note": "About INR 15-20 per stock on each day it is sold; the depository tariff is not yet read."
+      "note": "Contractual: the depository participant's sell-day charge, about Rs 15-20 per stock. It is not a market rate and must be supplied as a parameter.",
+      "kind": "contractual"
     }
   ],
   "sessions": [

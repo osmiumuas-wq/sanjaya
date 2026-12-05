@@ -118,9 +118,74 @@ def test_every_break_is_verified(registry: MarketStructure) -> None:
     assert not [item for item in registry.breaks if item.status == "unresolved"]
 
 
-def test_only_the_stt_costs_have_been_verified(registry: MarketStructure) -> None:
-    verified = {item.id for item in registry.costs if item.status == "verified"}
-    assert verified == {"stt-delivery", "stt-intraday-sell"}
+def test_market_costs_are_verified_and_contractual_costs_are_explicit(
+    registry: MarketStructure,
+) -> None:
+    market = {item.id for item in registry.costs if item.kind == "market"}
+    assert market == {
+        "stt-delivery",
+        "stt-intraday-sell",
+        "stamp-delivery-buy",
+        "stamp-intraday-buy",
+        "exchange-turnover",
+        "sebi-turnover",
+        "gst",
+    }
+    assert all(item.status == "verified" for item in registry.costs if item.kind == "market")
+    contractual = {item.id for item in registry.costs if item.kind == "contractual"}
+    assert contractual == {"brokerage", "depository"}
+    assert all(
+        item.status == "contractual" for item in registry.costs if item.kind == "contractual"
+    )
+
+
+def test_priceable_on_returns_market_costs_only(registry: MarketStructure) -> None:
+    priced = registry.priceable_on(PLAN_DATE)
+    assert {item.id for item in priced} == {
+        "stt-delivery",
+        "stamp-delivery-buy",
+        "exchange-turnover",
+        "sebi-turnover",
+        "gst",
+    }
+    contractual = registry.contractual_costs_on(PLAN_DATE, side="sell")
+    assert {item.id for item in contractual} == {"brokerage", "depository"}
+
+
+def test_a_market_cost_without_verification_refuses_to_price() -> None:
+    unknown = CostComponent(
+        id="unknown",
+        charge="stt",
+        product="delivery",
+        side="both",
+        basis="turnover_fraction",
+        value=Decimal("0.001"),
+        effective_from=PLAN_DATE,
+        status="unresolved",
+        source=Source(title="the plan", tier="plan"),
+        review_by=REVIEW,
+    )
+    table = structure(costs=(unknown,))
+    with pytest.raises(UnverifiedCost, match="unknown"):
+        table.priceable_on(PLAN_DATE)
+
+
+def test_a_contractual_cost_cannot_claim_market_verification() -> None:
+    with pytest.raises(ValidationError, match="contractual"):
+        CostComponent(
+            id="broker",
+            charge="brokerage",
+            product="both",
+            side="both",
+            kind="contractual",
+            basis="per_order",
+            value_min=Decimal("0"),
+            value_max=Decimal("20"),
+            effective_from=PLAN_DATE,
+            status="verified",
+            source=primary(),
+            review_by=REVIEW,
+        )
 
 
 def test_block_windows_and_their_date_come_from_the_circular(
@@ -209,13 +274,6 @@ def test_overlapping_cost_versions_are_refused() -> None:
                 percentage("new", start=date(2026, 7, 1)),
             )
         )
-
-
-def test_an_unresolved_table_refuses_to_price(registry: MarketStructure) -> None:
-    selected = registry.costs_on(PLAN_DATE)
-    assert "stt-delivery" in {item.id for item in selected}
-    with pytest.raises(UnverifiedCost, match="stamp-delivery-buy"):
-        registry.priceable_on(PLAN_DATE)
 
 
 def test_session_regimes_change_on_the_day_of_the_break(

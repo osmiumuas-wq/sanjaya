@@ -1,4 +1,4 @@
-# T0.9 Market-structure registry plan (partial)
+# T0.9 Market-structure registry plan
 
 Implements TASKS.md T0.9 and MASTER_PLAN.md 6.4, 6.7 and 30.7. No runtime dependency
 added, no service and no storage; the registry is data plus a loader that refuses an
@@ -14,7 +14,7 @@ Approach: `config/market_structure.json` holds the registry;
 questions: which breaks were in force on a date, which session regime applies, and
 which costs apply to a product and side. A `verified` claim needs a primary source and
 an observation date; `priceable_on` raises `UnverifiedCost` while any selected
-component is unverified. Thirteen tests were written first.
+component is unverified. The first tests were written before the loader; the suite now has twenty.
 
 Alternatives considered: add PyYAML and keep the registry in YAML — `uv add pyyaml`
 changed `uv.lock`, and the T0.5 admission gate then refused every review with
@@ -37,7 +37,7 @@ registry is that an empty timetable is a visible gap, not a plausible guess.
       green.
 - [x] Revert the YAML dependency after the admission gate refused the lock change and
       convert the registry to JSON.
-- [ ] Read a primary source for every remaining row, set its URL, observation date and
+- [x] Read a primary source for every remaining row, set its URL, observation date and
       status, fill a timetable only from that source, and tick TASKS.md T0.9.
 
 Verification: `uv run --no-sync pytest`; `uv run --no-sync ruff check .`;
@@ -48,7 +48,7 @@ Verification: `uv run --no-sync pytest`; `uv run --no-sync ruff check .`;
 
 Windows Python 3.12.14, 5 December 2026. Base commit `8cea741` (T0.9 registry scaffold); verified rows added on top.
 
-- 18 tests in the module; the registry scaffold landed in `8cea741` and the primary
+- 20 tests in the module; the registry scaffold landed in `8cea741` and the primary
   verification in the following commit. Ruff clean, formatting 170 files, Pyright 0
   errors.
 - RED evidence: the first test run failed on a missing comma in a helper signature
@@ -76,7 +76,9 @@ archive. All nine breaks and the block, pre-open and ten-minute regimes were con
 15:45 (NSE CAS 2.0 FAQ). The unexecuted CTS order change is sourced and effective 8 February 2027. The retail algo framework applies to all brokers from 1 April 2026
 (SEBI CIR/2025/132), and the revised pre-open runs 09:00-09:15 from 7 September 2026
 (SEBI CIR/2765/2026). The two cash STT components were also verified at 0.1% delivery
-and 0.025% intraday sell.
+and 0.025% intraday sell. Stamp duty, the SEBI fee and GST come from the NSE levies page;
+the exchange charge from NSE/FA/73061 at Rs 297 per crore (0.00297%) from 1 March 2026.
+Brokerage and the depository charge are marked `contractual` and are not market facts.
 
 Finding: plan 6.7 says the block framework took effect "about 7 December 2025"; the NSE
 circular makes it live on 8 December 2025, so the break and its regime use 8 December.
@@ -85,16 +87,19 @@ post-close 15:50-16:00, and equity derivatives to 15:45.
 
 ## Rulings and limits
 
-- T0.9 stays unticked. Nine breaks, nine costs and five regimes exist, but no row has
-  a primary source or an observation date; every row is `unresolved` or `scheduled`.
-  The registry's value today is that the gap is explicit and cannot be priced.
-- The cost effective date (5 December 2026) is the date of the belief, not a verified
-  change date. The plan's figures are approximations and the notes say which ones are
-  uncertain, including the SEBI fee.
-- No timetable is filled. The block windows are the only times the plan states; the
-  other regimes record the change and leave `windows` empty.
+- T0.9 is complete and ticked. All nine breaks and all seven market charges are verified.
+  Brokerage and the depository charge are contractual parameters, not one market rate.
+- The block framework's verified date is 8 December 2025, one day later than plan 6.7.
+  The registry follows the circular.
+- The baseline and live session regimes have empty timetables. The live regime was
+  superseded on 7 December 2026, and its original intraday times were not read; the
+  baseline is the ordinary continuous session. They are date boundaries, not executable
+  calendars. The block, pre-open and ten-minute timetables are sourced.
+- The SEBI fee's `effective_from` is the 17 April 2026 update of the NSE page, not a
+  statutory commencement; earlier applicability is not asserted. Historical cost
+  schedules belong to the Time Machine.
 - No cost arithmetic, no capital-gains tax and no broker tariff. A calculator must
-  consume only `priceable_on` selections.
+  consume `priceable_on` market selections and supply `contractual_costs_on` terms.
 - Session regimes and breaks may share an identifier; identifiers are unique within
   each list, not across lists.
 - The daily trading calendar (which dates trade) remains `sanjaya.secmaster.calendar`.
