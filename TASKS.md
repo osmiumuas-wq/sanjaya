@@ -40,7 +40,9 @@ Exit gate: at least 99.5% reconciliation with a second source, and point-in-time
 - [x] T0.9 Session calendar and cost tables covering every change in plan 6.7, each with its primary source link, effective date, review date and unresolved status where applicable (plan 6.4, 6.7, 30.7).
   - Completed 5 December 2026: `config/market_structure.json` and `src/sanjaya/execution/market_structure.py` register all nine 6.7 breaks and nine cost components, with 20 tests. All breaks and all seven market charges are verified against primary NSE, SEBI and BSE documents; brokerage and the depository charge are contractual parameters. The block date is the circular's 8 December 2025, not the plan's 7 December. The baseline and live timetables remain empty placeholders.
 - [ ] T0.10 Load end-of-day price history from the source chosen in O1 (plan 9.2).
-- [ ] T0.11 Time Machine API with explicit public-history and observed-history modes, immutable snapshot manifests and the late-arrival/revision fixtures (plan 8.3, 30.3).
+  - Blocked on O1: no licensed price-history source has been chosen, so no real series may be loaded.
+- [x] T0.11 Time Machine API with explicit public-history and observed-history modes, immutable snapshot manifests and the late-arrival/revision fixtures (plan 8.3, 30.3).
+  - Completed 5 December 2026: `src/sanjaya/time_machine.py` and 19 tests implement the 30.3 fixture, manifest pinning, transitive supersession, equal-time conflicts and backfill. In-memory only; no parser, database or HTTP API.
 - [ ] T0.12 Data-quality dashboard and `sanjaya-doctor` v0 (plan 13.2).
 - [ ] T0.13 First golden day recorded; first Streamlit pages (plan 21.1, week 3).
 - [ ] T0.14 Exit-gate check: reconciliation with a second source of at least 99.5%; point-in-time tests pass. Report denominators, missingness and critical invariant results, and measure a restore against the RPO/RTO (plan 30.6, 30.8).

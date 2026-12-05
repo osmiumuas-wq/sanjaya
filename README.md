@@ -15,6 +15,8 @@ T0.2 supplies PostgreSQL 17/pgvector, Valkey, Dagster and verified local raw sto
 
 The point-in-time security master, exchange calendar and corporate-action adjustments (engine E1) are in `src/sanjaya/secmaster/`; the contract, the refusals and the limits are in [the security master note](docs/secmaster.md).
 
+The bitemporal source core is in `src/sanjaya/time_machine.py`; public and observed history, the 30.3 fixture and the limits are in [the Time Machine note](docs/time-machine.md).
+
 ## Checks
 
 With uv (Python 3.12, from `.python-version`):
