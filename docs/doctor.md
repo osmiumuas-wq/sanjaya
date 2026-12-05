@@ -16,7 +16,9 @@ uv run --no-sync python -m sanjaya.doctor --html build/doctor.html
 
 `--bars` is an explicit local JSON batch. No source is discovered, downloaded or written.
 `--reconciliation` is a report written by `sanjaya-reconcile`; the doctor validates its
-cutoff and reads its status, but does not rerun the comparison. `--html` writes a
+cutoff and reads its coverage status and findings, but does not rerun the comparison.
+Any reconciliation error fails the check even when coverage passes; warning-only findings
+degrade it. `--html` writes a
 self-contained page; it does not start a server. The Streamlit pages belong to T0.13.
 
 ## Checks

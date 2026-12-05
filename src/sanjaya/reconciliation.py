@@ -340,8 +340,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(report.model_dump(mode="json"), indent=2, sort_keys=True))
     else:
         print(render_text(report))
-    has_warning = any(issue.severity == "warning" for issue in report.issues)
-    return 0 if report.status == "passed" and not has_warning else 1
+    return 0 if report.status == "passed" and not report.issues else 1
 
 
 if __name__ == "__main__":

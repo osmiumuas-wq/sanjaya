@@ -1,13 +1,16 @@
 # HANDOFF: where the work stands
 
-Working now: chatgpt (05 December 2026, 13:36 IST; continuing T0.14 from DeepSeek handoff)
-Last updated: 5 December 2026, by chatgpt (O1 source research; continuing from DeepSeek)
+Working now: nobody
+Last updated: 5 December 2026, by chatgpt (O1 source research and T0.14 error-handling correction)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- T0.14 correction: the CLI and doctor no longer accept coverage-passing reports with error findings. Invalid, future or duplicate rows can be excluded while remaining coverage is 100%; 199/200 matches can also reach the numeric threshold with a mismatch error. CLI now requires a clean report; doctor fails any error before considering warnings. Numeric coverage and the 99.5% threshold are unchanged.
+- T0.14 regression evidence: ten synthetic consumer cases cover invalid/future/duplicate rows, an exact-threshold mismatch and mixed error/warning findings. Before the fix nine failed and the existing mixed-warning CLI behaviour already passed; afterwards all 45 reconciliation/doctor tests passed. Full Windows/Python 3.12.14 verification: 245 tests, Ruff, formatting (185 files) and Pyright passed. Fresh read-only review found no actionable issues. No dependency, real dataset, service or volume changed.
 
 - O1 research: `docs/research/price-history-sources.md` compares five licensed-source candidates, records current pricing where established, separates advertised history from verified coverage, and prepares an unsent procurement enquiry. NSE Data & Analytics and LSEG are the first quote candidates; TrueData and Global Datafeeds publish simulation restrictions that require an explicitly permitted route before A1 use. O1 remains an owner decision; no provider, contract, sample or dependency was admitted.
 - Baseline after DeepSeek: locked sync, Ruff, formatting (184 files), Pyright and all 235 tests passed on Windows/Python 3.12.14.
@@ -68,7 +71,7 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
-T0.12 is complete. T0.14's reconciliation core and its doctor integration are complete in this commit, but T0.14 itself remains open: no licensed primary source or independent second source exists, so no real 99.5% measurement, point-in-time gate or restore drill has run. A follow-up inspection found that the reconciliation CLI and doctor inspect warnings but not error-severity findings when coverage passes. Next, reproduce this potential false-green result with synthetic regression tests before changing it. T0.10 cannot start without O1. T0.13's first golden day also needs T0.10, and its Streamlit pages would change `uv.lock` and need a full T0.5 admission. T0.9 remains complete; its baseline and live timetables are empty placeholders. Production integrations remain unimplemented; the local development stack is running with synthetic probe data only.
+T0.12 is complete. T0.14's reconciliation core and its doctor integration are complete in this commit, but T0.14 itself remains open: no licensed primary source or independent second source exists, so no real 99.5% measurement, point-in-time gate or restore drill has run. The false-green CLI/doctor behaviour found during handover has been reproduced and corrected. No code task is actively in progress. T0.10 cannot start without O1. T0.13's first golden day also needs T0.10, and its Streamlit pages would change `uv.lock` and need a full T0.5 admission. T0.9 remains complete; its baseline and live timetables are empty placeholders. Production integrations remain unimplemented; the local development stack is running with synthetic probe data only.
 
 ## Next step
 

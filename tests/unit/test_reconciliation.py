@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from sanjaya.doctor import run_doctor
 from sanjaya.reconciliation import main, reconcile
 
 
@@ -248,3 +249,48 @@ def test_cli_does_not_pass_a_warning_only_report(tmp_path: Path) -> None:
     )
     code = main(["--primary", str(primary), "--secondary", str(secondary), "--as-of", "2026-12-04"])
     assert code == 1
+
+
+@pytest.mark.parametrize("consumer", ["cli", "doctor"])
+@pytest.mark.parametrize("defect", ["invalid", "future", "duplicate", "mismatch", "mixed"])
+def test_error_findings_block_consumers_even_when_coverage_passes(
+    tmp_path: Path, consumer: str, defect: str
+) -> None:
+    primary_rows = [bar()]
+    secondary_rows = [bar()]
+    if defect in {"invalid", "mixed"}:
+        primary_rows.append(bar(on="2026-12-03", close="-1"))
+    elif defect == "future":
+        primary_rows.append(bar(on="2026-12-05"))
+    elif defect == "duplicate":
+        primary_rows.extend([bar(on="2026-12-03"), bar(on="2026-12-03")])
+    else:
+        primary_rows = [
+            bar(on=(date(2025, 1, 1) + timedelta(days=i)).isoformat()) for i in range(200)
+        ]
+        secondary_rows = list(primary_rows)
+        secondary_rows[-1] = {**secondary_rows[-1], "close": "105"}
+    if defect == "mixed":
+        secondary_rows.append(bar(on="2026-12-02"))
+
+    result = reconcile(primary_rows, secondary_rows, as_of=date(2026, 12, 4))
+    assert result.status == "passed"
+    assert result.coverage == Decimal("0.995" if defect == "mismatch" else "1")
+    assert any(issue.severity == "error" for issue in result.issues)
+
+    if consumer == "cli":
+        primary = tmp_path / "primary.json"
+        secondary = tmp_path / "secondary.json"
+        primary.write_text(json.dumps({"bars": primary_rows}), encoding="utf-8")
+        secondary.write_text(json.dumps({"bars": secondary_rows}), encoding="utf-8")
+        code = main(
+            ["--primary", str(primary), "--secondary", str(secondary), "--as-of", "2026-12-04"]
+        )
+        assert code == 1
+    else:
+        path = tmp_path / "reconciliation.json"
+        path.write_text(result.model_dump_json(), encoding="utf-8")
+        doctor = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), reconciliation_path=path)
+        check = next(item for item in doctor.checks if item.id == "reconciliation")
+        assert check.status == "fail"
+        assert doctor.status == "failed"

@@ -56,11 +56,16 @@ uv run --no-sync python -m sanjaya.reconciliation \
 Each file may be a JSON list of bars or an object with a `bars` list. The reader accepts the
 encodings Python's `json` module detects, including UTF-8 with or without a BOM and the
 UTF-16 output produced by PowerShell redirection. Exit codes: `0` only for a clean
-`passed` report, `1` for `failed`, `empty` or a warning-only report, and `2` for unreadable
+`passed` report, `1` for `failed`, `empty` or any error/warning finding, and `2` for unreadable
 input or invalid arguments. A warning-only report (for example extra secondary bars) does not
 pass the gate silently; the doctor also degrades it.
 The JSON report can be passed to `sanjaya-doctor --reconciliation`; the doctor refuses a
-report whose cutoff differs from its own and degrades on warning-only reports.
+report whose cutoff differs from its own, fails on any error finding and degrades on
+warning-only reports. Errors take precedence when both severities are present.
+
+The report's `status` describes coverage only: 199/200 matches reaches the 99.5% threshold,
+but its remaining mismatch is still an error. Likewise, excluding an invalid, duplicate or
+future row can leave 100% coverage of usable rows. Neither case is a clean CLI/doctor pass.
 
 ## Limits
 

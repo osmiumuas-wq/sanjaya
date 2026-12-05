@@ -189,7 +189,8 @@ def _reconciliation(path: Path | None, as_of: date) -> Check:
     if len(report.issues) > 12:
         findings += (f"... {len(report.issues) - 12} more",)
     has_warning = any(issue.severity == "warning" for issue in report.issues)
-    if report.status != "passed":
+    has_error = any(issue.severity == "error" for issue in report.issues)
+    if report.status != "passed" or has_error:
         status: CheckStatus = "fail"
     elif has_warning:
         status = "warn"
