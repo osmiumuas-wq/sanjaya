@@ -59,7 +59,7 @@ P1–P6 plan upgrades and T0.1–T0.8 implementation completed. T0.3 hosted exec
 
 ## In progress
 
-T0.9 is half-written by design. The registry, loader and tests are committed and green, but every row cites only the plan: no primary source has been read, no cost rate is verified and no intraday timetable is filled. The task must not be ticked until each row carries a primary source link and an observation date, or a recorded reason why it cannot. Production integrations and the later foundation tasks remain unimplemented; the local development stack is running with synthetic probe data only.
+T0.9 is half-written by design. The registry, loader and tests are committed and green, but every row cites only the plan: no primary source has been read, no cost rate is verified and no intraday timetable is filled. The task must not be ticked until each row carries a primary source link and an observation date, or a recorded reason why it cannot. On 5 December 2026 the NSE closing-auction page and its CAS 2.0 FAQ PDF were tried and both timed out after 30 seconds, so no row was marked verified. A search index surfaced NSE circulars NSE/CMTR/75479 (live 3 August 2026) and the CAS 2.0 FAQ (effective 7 December 2026; unexecuted orders 8 February 2027), but a search excerpt is not a primary read. Production integrations and the later foundation tasks remain unimplemented; the local development stack is running with synthetic probe data only.
 
 ## Next step
 
