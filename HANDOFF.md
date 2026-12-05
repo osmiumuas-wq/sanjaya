@@ -1,13 +1,16 @@
 # HANDOFF: where the work stands
 
-Working now: nobody
-Last updated: 5 December 2026, by deepseek (T0.14 reconciliation core complete; the real exit gate waits on O1)
+Working now: chatgpt (05 December 2026, 13:36 IST; continuing T0.14 from DeepSeek handoff)
+Last updated: 5 December 2026, by chatgpt (O1 source research; continuing from DeepSeek)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- O1 research: `docs/research/price-history-sources.md` compares five licensed-source candidates, records current pricing where established, separates advertised history from verified coverage, and prepares an unsent procurement enquiry. NSE Data & Analytics and LSEG are the first quote candidates; TrueData and Global Datafeeds publish simulation restrictions that require an explicitly permitted route before A1 use. O1 remains an owner decision; no provider, contract, sample or dependency was admitted.
+- Baseline after DeepSeek: locked sync, Ruff, formatting (184 files), Pyright and all 235 tests passed on Windows/Python 3.12.14.
 
 - Shared workflow set up: `AGENTS.md` (rules), `HANDOFF.md` (this file), `TASKS.md` (task list), `RESUME_PROMPT.md` (prompts to paste), `.gitignore`.
 - The plan: `MASTER_PLAN.md`, version 12.0 with Chapters 30–35 and accepted ADR-069 through ADR-074. Summaries: `SANJAYA_BRIEFING_SHORT.md` and `SANJAYA_BRIEFING.md`.
@@ -65,15 +68,15 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
-T0.12 is complete. T0.14's reconciliation core and its doctor integration are complete in this commit, but T0.14 itself remains open: no licensed primary source or independent second source exists, so no real 99.5% measurement, point-in-time gate or restore drill has run. No code task is actively in progress. T0.10 cannot start without O1. T0.13's first golden day also needs T0.10, and its Streamlit pages would change `uv.lock` and need a full T0.5 admission. T0.9 remains complete; its baseline and live timetables are empty placeholders. Production integrations remain unimplemented; the local development stack is running with synthetic probe data only.
+T0.12 is complete. T0.14's reconciliation core and its doctor integration are complete in this commit, but T0.14 itself remains open: no licensed primary source or independent second source exists, so no real 99.5% measurement, point-in-time gate or restore drill has run. A follow-up inspection found that the reconciliation CLI and doctor inspect warnings but not error-severity findings when coverage passes. Next, reproduce this potential false-green result with synthetic regression tests before changing it. T0.10 cannot start without O1. T0.13's first golden day also needs T0.10, and its Streamlit pages would change `uv.lock` and need a full T0.5 admission. T0.9 remains complete; its baseline and live timetables are empty placeholders. Production integrations remain unimplemented; the local development stack is running with synthetic probe data only.
 
 ## Next step
 
-Ask the owner for O1 (licensed price-history source). When it arrives, do T0.10, run `sanjaya-reconcile` against the primary batch and an independent second-source batch, pass the JSON report to `sanjaya-doctor --reconciliation`, then choose the reconciliation denominator, universe and date range with the source evidence. Only after that can T0.14's 99.5% gate and restore drill be signed. Do not add Streamlit until its version, licence and lock change pass the T0.5 dependency gate. If the owner wants work before O1, the next Phase 1 task is T1.1, but it needs an explicit source and licence choice first.
+Use `docs/research/price-history-sources.md` to obtain matching licensed-source coverage and usage quotes for O1. The owner requested research, which is now recorded; do not repeat the original source question. When the owner selects a permitted source, do T0.10, run `sanjaya-reconcile` against the primary batch and an independent second-source batch, pass the JSON report to `sanjaya-doctor --reconciliation`, then choose the reconciliation denominator, universe and date range with the source evidence. Only after that can T0.14's 99.5% gate and restore drill be signed. Do not add Streamlit until its version, licence and lock change pass the T0.5 dependency gate. If the owner wants work before O1, the next Phase 1 task is T1.1, but it needs an explicit source and licence choice first.
 
 ## Waiting on the owner
 
-- O1: choose the licensed price-history source. This blocks T0.10.
+- O1: choose the licensed price-history source after reviewing `docs/research/price-history-sources.md` and obtaining matching quotes/usage terms. Both the one-off archive budget and recurring budget are unset. This blocks T0.10; no enquiry has been sent.
 - O2: choose the brokers, and set up DDPI and a static IP.
 - O3: draft the mandate.
 - O5: identify/configure the intended GitHub repository and push the committed workflow, then verify both hosted CI jobs. No remote exists yet; hosted execution and branch protection remain unverified.

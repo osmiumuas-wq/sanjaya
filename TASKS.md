@@ -19,6 +19,7 @@ Work top to bottom. Tick a box only when the task's tests pass and it is committ
 ## Owner tasks (only you can do these)
 
 - [ ] O1 Choose the licensed price-history source (plan 9.2, 9.8).
+  - Research completed 5 December 2026: [source comparison and unsent enquiry](docs/research/price-history-sources.md). NSE/LSEG quote shortlist; simulation-use restrictions on TrueData/Global Datafeeds remain unresolved. No source or contract selected.
 - [ ] O2 Choose the brokers; set up DDPI and a static IP (plan 16.6, 16.7).
 - [ ] O3 Draft your mandate (plan 4.1).
 - [x] O4 Set your Git name and email: done for this repository only, using the same identity as the astracad project.
