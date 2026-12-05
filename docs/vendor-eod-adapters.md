@@ -1,0 +1,71 @@
+# TrueData and Global Datafeeds: offline EOD adapters
+
+Status: **protocol preparation, synthetic tests only**, 5 December 2026. The owner confirmed that neither licensed account nor usage permission exists. T0.10's real-data ingestion remains incomplete.
+
+The three modules under `src/sanjaya/ingest/exchange/` prepare read-only EOD requests and decode responses into the existing `Bar` type. They have no HTTP transport, credentials, authentication, browser automation, scheduler or order interface. No provider request has been made. A successful synthetic test is not an entitlement or live compatibility test.
+
+## Why official APIs
+
+The requested [Reverse API Engineer repository](https://github.com/kalil0321/reverse-api-engineer) was inspected at commit `5868caea31f0f50442a716a6a1a993f049a525a6`. Its [skill](https://github.com/kalil0321/reverse-api-engineer/blob/5868caea31f0f50442a716a6a1a993f049a525a6/skills/reverse-api-engineer/SKILL.md) directs users to skip it when an official API covers the task. Both providers have historical APIs. Its MIT licence concerns the tool, not rights to market data. RAE was not installed or run; no browser session or HAR was captured. No upstream code was copied or admitted to runtime.
+
+## Protocol evidence and open questions
+
+| Provider | Inspected evidence | Implementation and remaining uncertainty |
+|---|---|---|
+| TrueData | [getBarData reference](https://truedataapi.readme.io/reference/getbardata) specifies GET `https://history.truedata.in/getbars`, symbol/from/to/interval/response and bearer authentication. Its OpenAPI response schema is effectively empty. | Plan uses `interval=eod`, `response=csv` and `YYMMDDT00:00:00` through `YYMMDDT23:59:59`. No token exchange is implemented. |
+| TrueData SDK | [Official package](https://pypi.org/project/truedata/7.0.3/) was inspected in memory, not installed/imported: wheel SHA-256 `d6e46c6c769b324f3913621108890c6124a545c16423bc3d785919710d0cad03`. Its history wrapper corroborates date formatting and CSV/timestamp parsing. | Decoder's `timestamp,open,high,low,close,volume` profile, optional `oi`/`openinterest`, is **provisional until an entitled response confirms it**. Header case/order may vary. Do not treat the separate Sheets JSON interface as this REST response. Compressed SDK envelopes are unsupported. Adjustment basis is `unknown`; do not label the series raw. |
+| Global Datafeeds | [GetHistory reference](https://globaldatafeeds.in/global-datafeeds-apis/global-datafeeds-apis/rest-api-documentation/function-gethistory/) defines path, parameters, Unix-second request bounds, and split adjustment enabled by default. | Plan fixes `periodicity=DAY`, `period=1`, `max=0` and `AdjustSplits=false`. No host is guessed: the subscription supplies endpoint/port. Requesting unadjusted data is recorded as `unadjusted_requested`, not verification that the provider complied. |
+| Global Datafeeds response | [JSON examples](https://globaldatafeeds.in/resources/API_Example_pdf/GFDL_REST_GetHistory_JSON_FORMAT.pdf), page 3, show `OHLC` rows with uppercase fields and epoch **milliseconds**; the textual reference describes **seconds**. | Decoder requires an explicit `timestamp_unit`; no magnitude heuristic. Live endpoint behaviour must settle the discrepancy. `TRADEDQTY` is preserved as an integer; share/lot units need contractual/sample confirmation. |
+
+TrueData's [support page](https://feedback.truedata.in/knowledge-base/article/historical-data-availability-through-rest-api) describes default daily history as 10+ years and mentions an extended-history add-on. This improves the public evidence but does not establish the required 20+ years or delisted coverage. GDFL's published history starts in 2010. Both providers' simulation-use restrictions remain unresolved; see the [source comparison](research/price-history-sources.md).
+
+## Use the offline interfaces
+
+```python
+from datetime import UTC, date, datetime
+from sanjaya.ingest.exchange.eod import EodQuery
+from sanjaya.ingest.exchange import truedata, globaldatafeeds
+
+query = EodQuery(
+    isin="INE002A01018",
+    exchange="NSE",
+    symbol="FIXTURE&M",
+    identity_reference="synthetic-mapping-v1",
+    start=date(2026, 12, 1),
+    end=date(2026, 12, 4),
+)
+# Synthetic identifiers/context, not an instrument recommendation or verified mapping.
+request = truedata.plan(query)
+assert request.method == "GET"
+assert request.path == "/getbars"
+# request.query_string safely encodes special characters; contains no authentication.
+
+csv_fixture = b"timestamp,open,high,low,close,volume\n2026-12-04T15:30:00,100,105,99,104,1000\n"
+batch = truedata.decode(
+    csv_fixture,
+    query,
+    observed_at=datetime(2026, 12, 5, 3, tzinfo=UTC),
+    timestamp_timezone="Asia/Kolkata",
+)
+# GDFL equivalent: globaldatafeeds.plan(query), then decode(...,
+# timestamp_unit="milliseconds") after confirming the response convention.
+```
+
+`EodBatch` retains provider, query/identity reference, UTC receipt time, raw SHA-256, adjustment description and timestamp convention beside its bars. Receipt time must be timezone-aware and later than the requested session dates in India. It is not an invented historical publication time. A hash is not storage: the raw object store and Time Machine are not yet wired into these codecs.
+
+## Rejection and comparison rules
+
+- Only asserted NSE/BSE cash-equity contexts and valid ISINs; one date window of at most 366 calendar days, within 2000–2099. The identity reference must name a future verified historical mapping covering the whole window; the current core validates its presence, not its truth. Symbol strings alone cannot prove instrument type.
+- No current-day partial bar support. Naive TrueData timestamps require an explicit zone; offset-aware timestamps retain their offset before conversion to the Indian session date.
+- All-or-nothing rejection of empty, malformed, duplicate-date, out-of-range or unusable OHLCV batches. No silent row dropping, fractional volume rounding or non-finite prices. Volumes above the signed 64-bit maximum are refused before integer conversion. Payloads are capped at 2 MB. Rejection messages omit payload values.
+- Unknown CSV schema, duplicate headers/JSON keys and unsupported GDFL envelopes fail. Historical coverage, data truncation and absent sessions are not inferred from successfully parsing a response. `max=0` expresses an API request, not a completeness guarantee.
+- Preserve the whole batch when storing or comparing. The existing `Bar` type lacks venue, adjustment and receipt fields. Before passing `batch.bars` to reconciliation, the caller must establish the same venue, historical identity, range, units and adjustment basis. Unknown TrueData adjustment prevents an automatic real raw-price reconciliation claim.
+- A vendor payload may not echo the instrument. These codecs associate it with the caller's request; they cannot independently prove it is the correct instrument. A future authenticated fetch/receipt integration must bind request and response.
+
+## Before live integration
+
+Obtain provider agreements permitting the exact private A0/A1 use, accounts and historical coverage evidence. Confirm GDFL's assigned HTTPS endpoint and response timestamp unit; confirm TrueData's uncompressed CSV schema, timestamp zone and adjustment convention with a licensed sample. Credentials belong only in ignored `.env` or OS keychain; GDFL's documented query-string access key must never appear in logs or stored URLs.
+
+Then implement and test the restricted HTTP transport, entitlement checks, timeout/429 handling, redirect/host controls, quotas, bounded chunking, raw-object persistence, revision receipts and security-master joins. No automatic login or secret capture is required by these pure codecs. Complete T0.10/T0.14 only after licensed ingestion, independent comparison and the existing point-in-time/restore gates pass.
+
+Run `uv run --no-sync pytest tests/unit/test_vendor_eod.py` for synthetic protocol tests; run the full repository checks before accepting changes.
