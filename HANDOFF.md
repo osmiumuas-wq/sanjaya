@@ -1,13 +1,15 @@
 # HANDOFF: where the work stands
 
-Working now: antigravity (5 December 2026, 18:29 IST)
-Last updated: 5 December 2026, by antigravity (Hardening Pass 3: fundamentals, accounting, MCP/Stock360, literature L01)
+Working now: nobody
+Last updated: 5 December 2026, by antigravity (Hardening Passes 1–3 + Q01 OutcomeContract offline core)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- Q01 offline OutcomeContract and observable target-separation ledger (Chapter 35.1): added `src/sanjaya/research/outcomes.py` (`OutcomeContract`, `ForecastRecord`, `OutcomeObservation`, `AdjudicationRecord`, `ScoreRecord`, `evaluate_outcome`, `OutcomeScoreLedger`) and `tests/unit/test_outcomes_q01.py` (`5` tests). Covers all four Chapter 35.1 acceptance cases: 3-year forecast fed to a 12-month scorer stays `pending`, subsequent share price or peer-model agreement supplied for latent intrinsic value is rejected (`OutcomeTypeMismatchError` / `OutcomeIndependenceError`), later restatements preserve original scored vintages and append separately labelled restatement vintages, and qualitative impairment labels require independent adjudication (`AdjudicationRequiredError`). Also enforces issue deadlines, look-ahead cutoffs, competing-event preservation, and explicit proxy interpretation/limits. Full suite: `425 passed`, Ruff format/check, Pyright, dependency evidence, and `git diff --check` passed.
 
 - Security, type-safety and silent-failure hardening (Pass 3):
   - `src/sanjaya/engines/fundamentals.py`: enforced timezone-aware `as_of`, rejected `bool` integers and non-finite bounds, added temporal `superseded_at` visibility, required same-basis `(curr, prev)` pairs in `evaluate_coffee_can` (refusing cross-basis YoY growth), required explicit `cash_open`/`cash_close` in `compute_roce`, separated confirmed distressed/hurdle failures from `insufficient_evidence`, avoided averaging mixed ROCE/ROE metrics, and added dataclass invariants.
@@ -134,7 +136,7 @@ No code task is actively in progress. T0.12 is complete. T0.14's source-independ
 
 ## Next step
 
-While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), continue building non-data-blocked offline software in `TASKS.md`: Phase 1 (`T1.1`–`T1.5`), `L01` and the M86/L02/L05 arithmetic core are built; next in order is **`Q01` (`OutcomeContract` and proper target separation, Chapter 35.1)**, followed by **`F68` (Evidence correction propagation)**. The remaining M86/L02/L05 work is actual-versus-forecast provenance, bank/insurer equations and E2/E12 integration; real filings still need O1. T0.10, T0.13 and the real T0.14 comparison/restore gate also remain open awaiting O1.
+While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), continue building non-data-blocked offline software in `TASKS.md`: Phase 1 (`T1.1`–`T1.5`), `L01`, the M86/L02/L05 arithmetic core, full 3-pass security/type/edge-case hardening, and `Q01` (`OutcomeContract`) are built and verified (`425 passed`). Next in order is **`Q02` (Raw interval scoring with both tails, units, weighting, empty/point/unbounded sets and ranking eligibility, Chapter 35.2)**, followed by **`Q03` (Issuance, inclusion and selective-risk denominators, Chapter 35.3)** and **`F68` (Evidence correction propagation)**. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
 
 ## Waiting on the owner
 
