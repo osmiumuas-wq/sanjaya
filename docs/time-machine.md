@@ -47,8 +47,10 @@ middle version was never accepted.
   accepted digests must equal the manifest pins; content received or known after the
   commit is refused.
 - `TimeMachine` registers versions, commits snapshots in sequence and answers `as_of`.
-  A source version is accepted at most once, and `acceptance(source_id)` returns the
-  commit that accepted it.
+  A source version is accepted at most once; `acceptance(source_id)` returns the
+  commit that accepted it, and `registered(source_id)` inspects pending or accepted
+  registrations. EOD receipt acceptance and `ObjectStore`-verified snapshot replay
+  sit above this core in `src/sanjaya/ingest/exchange/acceptance.py`.
 
 ## Guards
 

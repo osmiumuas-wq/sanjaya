@@ -246,6 +246,10 @@ class TimeMachine:
         except KeyError as error:
             raise HistoryError(f"source was not accepted: {source_id}") from error
 
+    def registered(self, source_id: str) -> SourceVersion | None:
+        """Return a registered source version (committed or pending), if present."""
+        return self._versions.get(source_id)
+
     def as_of(self, at: datetime, mode: Mode = "public") -> AsOfResult:
         """Reconstruct the visible facts at a cut-off in the requested mode."""
         cutoff = _utc(at)

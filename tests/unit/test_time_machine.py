@@ -221,12 +221,15 @@ def test_snapshots_must_be_sequential_and_accept_content_once() -> None:
     machine = TimeMachine()
     first = version("first", "1240", moment(10), moment(10, 1))
     machine.register(first)
+    assert machine.registered("first") == first
+    assert machine.registered("missing") is None
     machine.commit(snapshot(1, moment(10, 2), first))
     with pytest.raises(SnapshotError, match="sequence"):
         machine.commit(snapshot(3, moment(10, 3), first))
     with pytest.raises(SnapshotError, match="accepted"):
         machine.commit(snapshot(2, moment(10, 3), first))
     assert machine.acceptance("first").sequence == 1
+    assert machine.registered("first") == first
     with pytest.raises(HistoryError, match="accepted"):
         machine.acceptance("missing")
 
