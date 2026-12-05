@@ -51,7 +51,37 @@ batch = truedata.decode(
 # timestamp_unit="milliseconds") after confirming the response convention.
 ```
 
-`EodBatch` retains provider, query/identity reference, UTC receipt time, raw SHA-256, adjustment description and timestamp convention beside its bars. Receipt time must be timezone-aware and later than the requested session dates in India. It is not an invented historical publication time. A hash is not storage: the raw object store and Time Machine are not yet wired into these codecs.
+`EodBatch` retains provider, query/identity reference, UTC receipt time, raw SHA-256, adjustment description and timestamp convention beside its bars. Receipt time must be timezone-aware and later than the requested session dates in India. It is not an invented historical publication time. The optional receipt layer below persists raw data and metadata; Time Machine snapshot acceptance remains unimplemented.
+
+## Immutable offline receipts
+
+`ingest/exchange/receipts.py` connects the codecs to the existing `ObjectStore`. The caller must supply an existing private store root. `archive` decodes before writing, publishes raw bytes first, then a canonical JSON receipt containing the query, normalised batch, raw size, schema and parser revision. It returns the receipt's content-addressed reference. Keep this digest in the future ingestion manifest; there is no mutable latest pointer or database index yet.
+
+```python
+from pathlib import Path
+from sanjaya.core.object_store import ObjectStore
+from sanjaya.ingest.exchange.receipts import archive, restore
+
+# Reuse the synthetic query/csv_fixture from the preceding example.
+# The private root must already exist; use a temporary directory in tests.
+store = ObjectStore(Path("data/private-eod-store"))
+receipt = archive(
+    store,
+    csv_fixture,
+    provider="truedata",
+    query=query,
+    observed_at=datetime(2026, 12, 5, 3, tzinfo=UTC),
+    timestamp_convention="Asia/Kolkata",
+)
+restored = restore(store, receipt.digest)
+assert restored == batch
+```
+
+`restore` checks receipt and raw-object checksums, schema/parser revision, raw length, and exact reproduction of the normalised batch. Missing/corrupt objects remain explicit errors. An unsupported parser revision is refused: changes to interpretation require a revision bump and an explicit migration/replay implementation. The revision label is not a signed build attestation.
+
+Exact retries produce the same receipt; the same raw bytes observed at a later time produce a distinct receipt while sharing the raw object. Receipt publication failure can leave an orphan raw object, but no success handle; retry is safe. No orphan deletion is performed. These are existing ObjectStore process-crash guarantees, not a measured power-loss or disaster-recovery claim.
+
+Receipts are integrity records, not proof of source identity, licensing, historical completeness or public dissemination. A party able to replace a receipt handle can author a different self-consistent receipt. Receipt persistence is not acceptance into a Time Machine snapshot; no snapshot sequence or commit time is fabricated. Failed parses currently publish nothing and have no durable quarantine/failure record.
 
 ## Rejection and comparison rules
 
@@ -66,6 +96,6 @@ batch = truedata.decode(
 
 Obtain provider agreements permitting the exact private A0/A1 use, accounts and historical coverage evidence. Confirm GDFL's assigned HTTPS endpoint and response timestamp unit; confirm TrueData's uncompressed CSV schema, timestamp zone and adjustment convention with a licensed sample. Credentials belong only in ignored `.env` or OS keychain; GDFL's documented query-string access key must never appear in logs or stored URLs.
 
-Then implement and test the restricted HTTP transport, entitlement checks, timeout/429 handling, redirect/host controls, quotas, bounded chunking, raw-object persistence, revision receipts and security-master joins. No automatic login or secret capture is required by these pure codecs. Complete T0.10/T0.14 only after licensed ingestion, independent comparison and the existing point-in-time/restore gates pass.
+Then implement and test the restricted HTTP transport, entitlement checks, timeout/429 handling, redirect/host controls, quotas, bounded chunking, ingestion indexing, Time Machine revision/snapshot acceptance and security-master joins. Immutable raw/receipt publication is prepared offline as described above. No automatic login or secret capture is required by these pure codecs. Complete T0.10/T0.14 only after licensed ingestion, independent comparison and the existing point-in-time/restore gates pass.
 
-Run `uv run --no-sync pytest tests/unit/test_vendor_eod.py` for synthetic protocol tests; run the full repository checks before accepting changes.
+Run `uv run --no-sync pytest tests/unit/test_vendor_eod.py tests/unit/test_eod_receipts.py` for synthetic protocol and persistence tests; run the full repository checks before accepting changes.
