@@ -1,8 +1,9 @@
 {
   "notes": [
-    "Every row is unresolved: it records a claim from MASTER_PLAN.md, not a primary observation.",
-    "Cost values are the plan's December 2026 approximations, not an exchange or depository tariff.",
-    "Empty session windows mean the timetable is unverified, not that no session exists."
+    "Rows are verified only where a primary NSE, SEBI or BSE document was read on 5 December 2026; the rest record a claim from MASTER_PLAN.md.",
+    "The two cash STT components and the derivative-STT break are read from the BSE STT/CTT master circular; the remaining cost values are the plan's December 2026 approximations, not an exchange or depository tariff.",
+    "Empty session windows mean the timetable is unverified, not that no session exists.",
+    "Registry-level observed_on stays null: observations are per row, and no single pass covered every row."
   ],
   "schema": 1,
   "observed_on": null,
@@ -12,12 +13,14 @@
       "id": "t1-settlement",
       "effective_from": "2023-01-27",
       "area": "settlement",
-      "summary": "T+1 settlement for all stocks; the ex-date and the record date fall on the same day, so a buyer must buy at least one trading day before the record date to receive a dividend, bonus or rights entitlement.",
+      "summary": "T+1 settlement for all remaining stocks from 27 January 2023; the ex-date and record date fall on the same day, so a buyer must buy at least one trading day before the record date to receive a dividend, bonus or rights entitlement.",
       "session_effect": false,
-      "status": "unresolved",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.7",
-        "tier": "plan"
+        "title": "NSE circular NSE/CMTR/54992 (T+1 settlement list)",
+        "url": "https://nsearchives.nseindia.com/content/circulars/CMTR54992.pdf",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31"
     },
@@ -25,25 +28,29 @@
       "id": "t0-settlement",
       "effective_from": "2024-03-28",
       "area": "settlement",
-      "summary": "Optional T+0 settlement runs alongside T+1 and was later widened toward the top 500 stocks; uptake is thin and SANJAYA monitors it without depending on it.",
+      "summary": "Beta version of optional T+0 settlement in equity cash markets from 28 March 2024, alongside T+1; it began with a limited stock list and non-custodian clients.",
       "session_effect": false,
-      "status": "unresolved",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.7",
-        "tier": "plan"
+        "title": "SEBI circular SEBI/HO/MRD/MRD-PoD-3/P/CIR/2024/20",
+        "url": "https://www.sebi.gov.in/sebi_data/attachdocs/mar-2024/1711019839112.pdf",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31"
     },
     {
       "id": "block-windows",
-      "effective_from": "2025-12-07",
+      "effective_from": "2025-12-08",
       "area": "block",
-      "summary": "Block windows at 08:45-09:00 and 14:05-14:20, a 3% price band and a minimum order value of INR 25 crore; block-deal features change definition.",
+      "summary": "Block-deal framework revised: morning window 08:45-09:00 and afternoon window 14:05-14:20, a 3% price band and a minimum order value of INR 25 crore; NSE made it effective on 8 December 2025, not 7 December.",
       "session_effect": true,
-      "status": "unresolved",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.7",
-        "tier": "plan"
+        "title": "SEBI circular SEBI/HO/MRD/POD-III/CIR/P/2025/134 and NSE/CMTR/71394",
+        "url": "https://www.sebi.gov.in/sebi_data/attachdocs/oct-2025/1759928647818.pdf",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31"
     },
@@ -51,12 +58,14 @@
       "id": "stt-fno",
       "effective_from": "2026-04-01",
       "area": "tax",
-      "summary": "Higher securities transaction tax on futures and options; derivative volumes and hedge costs shift. The cash-market rate is not part of this change.",
+      "summary": "STT on derivatives rises from 1 April 2026: sale of futures 0.02% to 0.05%, sale of options 0.10% to 0.15%, and options exercised 0.125% to 0.15%; cash-market rates are unchanged.",
       "session_effect": false,
-      "status": "unresolved",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.7",
-        "tier": "plan"
+        "title": "BSE master circular: STT/CTT, April 2026",
+        "url": "https://www.bseindia.com/downloads1/Extract_of_Master_Circular_Finance_April_2025_Related_to_STT.pdf",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31"
     },
@@ -79,10 +88,12 @@
       "area": "auction",
       "summary": "The closing auction session first goes live; official closes are formed by auction for covered stocks.",
       "session_effect": true,
-      "status": "unresolved",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.7",
-        "tier": "plan"
+        "title": "NSE circular NSE/CMTR/75479 (CAS go-live)",
+        "url": "https://nsearchives.nseindia.com/content/circulars/CMTR75479.pdf",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31"
     },
@@ -90,7 +101,7 @@
       "id": "pre-open-revised",
       "effective_from": "2026-09-07",
       "area": "pre_open",
-      "summary": "Revised pre-open session; opening-price formation changes and opening-gap features must be retested on data after the break.",
+      "summary": "Revised pre-open session announced with the closing-auction framework; the plan's 7 September 2026 date has not been confirmed against a primary source.",
       "session_effect": true,
       "status": "unresolved",
       "source": {
@@ -103,12 +114,14 @@
       "id": "closing-auction-ten-minute",
       "effective_from": "2026-12-07",
       "area": "auction",
-      "summary": "Ten-minute closing auction; derivatives trade until 15:45. Close, last-half-hour and expiry dynamics change again.",
+      "summary": "Ten-minute closing auction from 15:30 to 15:40, matching to 15:45, post-close session 15:50-16:00; equity derivatives trade until 15:45, including expiry days for stock derivatives.",
       "session_effect": true,
-      "status": "scheduled",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.7",
-        "tier": "plan"
+        "title": "NSE FAQ: Closing Auction Session 2.0, applicable 07 December 2026",
+        "url": "https://nsearchives.nseindia.com/web/mediaattachment/2026-11/FAQs_for_CM_and_FO_FOR_CAS_2.0_20261109152618.pdf",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31"
     },
@@ -116,12 +129,14 @@
       "id": "closing-auction-unexecuted",
       "effective_from": "2027-02-08",
       "area": "auction",
-      "summary": "Revised treatment of unexecuted closing-auction orders (scheduled); closing-auction models must be re-validated on post-change data.",
+      "summary": "Changes for unexecuted limit and disclosed-quantity orders of the continuous trading session are effective from 8 February 2027.",
       "session_effect": false,
-      "status": "scheduled",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.7",
-        "tier": "plan"
+        "title": "NSE FAQ: Closing Auction Session 2.0, applicable 07 December 2026",
+        "url": "https://nsearchives.nseindia.com/web/mediaattachment/2026-11/FAQs_for_CM_and_FO_FOR_CAS_2.0_20261109152618.pdf",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2027-03-31"
     }
@@ -134,14 +149,16 @@
       "side": "both",
       "basis": "turnover_fraction",
       "value": "0.001",
-      "effective_from": "2026-12-05",
-      "status": "unresolved",
+      "effective_from": "2026-04-01",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.4",
-        "tier": "plan"
+        "title": "BSE master circular: STT/CTT, April 2026",
+        "url": "https://www.bseindia.com/downloads1/Extract_of_Master_Circular_Finance_April_2025_Related_to_STT.pdf",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31",
-      "note": "Plan states 0.1% on the buy and on the sell; primary rate not yet read."
+      "note": "0.1% on the buy and on the sell, confirmed in the BSE STT master circular effective 1 April 2026."
     },
     {
       "id": "stt-intraday-sell",
@@ -150,14 +167,16 @@
       "side": "sell",
       "basis": "turnover_fraction",
       "value": "0.00025",
-      "effective_from": "2026-12-05",
-      "status": "unresolved",
+      "effective_from": "2026-04-01",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.4",
-        "tier": "plan"
+        "title": "BSE master circular: STT/CTT, April 2026",
+        "url": "https://www.bseindia.com/downloads1/Extract_of_Master_Circular_Finance_April_2025_Related_to_STT.pdf",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31",
-      "note": "Plan states 0.025% on the sell; intraday is excluded by the constitution."
+      "note": "0.025% on the sell, confirmed in the BSE STT master circular; intraday is excluded by the constitution."
     },
     {
       "id": "stamp-delivery-buy",
@@ -293,23 +312,27 @@
     },
     {
       "id": "block-windows",
-      "effective_from": "2025-12-07",
+      "effective_from": "2025-12-08",
       "label": "Block windows",
-      "status": "unresolved",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.7",
-        "tier": "plan"
+        "title": "SEBI circular SEBI/HO/MRD/POD-III/CIR/P/2025/134 and NSE/CMTR/71394",
+        "url": "https://www.sebi.gov.in/sebi_data/attachdocs/oct-2025/1759928647818.pdf",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31",
       "windows": [],
       "block_windows": [
         {
           "opens": "08:45",
-          "closes": "09:00"
+          "closes": "09:00",
+          "name": "morning"
         },
         {
           "opens": "14:05",
-          "closes": "14:20"
+          "closes": "14:20",
+          "name": "afternoon"
         }
       ],
       "changes": [
@@ -320,21 +343,25 @@
       "id": "closing-auction-live",
       "effective_from": "2026-08-03",
       "label": "Closing auction live",
-      "status": "unresolved",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.7",
-        "tier": "plan"
+        "title": "NSE circular NSE/CMTR/75479 (CAS go-live)",
+        "url": "https://nsearchives.nseindia.com/content/circulars/CMTR75479.pdf",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31",
       "windows": [],
       "block_windows": [
         {
           "opens": "08:45",
-          "closes": "09:00"
+          "closes": "09:00",
+          "name": "morning"
         },
         {
           "opens": "14:05",
-          "closes": "14:20"
+          "closes": "14:20",
+          "name": "afternoon"
         }
       ],
       "changes": [
@@ -355,11 +382,13 @@
       "block_windows": [
         {
           "opens": "08:45",
-          "closes": "09:00"
+          "closes": "09:00",
+          "name": "morning"
         },
         {
           "opens": "14:05",
-          "closes": "14:20"
+          "closes": "14:20",
+          "name": "afternoon"
         }
       ],
       "changes": [
@@ -370,25 +399,41 @@
       "id": "closing-auction-ten-minute",
       "effective_from": "2026-12-07",
       "label": "Ten-minute closing auction",
-      "status": "scheduled",
+      "status": "verified",
       "source": {
-        "title": "MASTER_PLAN.md 6.7",
-        "tier": "plan"
+        "title": "NSE FAQ: Closing Auction Session 2.0, applicable 07 December 2026",
+        "url": "https://nsearchives.nseindia.com/web/mediaattachment/2026-11/FAQs_for_CM_and_FO_FOR_CAS_2.0_20261109152618.pdf",
+        "tier": "primary",
+        "observed_on": "2026-12-05"
       },
       "review_by": "2026-12-31",
-      "windows": [],
+      "windows": [
+        {
+          "name": "closing auction",
+          "opens": "15:30",
+          "closes": "15:40"
+        },
+        {
+          "name": "post close",
+          "opens": "15:50",
+          "closes": "16:00"
+        }
+      ],
       "block_windows": [
         {
           "opens": "08:45",
-          "closes": "09:00"
+          "closes": "09:00",
+          "name": "morning"
         },
         {
           "opens": "14:05",
-          "closes": "14:20"
+          "closes": "14:20",
+          "name": "afternoon"
         }
       ],
       "changes": [
-        "The closing auction lasts ten minutes; derivatives trade until 15:45."
+        "Ten-minute closing auction 15:30-15:40; matching to 15:45; post-close session 15:50-16:00.",
+        "Equity derivatives trade until 15:45."
       ]
     }
   ]

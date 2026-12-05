@@ -19,7 +19,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-Status = Literal["verified", "secondary", "unresolved", "scheduled"]
+Status = Literal["verified", "secondary", "unresolved"]
 Tier = Literal["primary", "secondary", "plan"]
 Area = Literal["settlement", "block", "tax", "algo", "auction", "pre_open"]
 Product = Literal["delivery", "intraday", "both"]
@@ -111,6 +111,7 @@ class SessionWindow(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    name: str = ""
     opens: time
     closes: time
 

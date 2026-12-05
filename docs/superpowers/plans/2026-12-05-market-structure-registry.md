@@ -37,8 +37,8 @@ registry is that an empty timetable is a visible gap, not a plausible guess.
       green.
 - [x] Revert the YAML dependency after the admission gate refused the lock change and
       convert the registry to JSON.
-- [ ] Read a primary source for every row, set its URL, observation date and status,
-      fill a timetable only from that source, and tick TASKS.md T0.9.
+- [ ] Read a primary source for every remaining row, set its URL, observation date and
+      status, fill a timetable only from that source, and tick TASKS.md T0.9.
 
 Verification: `uv run --no-sync pytest`; `uv run --no-sync ruff check .`;
 `uv run --no-sync ruff format --check .`; `uv run --no-sync pyright`;
@@ -46,10 +46,11 @@ Verification: `uv run --no-sync pytest`; `uv run --no-sync ruff check .`;
 
 ## Progress
 
-Windows Python 3.12.14, 5 December 2026. Base commit `3ddf822` (T0.8).
+Windows Python 3.12.14, 5 December 2026. Base commit `8cea741` (T0.9 registry scaffold); verified rows added on top.
 
-- 13 new tests; full suite 159 passing in about seven seconds. Ruff clean, formatting
-  169 files, Pyright 0 errors.
+- 17 tests in the module; the registry scaffold landed in `8cea741` and the primary
+  verification in the following commit. Ruff clean, formatting 170 files, Pyright 0
+  errors.
 - RED evidence: the first test run failed on a missing comma in a helper signature
   (collection error, not a behavioural failure); once it ran, the registry refused
   `duplicate id: block-windows` because a session regime and its break shared the name.
@@ -62,6 +63,23 @@ Windows Python 3.12.14, 5 December 2026. Base commit `3ddf822` (T0.8).
   failed with `Application lock changed; refresh admission evidence`. Refreshing the
   lock hash without a fresh review would defeat the gate, so the dependency was
   reverted and the registry converted to JSON.
+
+## Verification (5 December 2026)
+
+The PDFs were downloaded with `Invoke-WebRequest` and read with a temporary `pypdf`
+install outside the project; the normal fetch path rejects PDFs or times out on the NSE
+archive. Seven breaks and their regimes were confirmed: T+1 from 27 January 2023
+(NSE/CMTR/54992), T+0 from 28 March 2024 (SEBI CIR/2024/20), block windows from
+8 December 2025 (SEBI CIR/P/2025/134 and NSE/CMTR/71394), higher derivative STT from
+1 April 2026 (BSE STT/CTT master circular), closing auction live from 3 August 2026
+(NSE/CMTR/75479), and the ten-minute auction from 7 December 2026 with derivatives to
+15:45 (NSE CAS 2.0 FAQ). The unexecuted CTS order change is sourced and effective 8 February 2027. The two cash STT components were also verified at 0.1% delivery and
+0.025% intraday sell.
+
+Finding: plan 6.7 says the block framework took effect "about 7 December 2025"; the NSE
+circular makes it live on 8 December 2025, so the break and its regime use 8 December.
+Finding: the CAS 2.0 FAQ puts the ten-minute auction at 15:30-15:40, matching to 15:45,
+post-close 15:50-16:00, and equity derivatives to 15:45.
 
 ## Rulings and limits
 

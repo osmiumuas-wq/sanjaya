@@ -74,7 +74,7 @@ def test_every_change_in_plan_6_7_is_registered(registry: MarketStructure) -> No
     expected = {
         "t1-settlement": date(2023, 1, 27),
         "t0-settlement": date(2024, 3, 28),
-        "block-windows": date(2025, 12, 7),
+        "block-windows": date(2025, 12, 8),
         "stt-fno": date(2026, 4, 1),
         "retail-algo": date(2026, 4, 1),
         "closing-auction-live": date(2026, 8, 3),
@@ -86,21 +86,76 @@ def test_every_change_in_plan_6_7_is_registered(registry: MarketStructure) -> No
     assert actual == expected
 
 
-def test_no_shipped_claim_is_verified_without_a_primary_observation(
+def test_every_verified_claim_has_a_primary_observation(
     registry: MarketStructure,
 ) -> None:
-    for item in (*registry.breaks, *registry.costs, *registry.sessions):
-        assert item.status in {"unresolved", "scheduled"}
-        assert item.source.tier == "plan"
-        assert item.source.observed_on is None
-    assert registry.observed_on is None
+    verified = [
+        item
+        for item in (*registry.breaks, *registry.costs, *registry.sessions)
+        if item.status == "verified"
+    ]
+    assert verified
+    for item in verified:
+        assert item.source.tier == "primary"
+        assert item.source.observed_on is not None
+        assert item.source.url
     assert registry.notes
 
 
-def test_a_scheduled_break_lies_after_the_plan_date(registry: MarketStructure) -> None:
-    scheduled = [item for item in registry.breaks if item.status == "scheduled"]
-    assert scheduled
-    assert all(item.effective_from > PLAN_DATE for item in scheduled)
+def test_only_the_breaks_with_a_primary_read_are_verified(
+    registry: MarketStructure,
+) -> None:
+    expected = {
+        "t1-settlement",
+        "t0-settlement",
+        "block-windows",
+        "stt-fno",
+        "closing-auction-live",
+        "closing-auction-ten-minute",
+    }
+    expected.add("closing-auction-unexecuted")
+    assert {item.id for item in registry.breaks if item.status == "verified"} == expected
+    assert {item.id for item in registry.breaks if item.status == "unresolved"} == {
+        "retail-algo",
+        "pre-open-revised",
+    }
+
+
+def test_only_the_stt_costs_have_been_verified(registry: MarketStructure) -> None:
+    verified = {item.id for item in registry.costs if item.status == "verified"}
+    assert verified == {"stt-delivery", "stt-intraday-sell"}
+
+
+def test_block_windows_and_their_date_come_from_the_circular(
+    registry: MarketStructure,
+) -> None:
+    regime = registry.regime_on(date(2025, 12, 8))
+    assert regime is not None
+    assert regime.id == "block-windows"
+    assert [(window.name, window.opens, window.closes) for window in regime.block_windows] == [
+        ("morning", time(8, 45), time(9, 0)),
+        ("afternoon", time(14, 5), time(14, 20)),
+    ]
+
+
+def test_the_ten_minute_auction_has_its_timetable(
+    registry: MarketStructure,
+) -> None:
+    regime = registry.regime_on(date(2026, 12, 7))
+    assert regime is not None
+    assert regime.id == "closing-auction-ten-minute"
+    assert [(window.name, window.opens, window.closes) for window in regime.windows] == [
+        ("closing auction", time(15, 30), time(15, 40)),
+        ("post close", time(15, 50), time(16, 0)),
+    ]
+
+
+def test_a_future_break_is_still_dated_after_the_plan_date(
+    registry: MarketStructure,
+) -> None:
+    future = [item for item in registry.breaks if item.effective_from > PLAN_DATE]
+    assert future
+    assert all(item.status == "verified" for item in future)
 
 
 def test_every_claim_names_a_review_date_and_a_source(
@@ -151,7 +206,7 @@ def test_overlapping_cost_versions_are_refused() -> None:
 def test_an_unresolved_table_refuses_to_price(registry: MarketStructure) -> None:
     selected = registry.costs_on(PLAN_DATE)
     assert "stt-delivery" in {item.id for item in selected}
-    with pytest.raises(UnverifiedCost, match="stt-delivery"):
+    with pytest.raises(UnverifiedCost, match="stamp-delivery-buy"):
         registry.priceable_on(PLAN_DATE)
 
 
