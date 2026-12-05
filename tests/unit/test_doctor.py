@@ -10,6 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from sanjaya.doctor import Check, DoctorReport, main, render_html, run_doctor
+from sanjaya.ledger.audit import AuditLog
 from sanjaya.reconciliation import reconcile
 from sanjaya.restore import RestoreReport
 
@@ -258,3 +259,23 @@ def test_cli_restore_flag_consumes_bom_json(
     assert code == 1  # Incomplete because price-data/reconciliation/ledger checks stay unavailable.
     restore_check = next(item for item in payload["checks"] if item["id"] == "restore")
     assert restore_check["status"] == "pass"
+
+
+def test_doctor_verifies_audit_log_hash_chain(tmp_path: Path) -> None:
+    log = AuditLog()
+    log.append("tester", "snapshot.commit", {"seq": 1}, at=datetime(2026, 12, 4, 10, 0, tzinfo=UTC))
+    audit_path = tmp_path / "audit.json"
+    audit_path.write_bytes(log.export_json())
+
+    report = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), audit_log_path=audit_path)
+    check = next(item for item in report.checks if item.id == "hash-chain")
+    assert check.status == "pass"
+    assert "1 audit entries verified" in check.detail
+
+    tampered = json.loads(audit_path.read_bytes())
+    tampered["entries"][0]["actor"] = "attacker"
+    audit_path.write_text(json.dumps(tampered), encoding="utf-8")
+    bad = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4), audit_log_path=audit_path)
+    bad_check = next(item for item in bad.checks if item.id == "hash-chain")
+    assert bad_check.status == "fail"
+    assert bad.status == "failed"

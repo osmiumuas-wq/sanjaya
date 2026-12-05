@@ -19,6 +19,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 from sanjaya.core.settings import SettingsError, load_settings
 from sanjaya.execution.market_structure import load_market_structure
+from sanjaya.ledger.audit import AuditChainError, AuditLog
 from sanjaya.quality import BarQualityReport, check_bars
 from sanjaya.reconciliation import ReconciliationReport
 from sanjaya.restore import RestoreReport
@@ -258,6 +259,28 @@ def _restore(path: Path | None, as_of: date) -> Check:
     )
 
 
+def _hash_chain(path: Path | None) -> Check:
+    if path is None:
+        return Check(
+            id="hash-chain",
+            status="unavailable",
+            detail="no audit hash-chain file supplied",
+        )
+    try:
+        log = AuditLog.from_json(path.read_bytes(), require_nonempty=True)
+    except (OSError, AuditChainError, ValueError) as error:
+        return Check(
+            id="hash-chain",
+            status="fail",
+            detail=f"hash chain verification failed: {error}",
+        )
+    return Check(
+        id="hash-chain",
+        status="pass",
+        detail=f"{len(log.entries)} audit entries verified; tip={log.tip_hash[:12]}",
+    )
+
+
 def run_doctor(
     *,
     root: Path = Path("."),
@@ -265,6 +288,7 @@ def run_doctor(
     calendar_path: Path | None = None,
     reconciliation_path: Path | None = None,
     restore_path: Path | None = None,
+    audit_log_path: Path | None = None,
     as_of: date | None = None,
     max_age_days: int = 3,
     env_file: Path | None = None,
@@ -280,11 +304,7 @@ def run_doctor(
         _price_data(bars_path, calendar_path, cutoff, max_age_days),
         _reconciliation(reconciliation_path, cutoff),
         _restore(restore_path, cutoff),
-        Check(
-            id="hash-chain",
-            status="unavailable",
-            detail="the ledger hash chain is not implemented",
-        ),
+        _hash_chain(audit_log_path),
         Check(
             id="risk-limits",
             status="unavailable",
@@ -378,6 +398,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--calendar", type=Path, help="trading-calendar JSON")
     parser.add_argument("--reconciliation", type=Path, help="two-source reconciliation JSON")
     parser.add_argument("--restore", type=Path, help="restore-drill verification JSON")
+    parser.add_argument("--audit-log", type=Path, help="hash-chained audit log JSON")
     parser.add_argument("--as-of", type=_parse_day, default=date.today(), help="cutoff date")
     parser.add_argument(
         "--max-age-days", type=_parse_nonnegative, default=3, help="freshness limit"
@@ -392,6 +413,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         calendar_path=args.calendar,
         reconciliation_path=args.reconciliation,
         restore_path=args.restore,
+        audit_log_path=args.audit_log,
         as_of=args.as_of,
         max_age_days=args.max_age_days,
         env_file=args.env_file,
