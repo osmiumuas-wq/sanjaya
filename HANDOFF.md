@@ -1,13 +1,15 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 5 December 2026, by antigravity (Postgres 17 schema, hash-chained audit log and EOD/Time Machine DB repository)
+Last updated: 5 December 2026, by antigravity (T1.1 offline corporate filings pipeline v0)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- T1.1 offline corporate filings pipeline v0: added `src/sanjaya/ingest/exchange/filings.py` (`FilingMetadata`, `archive_filing`, `restore_filing`, `accept_filing`, `is_red_flag_category`, `detect_filing_discrepancy`, `check_filing_discrepancies`) and `tests/unit/test_filings.py` (`5` tests). Archives raw filings and receipts via `ObjectStore`, validates `SecurityMaster` ISIN/exchange identity, enforces `observed_at >= disseminated_at`, flags forensic red-flag categories (`auditor_change`, `regulatory_order`, `pledge`, `credit_rating`), quarantines conflicting filings from `TimeMachine.as_of(..., mode="public")` (`quality="ambiguous"`, `known_at=None`) while preserving `disseminated_at` in `fact_payload`, and reproduces the Chapter 30.4 Carraro cross-format audited/unaudited conflict and corrective supersession fixture. Aligned `config/postgres-init.sql` `timemachine.source_versions.quality` constraint (`'exact'`, `'bounded'`, `'ambiguous'`) with `src/sanjaya/time_machine.py`. Live exchange announcement feed connectors remain unimplemented.
 
 - PostgreSQL 17 schema, hash-chained audit log and DB acceptance persistence:
   - Expanded `config/postgres-init.sql` (preserving `raw.objects` and `raw.development_checks` for `scripts/check_stack.py`) with `raw.eod_receipts`, `timemachine.snapshots`, `timemachine.source_versions`, `market.securities`, `market.security_identifiers`, `market.corporate_actions`, `market.prices_daily` (NSE/BSE cash equity only, OHLC/volume constraints), append-only `ledger.audit_log`, and `ledger.restore_reports`.
@@ -103,7 +105,7 @@ T0.12 is complete. T0.14's source-independent reconciliation core (`src/sanjaya/
 
 ## Next step
 
-While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), continue building non-data-blocked offline software from `TASKS.md` in order: start **Phase 1 `T1.1` (Filings pipeline v0)** and **`T1.2` (XBRL results parser v0 for Nifty 500, Chapter 30.4)** using pure Python XML / strict validation / `ObjectStore` / `TimeMachine` quarantine fixtures (plus PDF/XBRL discrepancy quarantine without violating dependency licences under T0.5). Do not guess live vendor schemas, automate logins/OTPs/scraping, or add un-admitted dependencies to `pyproject.toml`. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
+While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), continue building non-data-blocked offline software from `TASKS.md` in order: next is **`T1.2` (XBRL results parser v0 for the Nifty 500, Chapter 30.4)** using pure Python XML parsing / taxonomy bundle pinning / units, dimensions, nil vs zero, duplicates and PDF/XBRL conflict fixtures (without admitting external dependencies under T0.5 or guessing live vendor schemas). T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
 
 ## Waiting on the owner
 

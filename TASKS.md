@@ -54,6 +54,7 @@ Exit gate: at least 99.5% reconciliation with a second source, and point-in-time
 ## Phase 1 start (week 4; plan 21.1)
 
 - [ ] T1.1 Filings pipeline v0.
+  - Core v0 implemented 5 December 2026: `src/sanjaya/ingest/exchange/filings.py` (`FilingMetadata`, `archive_filing`, `restore_filing`, `accept_filing`, `is_red_flag_category`, `detect_filing_discrepancy`, `check_filing_discrepancies`) with immutable raw+receipt `ObjectStore` archival, `SecurityMaster` binding, bitemporal `TimeMachine` acceptance/quarantine (`mode="public"` vs `mode="observed"`), Chapter 30.4 Carraro cross-format audit-status conflict detection, and `5` synthetic tests (`tests/unit/test_filings.py`). Live exchange announcement feed transport awaits vendor/official connector wiring.
 - [ ] T1.2 XBRL results parser v0 for the Nifty 500. Pin taxonomy bundles, replay offline and test dimensions, units, nil/zero, duplicates and PDF/XBRL corrections (plan 30.4).
 - [ ] T1.3 The first annual reports parsed.
 - [ ] T1.4 The first point-in-time fundamentals and the Coffee Can screen. Apply Chapter 34 L13: annual-condition, missing-filing and delisted-cohort fixtures; an average cannot substitute for each required year.

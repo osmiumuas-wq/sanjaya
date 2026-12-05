@@ -55,10 +55,13 @@ CREATE TABLE IF NOT EXISTS timemachine.source_versions (
     valid_to date CHECK (valid_to IS NULL OR valid_to >= valid_from),
     received_at timestamptz NOT NULL,
     known_at timestamptz,
-    quality text NOT NULL CHECK (quality IN ('public', 'ambiguous', 'quarantined')),
+    quality text NOT NULL CHECK (quality IN ('exact', 'bounded', 'ambiguous')),
     revision_of text REFERENCES timemachine.source_versions(source_id),
     provenance text NOT NULL CHECK (length(trim(provenance)) > 0),
-    CHECK (quality <> 'public' OR known_at IS NOT NULL)
+    CHECK (
+        (quality = 'ambiguous' AND known_at IS NULL)
+        OR (quality IN ('exact', 'bounded') AND known_at IS NOT NULL)
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_tm_source_versions_fact_known
