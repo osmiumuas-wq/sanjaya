@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from sanjaya.core.object_store import ObjectRef, ObjectStore
-from sanjaya.ingest.exchange import globaldatafeeds, truedata
+from sanjaya.ingest.exchange import globaldatafeeds, truedata, upstox
 from sanjaya.ingest.exchange.eod import EodBatch, EodQuery
 
 # Bump this when a codec's interpretation changes. Old revisions must get an
@@ -43,6 +43,10 @@ def _decode(
     if provider == "globaldatafeeds" and timestamp_convention in ("seconds", "milliseconds"):
         return globaldatafeeds.decode(
             payload, query, observed_at=observed_at, timestamp_unit=timestamp_convention
+        )
+    if provider == "upstox" and timestamp_convention in ("offset", "Asia/Kolkata", "UTC"):
+        return upstox.decode(
+            payload, query, observed_at=observed_at, timestamp_timezone=timestamp_convention
         )
     raise ReceiptError("unsupported provider or timestamp convention")
 

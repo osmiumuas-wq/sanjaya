@@ -1,8 +1,6 @@
 """Global Datafeeds EOD request plan and JSON decoder; no live endpoint is assumed."""
 
-import json
 from datetime import UTC, datetime, time, timedelta
-from decimal import Decimal
 from typing import Literal
 
 from sanjaya.ingest.exchange.eod import (
@@ -13,6 +11,7 @@ from sanjaya.ingest.exchange.eod import (
     RequestPlan,
     check_receipt,
     finish,
+    loads_strict_json,
     make_bar,
 )
 
@@ -36,15 +35,6 @@ def plan(query: EodQuery) -> RequestPlan:
     )
 
 
-def _object(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("duplicate JSON key")
-        result[key] = value
-    return result
-
-
 def decode(
     payload: bytes,
     query: EodQuery,
@@ -57,7 +47,7 @@ def decode(
     if timestamp_unit not in ("seconds", "milliseconds"):
         raise AdapterError("unsupported timestamp unit")
     try:
-        data = json.loads(payload, parse_float=Decimal, object_pairs_hook=_object)
+        data = loads_strict_json(payload)
         if not isinstance(data, dict) or set(data) - {"OHLC", "USERTAG"}:
             raise ValueError("unsupported response envelope")
         rows = data["OHLC"]

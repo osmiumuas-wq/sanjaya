@@ -1,8 +1,8 @@
-# TrueData and Global Datafeeds: offline EOD adapters
+# TrueData, Global Datafeeds and Upstox: offline EOD adapters
 
-Status: **protocol preparation, synthetic tests only**, 5 December 2026. The owner confirmed that neither licensed account nor usage permission exists. T0.10's real-data ingestion remains incomplete.
+Status: **protocol preparation, synthetic tests only**, 5 December 2026. No live entitlement, token, HTTP transport or real dataset exists; T0.10's real-data ingestion remains incomplete.
 
-The three modules under `src/sanjaya/ingest/exchange/` prepare read-only EOD requests and decode responses into the existing `Bar` type. They have no HTTP transport, credentials, authentication, browser automation, scheduler or order interface. No provider request has been made. A successful synthetic test is not an entitlement or live compatibility test.
+The four modules under `src/sanjaya/ingest/exchange/` prepare read-only EOD requests and decode responses into the existing `Bar` type. They have no HTTP transport, credentials, authentication, browser automation, scheduler or order interface. No provider request has been made. A successful synthetic test is not an entitlement or live compatibility test.
 
 ## Why official APIs
 
@@ -16,15 +16,16 @@ The requested [Reverse API Engineer repository](https://github.com/kalil0321/rev
 | TrueData SDK | [Official package](https://pypi.org/project/truedata/7.0.3/) was inspected in memory, not installed/imported: wheel SHA-256 `d6e46c6c769b324f3913621108890c6124a545c16423bc3d785919710d0cad03`. Its history wrapper corroborates date formatting and CSV/timestamp parsing. | Decoder's `timestamp,open,high,low,close,volume` profile, optional `oi`/`openinterest`, is **provisional until an entitled response confirms it**. Header case/order may vary. Do not treat the separate Sheets JSON interface as this REST response. Compressed SDK envelopes are unsupported. Adjustment basis is `unknown`; do not label the series raw. |
 | Global Datafeeds | [GetHistory reference](https://globaldatafeeds.in/global-datafeeds-apis/global-datafeeds-apis/rest-api-documentation/function-gethistory/) defines path, parameters, Unix-second request bounds, and split adjustment enabled by default. | Plan fixes `periodicity=DAY`, `period=1`, `max=0` and `AdjustSplits=false`. No host is guessed: the subscription supplies endpoint/port. Requesting unadjusted data is recorded as `unadjusted_requested`, not verification that the provider complied. |
 | Global Datafeeds response | [JSON examples](https://globaldatafeeds.in/resources/API_Example_pdf/GFDL_REST_GetHistory_JSON_FORMAT.pdf), page 3, show `OHLC` rows with uppercase fields and epoch **milliseconds**; the textual reference describes **seconds**. | Decoder requires an explicit `timestamp_unit`; no magnitude heuristic. Live endpoint behaviour must settle the discrepancy. `TRADEDQTY` is preserved as an integer; share/lot units need contractual/sample confirmation. |
+| Upstox V3 | [Historical Candle Data V3](https://upstox.com/developer/api-documentation/v3/get-historical-candle-data/), [Instruments](https://upstox.com/developer/api-documentation/instruments/), [Field Pattern](https://upstox.com/developer/api-documentation/appendix/field-pattern) and [Error Codes](https://upstox.com/developer/api-documentation/error-codes) define `GET /v3/historical-candle/:instrument_key/days/1/:to_date/:from_date` (`NSE_EQ\|<ISIN>` or `BSE_EQ\|<ISIN>`, daily history from January 2000, max 1 decade per request). | Plan URL-encodes `instrument_key` and places `to_date` before `from_date` with no auth headers. Decoder requires `status == "success"` and 7-element JSON-number candle arrays `[timestamp, open, high, low, close, volume, open_interest]`; `offset` mode rejects naive/date-only stamps. Adjustment basis is not stated on the V3 candle page, so it stays `unknown` pending an entitled sample. |
 
-TrueData's [support page](https://feedback.truedata.in/knowledge-base/article/historical-data-availability-through-rest-api) describes default daily history as 10+ years and mentions an extended-history add-on. This improves the public evidence but does not establish the required 20+ years or delisted coverage. GDFL's published history starts in 2010. Both providers' simulation-use restrictions remain unresolved; see the [source comparison](research/price-history-sources.md).
+TrueData's [support page](https://feedback.truedata.in/knowledge-base/article/historical-data-availability-through-rest-api) describes default daily history as 10+ years and mentions an extended-history add-on. This improves the public evidence but does not establish the required 20+ years or delisted coverage. GDFL's published history starts in 2010. Both TrueData and GDFL simulation-use restrictions remain unresolved. Upstox's [Analytics Token](https://upstox.com/developer/api-documentation/analytics-token/) and [API Usage Policy](https://upstox.com/developer/api-documentation/api-usage-policy/) document a 1-year read-only token and permit private research, indefinite local storage and private paper trading without redistribution, though complete inactive/delisted coverage back to 2000 remains unverified; see the [source comparison](research/price-history-sources.md). FYERS (`{Ex}:{Ex_Symbol}-{Series}` BSE series ambiguity, 5-year Standard cap and 404 on `/terms-of-use`) and Angel One (inaccessible docs) remain unimplemented.
 
 ## Use the offline interfaces
 
 ```python
 from datetime import UTC, date, datetime
 from sanjaya.ingest.exchange.eod import EodQuery
-from sanjaya.ingest.exchange import truedata, globaldatafeeds
+from sanjaya.ingest.exchange import globaldatafeeds, truedata, upstox
 
 query = EodQuery(
     isin="INE002A01018",
@@ -49,6 +50,19 @@ batch = truedata.decode(
 )
 # GDFL equivalent: globaldatafeeds.plan(query), then decode(...,
 # timestamp_unit="milliseconds") after confirming the response convention.
+upstox_request = upstox.plan(query)
+assert (
+    upstox_request.path
+    == "/v3/historical-candle/NSE_EQ%7CINE002A01018/days/1/2026-12-04/2026-12-01"
+)
+upstox_json = (
+    b'{"status":"success","data":{"candles":[["2026-12-04T00:00:00+05:30",100,105,99,104,1000,0]]}}'
+)
+upstox_batch = upstox.decode(
+    upstox_json,
+    query,
+    observed_at=datetime(2026, 12, 5, 3, tzinfo=UTC),
+)
 ```
 
 `EodBatch` retains provider, query/identity reference, UTC receipt time, raw SHA-256, adjustment description and timestamp convention beside its bars. Receipt time must be timezone-aware and later than the requested session dates in India. It is not an invented historical publication time. The optional receipt layer below persists raw data and metadata; Time Machine snapshot acceptance remains unimplemented.
@@ -86,15 +100,15 @@ Receipts are integrity records, not proof of source identity, licensing, histori
 ## Rejection and comparison rules
 
 - Only asserted NSE/BSE cash-equity contexts and valid ISINs; one date window of at most 366 calendar days, within 2000–2099. The identity reference must name a future verified historical mapping covering the whole window; the current core validates its presence, not its truth. Symbol strings alone cannot prove instrument type.
-- No current-day partial bar support. Naive TrueData timestamps require an explicit zone; offset-aware timestamps retain their offset before conversion to the Indian session date.
-- All-or-nothing rejection of empty, malformed, duplicate-date, out-of-range or unusable OHLCV batches. No silent row dropping, fractional volume rounding or non-finite prices. Volumes above the signed 64-bit maximum are refused before integer conversion. Payloads are capped at 2 MB. Rejection messages omit payload values.
-- Unknown CSV schema, duplicate headers/JSON keys and unsupported GDFL envelopes fail. Historical coverage, data truncation and absent sessions are not inferred from successfully parsing a response. `max=0` expresses an API request, not a completeness guarantee.
-- Preserve the whole batch when storing or comparing. The existing `Bar` type lacks venue, adjustment and receipt fields. Before passing `batch.bars` to reconciliation, the caller must establish the same venue, historical identity, range, units and adjustment basis. Unknown TrueData adjustment prevents an automatic real raw-price reconciliation claim.
+- Naive TrueData timestamps require an explicit zone; offset-aware timestamps retain their offset before conversion to the Indian session date. Upstox `offset` mode rejects naive or date-only strings and preserves explicit offsets before converting to IST; `"Asia/Kolkata"` and `"UTC"` modes are explicit fallbacks only.
+- All-or-nothing rejection of empty, malformed, duplicate-date, out-of-range or unusable OHLCV batches. No silent row dropping, fractional volume rounding or non-finite prices. Volumes (and Upstox open interest) above the signed 64-bit maximum are refused before integer conversion, and Upstox refuses string-encoded prices/volumes or boolean values. Payloads are capped at 2 MB. Rejection messages omit payload values.
+- Unknown CSV schema, duplicate headers/JSON keys, non-standard JSON constants (`NaN`, `Infinity`) and unsupported GDFL/Upstox envelopes fail. Historical coverage, data truncation and absent sessions are not inferred from successfully parsing a response. `max=0` expresses an API request, not a completeness guarantee.
+- Preserve the whole batch when storing or comparing. The existing `Bar` type lacks venue, adjustment and receipt fields. Before passing `batch.bars` to reconciliation, the caller must establish the same venue, historical identity, range, units and adjustment basis. Unknown TrueData and Upstox adjustment prevents an automatic real raw-price reconciliation claim.
 - A vendor payload may not echo the instrument. These codecs associate it with the caller's request; they cannot independently prove it is the correct instrument. A future authenticated fetch/receipt integration must bind request and response.
 
 ## Before live integration
 
-Obtain provider agreements permitting the exact private A0/A1 use, accounts and historical coverage evidence. Confirm GDFL's assigned HTTPS endpoint and response timestamp unit; confirm TrueData's uncompressed CSV schema, timestamp zone and adjustment convention with a licensed sample. Credentials belong only in ignored `.env` or OS keychain; GDFL's documented query-string access key must never appear in logs or stored URLs.
+Obtain provider agreements permitting the exact private A0/A1 use, accounts and historical coverage evidence. Confirm GDFL's assigned HTTPS endpoint and response timestamp unit; confirm TrueData's uncompressed CSV schema, timestamp zone and adjustment convention with a licensed sample; confirm Upstox historical coverage (especially inactive/delisted securities) and split/dividend adjustment semantics with an entitled sample. Credentials belong only in ignored `.env` or OS keychain; GDFL's documented query-string access key and Upstox's bearer Analytics Token must never appear in logs or stored URLs.
 
 Then implement and test the restricted HTTP transport, entitlement checks, timeout/429 handling, redirect/host controls, quotas, bounded chunking, ingestion indexing, Time Machine revision/snapshot acceptance and security-master joins. Immutable raw/receipt publication is prepared offline as described above. No automatic login or secret capture is required by these pure codecs. Complete T0.10/T0.14 only after licensed ingestion, independent comparison and the existing point-in-time/restore gates pass.
 

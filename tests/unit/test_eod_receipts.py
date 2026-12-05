@@ -35,7 +35,7 @@ def save(store: ObjectStore, observed_at: datetime = OBSERVED) -> ObjectRef:
     )
 
 
-@pytest.mark.parametrize("provider", ["truedata", "globaldatafeeds"])
+@pytest.mark.parametrize("provider", ["truedata", "globaldatafeeds", "upstox"])
 def test_receipt_survives_reopening_and_reproduces_original_batch(
     tmp_path: Path, provider: str
 ) -> None:
@@ -58,6 +58,14 @@ def test_receipt_survives_reopening_and_reproduces_original_batch(
             }
         ).encode()
         convention = "milliseconds"
+    elif provider == "upstox":
+        raw = json.dumps(
+            {
+                "status": "success",
+                "data": {"candles": [["2026-12-04T00:00:00+05:30", 100, 105, 99, 104, 1000, 0]]},
+            }
+        ).encode()
+        convention = "offset"
     reference = archive(
         ObjectStore(tmp_path),
         raw,
@@ -104,7 +112,12 @@ def test_invalid_payload_publishes_nothing(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "provider, convention",
-    [("unknown", "UTC"), ("truedata", "milliseconds"), ("globaldatafeeds", "UTC")],
+    [
+        ("unknown", "UTC"),
+        ("truedata", "milliseconds"),
+        ("globaldatafeeds", "UTC"),
+        ("upstox", "milliseconds"),
+    ],
 )
 def test_invalid_dispatch_publishes_nothing(tmp_path: Path, provider: str, convention: str) -> None:
     store = ObjectStore(tmp_path)
@@ -118,6 +131,30 @@ def test_invalid_dispatch_publishes_nothing(tmp_path: Path, provider: str, conve
             timestamp_convention=convention,
         )
     assert not list((tmp_path / "sha256").glob("*/*"))
+
+
+@pytest.mark.parametrize("convention", ["Asia/Kolkata", "UTC"])
+def test_upstox_fallback_timestamp_conventions_roundtrip_via_receipts(
+    tmp_path: Path, convention: str
+) -> None:
+    raw = json.dumps(
+        {
+            "status": "success",
+            "data": {"candles": [["2026-12-04T00:00:00", 100, 105, 99, 104, 1000, 0]]},
+        }
+    ).encode()
+    store = ObjectStore(tmp_path)
+    ref = archive(
+        store,
+        raw,
+        provider="upstox",
+        query=QUERY,
+        observed_at=OBSERVED,
+        timestamp_convention=convention,
+    )
+    restored = restore(store, ref.digest)
+    assert restored.timestamp_convention == convention
+    assert restored.bars[0].on == date(2026, 12, 4)
 
 
 def test_failed_receipt_publication_leaves_only_a_verified_raw_orphan(tmp_path: Path) -> None:

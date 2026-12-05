@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from sanjaya.ingest.exchange import globaldatafeeds as gd
 from sanjaya.ingest.exchange import truedata as td
+from sanjaya.ingest.exchange import upstox as up
 from sanjaya.ingest.exchange.eod import AdapterError, EodQuery
 from sanjaya.reconciliation import reconcile
 
@@ -155,6 +156,7 @@ def test_truedata_rejects_malformed_or_unusable_batches(raw: bytes) -> None:
         b'{"OHLC":[]}',
         b'{"Error":"synthetic-secret"}',
         b'{"OHLC":[],"OHLC":[]}',
+        b'{"USERTAG":NaN,"OHLC":[{"OPEN":100,"HIGH":105,"LOW":99,"CLOSE":104,"TRADEDQTY":1000,"LASTTRADETIME":1796378400000}]}',
         payload(TRADEDQTY=1.5),
         payload(TRADEDQTY=True),
         payload(CLOSE="Infinity"),
@@ -206,3 +208,118 @@ def test_oversized_payloads_are_refused_before_parsing() -> None:
         td.decode(raw, query(), observed_at=RECEIVED, timestamp_timezone="Asia/Kolkata")
     with pytest.raises(AdapterError, match="payload size"):
         gd.decode(raw, query(), observed_at=RECEIVED, timestamp_unit="milliseconds")
+    with pytest.raises(AdapterError, match="payload size"):
+        up.decode(raw, query(), observed_at=RECEIVED)
+
+
+def upstox_payload(
+    *,
+    candles: list[list[object]] | None = None,
+    status: str = "success",
+) -> bytes:
+    if candles is None:
+        candles = [["2026-12-04T00:00:00+05:30", 100, 105, 99, 104, 1000, 0]]
+    return json.dumps({"status": status, "data": {"candles": candles}}).encode()
+
+
+def test_upstox_request_plan_uses_isin_key_and_reverse_date_order() -> None:
+    nse = up.plan(query())
+    assert nse.provider == "upstox"
+    assert nse.method == "GET"
+    assert nse.path == "/v3/historical-candle/NSE_EQ%7CINE002A01018/days/1/2026-12-04/2026-12-01"
+    assert nse.parameters == ()
+    assert nse.query_string == ""
+
+    bse = up.plan(query(exchange="BSE"))
+    assert bse.path == "/v3/historical-candle/BSE_EQ%7CINE002A01018/days/1/2026-12-04/2026-12-01"
+
+
+def test_upstox_decode_produces_exact_decimals_and_reconciles_across_vendors() -> None:
+    raw = json.dumps(
+        {
+            "status": "success",
+            "data": {
+                "candles": [
+                    ["2026-12-04T00:00:00+05:30", 100.25, 105.5, 99.1, 104.75, 1000, 0],
+                    ["2026-12-02T18:30:00+00:00", 98, 101, 97, 100, 900, 0],
+                ]
+            },
+        }
+    ).encode()
+    batch = up.decode(raw, query(), observed_at=RECEIVED)
+    assert batch.provider == "upstox"
+    assert batch.adjustment == "unknown"
+    assert batch.timestamp_convention == "offset"
+    assert batch.observed_at == RECEIVED
+    assert batch.raw_sha256 == hashlib.sha256(raw).hexdigest()
+    assert [bar.on for bar in batch.bars] == [date(2026, 12, 3), date(2026, 12, 4)]
+    assert batch.bars[1].open == Decimal("100.25")
+    assert batch.bars[1].close == Decimal("104.75")
+    assert batch.bars[1].volume == 1000
+
+    td_batch = td.decode(CSV, query(), observed_at=RECEIVED, timestamp_timezone="Asia/Kolkata")
+    up_single = up.decode(upstox_payload(), query(), observed_at=RECEIVED)
+    result = reconcile(td_batch.bars, up_single.bars, as_of=date(2026, 12, 4))
+    assert result.coverage == 1 and result.issues == ()
+
+
+def test_upstox_timezone_handling_rejects_naive_when_offset_required() -> None:
+    naive = upstox_payload(candles=[["2026-12-04T00:00:00", 100, 105, 99, 104, 1000, 0]])
+    with pytest.raises(AdapterError):
+        up.decode(naive, query(), observed_at=RECEIVED)
+    with pytest.raises(AdapterError):
+        up.decode(
+            upstox_payload(candles=[["2026-12-04", 100, 105, 99, 104, 1000, 0]]),
+            query(),
+            observed_at=RECEIVED,
+            timestamp_timezone="Asia/Kolkata",
+        )
+    with pytest.raises(AdapterError):
+        up.decode(naive, query(), observed_at=RECEIVED, timestamp_timezone="PST")  # type: ignore[arg-type]
+    zulu = upstox_payload(candles=[["2026-12-03t20:00:00Z", 100, 105, 99, 104, 1000, 0]])
+    assert up.decode(zulu, query(), observed_at=RECEIVED).bars[0].on == date(2026, 12, 4)
+    zulu_fallback = up.decode(
+        zulu, query(), observed_at=RECEIVED, timestamp_timezone="Asia/Kolkata"
+    )
+    assert zulu_fallback.bars[0].on == date(2026, 12, 4)
+    ist_batch = up.decode(naive, query(), observed_at=RECEIVED, timestamp_timezone="Asia/Kolkata")
+    assert ist_batch.bars[0].on == date(2026, 12, 4)
+    utc_midnight = upstox_payload(candles=[["2026-12-03T20:00:00", 100, 105, 99, 104, 1000, 0]])
+    utc_batch = up.decode(utc_midnight, query(), observed_at=RECEIVED, timestamp_timezone="UTC")
+    assert utc_batch.bars[0].on == date(2026, 12, 4)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"",
+        b'{"status":"error","errors":[{"error_code":"UDAPI100050","message":"synthetic-secret"}]}',
+        b'{"status":"success","data":{"candles":[]}}',
+        b'{"status":"partial","data":{"candles":[["2026-12-04T00:00:00+05:30",100,105,99,104,1000,0]]}}',
+        b'{"status":"success","data":{"candles":[["2026-12-04T00:00:00+05:30",100,105,99,104,1000,0]],"extra":"synthetic-secret"}}',
+        b'{"status":"success","status":"success","data":{"candles":[["2026-12-04T00:00:00+05:30",100,105,99,104,1000,0]]}}',
+        b'{"status":"success","data":{"candles":[["2026-12-04T00:00:00+05:30",NaN,105,99,104,1000,0]]}}',
+        upstox_payload(candles=[["2026-12-04T00:00:00+05:30", 100, 105, 99, 104, 1000]]),
+        upstox_payload(candles=[["2026-12-04T00:00:00+05:30", "100", 105, 99, 104, 1000, 0]]),
+        upstox_payload(candles=[["2026-12-04T00:00:00+05:30", 100, 105, 99, 104, True, 0]]),
+        upstox_payload(candles=[["2026-12-04T00:00:00+05:30", 100, 105, 99, 104, 1.5, 0]]),
+        upstox_payload(
+            candles=[["2026-12-04T00:00:00+05:30", 100, 105, 99, 104, 9223372036854775808, 0]]
+        ),
+        upstox_payload(candles=[["2026-12-04T00:00:00+05:30", 100, 105, 99, 104, 1000, -1]]),
+        upstox_payload(candles=[["2026-12-04T00:00:00+05:30", 100, 105, 99, 104, 1000, True]]),
+        upstox_payload(candles=[["2026-12-04T00:00:00+05:30", 100, 105, 106, 104, 1000, 0]]),
+        upstox_payload(candles=[["2026-11-30T00:00:00+05:30", 100, 105, 99, 104, 1000, 0]]),
+        upstox_payload(
+            candles=[
+                ["2026-12-04T00:00:00+05:30", 100, 105, 99, 104, 1000, 0],
+                ["2026-12-04T15:30:00+05:30", 100, 105, 99, 104, 1000, 0],
+            ]
+        ),
+    ],
+)
+def test_upstox_rejects_malformed_or_unusable_batches(raw: bytes) -> None:
+    with pytest.raises(AdapterError) as caught:
+        up.decode(raw, query(), observed_at=RECEIVED)
+    assert "synthetic-secret" not in str(caught.value)
+    assert "UDAPI100050" not in str(caught.value)

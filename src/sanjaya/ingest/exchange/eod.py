@@ -1,5 +1,6 @@
 """Offline cash-equity EOD protocol types; no network or credential capability."""
 
+import json
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -14,7 +15,7 @@ from sanjaya.secmaster import isin_is_valid
 
 IST = timezone(timedelta(hours=5, minutes=30))
 MAX_PAYLOAD_BYTES = 2_000_000
-Provider = Literal["truedata", "globaldatafeeds"]
+Provider = Literal["truedata", "globaldatafeeds", "upstox"]
 
 
 class AdapterError(ValueError):
@@ -82,6 +83,29 @@ def check_receipt(payload: bytes, query: EodQuery, observed_at: datetime) -> Non
         raise AdapterError("receipt timestamp must be timezone-aware")
     if query.end >= observed_at.astimezone(IST).date():
         raise AdapterError("only completed historical dates are supported")
+
+
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def _reject_constant(token: str) -> object:
+    raise ValueError(f"unsupported JSON constant: {token}")
+
+
+def loads_strict_json(payload: bytes) -> object:
+    """Decode JSON with Decimal floats, duplicate-key rejection and no non-finite constants."""
+    return json.loads(
+        payload,
+        parse_float=Decimal,
+        parse_constant=_reject_constant,
+        object_pairs_hook=_unique_object,
+    )
 
 
 def number(value: object) -> Decimal:
