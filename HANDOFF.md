@@ -1,13 +1,15 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 5 December 2026, by antigravity (T1.5 plugin skeleton, read-only MCP registry and sanjaya-stock360 v0)
+Last updated: 5 December 2026, by antigravity (L01 LiteratureClaim, rights, provenance and MethodDisagreement contract)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- L01 offline schema, rights and untrusted-instruction contract: added `src/sanjaya/research/literature.py` (`SourceRights`, `LiteratureClaim`, `MethodDisagreement`, `evaluate_excerpt_and_claim_usage`, `detect_untrusted_instructions`, `check_author_attribution`, `advance_claim_stage`, `CANONICAL_WORK_AUTHORS`) and `tests/unit/test_literature_l01.py` (`3` tests covering misattributed authorship, discovery-only `B09` refusal + `ReadingTask`, excerpt prompt-injection detection, missing model permissions, revoked licences preserving bibliographic metadata, and non-blended `MethodDisagreement` records). Kept `[ ]` in `TASKS.md` per Chapter 34.6 until connected to runtime retrieval/model workflows.
 
 - T1.5 plugin skeleton with `sanjaya-stock360` v0: added `skills/plugin.json` (`read_only: true`, `order_tools_allowed: false`), `skills/sanjaya-stock360/SKILL.md`, generated `skills/sanjaya-stock360/schemas/stock360-v0.schema.json`, `src/sanjaya/mcp/registry.py` (`ReadOnlyMcpRegistry` rejecting any order/login/TOTP tool, Chapter 13.3 SHA-256 `SkillStateEnvelope`, age/freshness verifier `verify_state_envelope`), `src/sanjaya/mcp/stock360.py` (`build_stock360`, `Stock360Dossier`, `register_stock360_tool`), and `tests/unit/test_stock360.py` (`4` tests). All Phase 1 v0 offline skeletons (`T1.1`–`T1.5`) now have verified code and tests, while `T1.1`–`T1.4` remain `[ ]` awaiting live O1/vendor datasets and `docling`/`arelle` T0.5 dispositions.
 
@@ -113,7 +115,7 @@ T0.12 is complete. T0.14's source-independent reconciliation core (`src/sanjaya/
 
 ## Next step
 
-While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), continue building non-data-blocked offline software in `TASKS.md`: all Phase 1 v0 modules (`T1.1` filings, `T1.2` XBRL parser, `T1.3` annual report parser, `T1.4` fundamentals + Coffee Can `L13`, `T1.5` plugin skeleton + `sanjaya-stock360` v0) are now implemented offline; next offline queues in `TASKS.md` are **`L01` (LiteratureClaim rights/provenance/untrusted-instruction checks, Chapter 34)**, **`M86` (Financial statement reconciliation, Chapter 33)**, and **`Q01` (OutcomeContract, Chapter 35)**. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
+While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), continue building non-data-blocked offline software in `TASKS.md`: Phase 1 (`T1.1`–`T1.5`) and `L01` offline contracts are built; next in order are **`M86` / `L02` / `L05` (financial statement reconciliation, owner-earnings interval and equity/dilution/cash-reclassification checks)** and **`Q01` (`OutcomeContract` and proper target separation, Chapter 35.1)**, followed by **`F68` (Evidence correction propagation)**. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
 
 ## Waiting on the owner
 
