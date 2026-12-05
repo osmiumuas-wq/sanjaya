@@ -1,0 +1,373 @@
+{
+  "$defs": {
+    "Citation": {
+      "additionalProperties": false,
+      "description": "Verifiable provenance reference for one assertion in a Stock 360 dossier.",
+      "properties": {
+        "detail": {
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        },
+        "known_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Known At"
+        },
+        "ref_id": {
+          "minLength": 1,
+          "title": "Ref Id",
+          "type": "string"
+        },
+        "source_type": {
+          "enum": [
+            "security_master",
+            "time_machine",
+            "filing",
+            "annual_report",
+            "fundamental"
+          ],
+          "title": "Source Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_type",
+        "ref_id",
+        "detail"
+      ],
+      "title": "Citation",
+      "type": "object"
+    },
+    "FilingTriageSummary": {
+      "additionalProperties": false,
+      "description": "Point-in-time disclosure and governance counts known by ``as_of``.",
+      "properties": {
+        "audit_opinions_seen": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Audit Opinions Seen",
+          "type": "array"
+        },
+        "latest_disseminated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Disseminated At"
+        },
+        "latest_filing_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Filing Id"
+        },
+        "red_flag_filings": {
+          "minimum": 0,
+          "title": "Red Flag Filings",
+          "type": "integer"
+        },
+        "visible_filings": {
+          "minimum": 0,
+          "title": "Visible Filings",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "visible_filings",
+        "red_flag_filings"
+      ],
+      "title": "FilingTriageSummary",
+      "type": "object"
+    },
+    "FundamentalSnapshotSummary": {
+      "additionalProperties": false,
+      "description": "Latest point-in-time fundamental metrics visible at ``as_of``.",
+      "properties": {
+        "basis": {
+          "enum": [
+            "consolidated",
+            "standalone"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "cash_conversion_ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cash Conversion Ratio"
+        },
+        "coffee_can_disposition": {
+          "enum": [
+            "eligible",
+            "rejected",
+            "insufficient_evidence"
+          ],
+          "title": "Coffee Can Disposition",
+          "type": "string"
+        },
+        "coffee_can_failed_years": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "title": "Coffee Can Failed Years",
+          "type": "array"
+        },
+        "coffee_can_missing_years": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "title": "Coffee Can Missing Years",
+          "type": "array"
+        },
+        "fiscal_year": {
+          "title": "Fiscal Year",
+          "type": "integer"
+        },
+        "pat": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Pat"
+        },
+        "revenue": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Revenue"
+        },
+        "roce": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Roce"
+        },
+        "roe": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Roe"
+        },
+        "sector_kind": {
+          "enum": [
+            "general",
+            "bank",
+            "nbfc"
+          ],
+          "title": "Sector Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fiscal_year",
+        "basis",
+        "sector_kind",
+        "revenue",
+        "pat",
+        "coffee_can_disposition"
+      ],
+      "title": "FundamentalSnapshotSummary",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Read-only, non-advisory point-in-time view of one Indian equity as of ``as_of``.",
+  "properties": {
+    "as_of": {
+      "format": "date-time",
+      "title": "As Of",
+      "type": "string"
+    },
+    "citations": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Citation"
+      },
+      "title": "Citations",
+      "type": "array"
+    },
+    "company_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Company Name"
+    },
+    "exchange": {
+      "enum": [
+        "NSE",
+        "BSE"
+      ],
+      "title": "Exchange",
+      "type": "string"
+    },
+    "filings": {
+      "$ref": "#/$defs/FilingTriageSummary"
+    },
+    "fundamentals": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FundamentalSnapshotSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "history_mode": {
+      "enum": [
+        "public",
+        "observed"
+      ],
+      "title": "History Mode",
+      "type": "string"
+    },
+    "isin": {
+      "title": "Isin",
+      "type": "string"
+    },
+    "listed_on_as_of": {
+      "title": "Listed On As Of",
+      "type": "boolean"
+    },
+    "notice": {
+      "default": "Point-in-time research summary only; no investment advice, recommendation or order action.",
+      "title": "Notice",
+      "type": "string"
+    },
+    "schema_name": {
+      "const": "sanjaya.stock360",
+      "default": "sanjaya.stock360",
+      "title": "Schema Name",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "series_on_as_of": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Series On As Of"
+    },
+    "snapshot_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Snapshot Id"
+    },
+    "symbol_on_as_of": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Symbol On As Of"
+    },
+    "unavailable_sections": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unavailable Sections",
+      "type": "array"
+    }
+  },
+  "required": [
+    "isin",
+    "exchange",
+    "as_of",
+    "history_mode",
+    "listed_on_as_of",
+    "filings",
+    "unavailable_sections"
+  ],
+  "title": "Stock360Dossier",
+  "type": "object"
+}

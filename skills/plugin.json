@@ -1,0 +1,18 @@
+{
+  "name": "sanjaya-skills",
+  "version": "0.1.0",
+  "description": "SANJAYA point-in-time read-only Indian equity research skills (Chapter 13).",
+  "read_only": true,
+  "order_tools_allowed": false,
+  "state_contract_chapter": "13.3",
+  "skills": [
+    {
+      "id": "sanjaya-stock360",
+      "stage": "Research",
+      "path": "sanjaya-stock360/SKILL.md",
+      "schema": "sanjaya-stock360/schemas/stock360-v0.schema.json",
+      "mcp_tool": "sanjaya_stock360",
+      "status": "v0"
+    }
+  ]
+}
