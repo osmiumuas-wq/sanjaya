@@ -1,13 +1,15 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 6 December 2026, by antigravity (completed audit hardening wave, Chapter 20 ops manifests, and unified release-gate verifier — 735 tests, 5 TLC formal checks, and 7 release-gate checks passing)
+Last updated: 6 December 2026, by antigravity (completed O5 public GitHub remote `https://github.com/osmiumuas-wq/sanjaya` and verified all 3 hosted CI jobs passing on run 47674472699)
 
 ## Current task
 
-All deterministic Python modules, security boundaries, Chapter 20 operational manifests, TLA+ formal checks, and the unified release-gate verifier (`scripts/check_release_gate.py`) are implemented and verified cleanly on Windows/Python 3.12 (`735 passed`, `0` pyright/ruff errors, `5` TLC formal checks passing, `7/7` release-gate checks passing). Remaining milestones are strictly external / owner-gated under `O1`–`O5` plus starting Docker Desktop for live stack verification (`scripts/check_stack.py`).
+All deterministic Python modules, security boundaries, Chapter 20 operational manifests, TLA+ formal checks, unified release-gate checks (`scripts/check_release_gate.py`), and `O5` public GitHub repository/CI verification (`https://github.com/osmiumuas-wq/sanjaya`, run `47674472699`) are complete and passing (`735 passed`, `0` pyright/ruff errors, `5` TLC formal checks passing, `7/7` release-gate checks passing, all 3 hosted CI jobs green). Remaining milestones are external / owner-gated under `O1`–`O3` and `T0.5` plus starting Docker Desktop for live stack verification (`scripts/check_stack.py`).
 
 ## Done
+
+- Owner prerequisite `O5` GitHub remote & hosted CI verified (`47674472699`): created public repository `https://github.com/osmiumuas-wq/sanjaya`, set `origin`, pushed `main` (`61d0e24`), and verified GitHub Actions workflow run `47674472699` (`https://github.com/osmiumuas-wq/sanjaya/actions/runs/47674472699`) completed cleanly with `conclusion=success` across all three jobs (`Python 3.12 / ubuntu-24.04`, `Python 3.12 / windows-2025`, and `Order state machine / TLC`).
 
 - Chapter 20 operational manifests, manifest hardening, and unified release-gate verifier (`bbd7205`): added strict-JSON `ops/runbooks.v1.json` (`RB-01`..`RB-06`, `SEV1`/`SEV2`/`SEV3`, `rpo_minutes=15`, `rto_minutes=60`, `automated_broker_login_allowed=false`, `auto_places_real_orders=false`) and `ops/slos.v1.json` (`SLO-01`..`SLO-06`); hardened `src/sanjaya/core/manifests.py` (`RepositoryManifestBundle` cross-validating all seven manifests, bidirectional `signed` vs `owner_signature_ref`, exact 12-article & 3-panic-stage duplicate checks, strictly monotonic panic thresholds/fractions, and forbidding `pilot`/`live` playbooks while `max_autonomy_level` is `R`/`A0`/`A1`); updated `src/sanjaya/doctor.py` (`_governance_manifests`); added `scripts/check_release_gate.py` (`run_release_gate`, CLI `--json`) and `tests/unit/test_release_gate.py`; expanded `tests/unit/test_governance_manifests.py` (`27` passing across manifests, doctor, and release gate; `735` full suite).
 
@@ -338,13 +340,14 @@ No code task is half-written. **Every offline contract queue in `TASKS.md`, ever
 - Chapter 32 Autonomous operations (`A74`–`A85`): `12/12` complete.
 - Phase 1 v0 offline skeletons (`T1.1`–`T1.5`): `5/5` complete.
 
-Real market/filing datasets, external Postgres/object-store custody wiring, E2/E12 integration, T0.10/T0.13/T0.14 live vendor gates, and formal dependency admission remain open awaiting owner prerequisites O1–O5.
+Real market/filing datasets, external Postgres/object-store custody wiring, E2/E12 integration, T0.10/T0.13/T0.14 live vendor gates, and formal dependency admission remain open awaiting owner prerequisites O1–O3 and T0.5 (`O5` GitHub remote and hosted CI are now verified).
 
 ## Next step
 
-**100% of local/offline Python engineering, audit hardening, formal TLA+ verification, governance & Chapter 20 ops manifests, 12-tool read-only MCP interface, Crown Scorecard, `A0`/`A1` Golden-Day replay harnesses, and unified release-gate checks are complete and verified (`735` tests + `5` TLC checks + `7` release-gate checks passing).** Remaining milestones require external credentials, broker/vendor onboarding, unadmitted dependency disposition, Docker Desktop startup, and live acceptance under owner prerequisites `O1`–`O5`:
-1. Configure `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clear `O1` with NSE Data & Analytics / LSEG / TrueData API), run the sample fetch in `docs/vendor-eod-adapters.md`, reopen the receipt, and verify adjustment conventions before `T0.10`/`T0.13`/`T0.14` live gates.
-2. Start Docker Desktop and run `docker compose up -d --wait --wait-timeout 180` + `docker compose exec -T dagster-webserver python scripts/check_stack.py verify t02_20261205_a`, complete broker/DDPI/static-IP setup (`O2`), sign the mandate in `constitution/` (`O3`), clear dependency reviews (`T0.5`), push to a configured GitHub remote (`O5`) to verify hosted CI, and start the live `Dagster` + `PostgreSQL` `A0`/`A1` campaign (`A84`).
+**100% of local/offline Python engineering, audit hardening, formal TLA+ verification, governance & Chapter 20 ops manifests, 12-tool read-only MCP interface, Crown Scorecard, `A0`/`A1` Golden-Day replay harnesses, unified release-gate checks, and `O5` GitHub hosted CI are complete and verified (`735` tests + `5` TLC checks + `7` release-gate checks + all 3 hosted CI jobs passing).** Remaining milestones require starting Docker Desktop locally and completing owner prerequisites `O1`–`O3` and `T0.5`:
+1. Start Docker Desktop and run `docker compose up -d --wait --wait-timeout 180` + `docker compose exec -T dagster-webserver python scripts/check_stack.py verify t02_20261205_a`.
+2. Configure `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clear `O1` with NSE Data & Analytics / LSEG / TrueData API), run the sample fetch in `docs/vendor-eod-adapters.md`, reopen the receipt, and verify adjustment conventions before `T0.10`/`T0.13`/`T0.14` live gates.
+3. Complete broker/DDPI/static-IP setup (`O2`), sign the mandate in `constitution/` (`O3`), clear dependency reviews (`T0.5`), and start the live `Dagster` + `PostgreSQL` `A0`/`A1` campaign (`A84`).
 
 ## Waiting on the owner
 
@@ -352,7 +355,7 @@ Real market/filing datasets, external Postgres/object-store custody wiring, E2/E
 - O1: owner selected **LSEG**, **TrueData**, and **NSE Data & Analytics** on 5 December 2026. Browser inspection confirmed the owner's logged-in TrueData Workspace plan (`Free`, `Personal`) has no API access (`"Important: Workspace plans do not include any API access. API access requires separate application and approval."`) and `/market-data-apis` still bars virtual/paper trading. NSE Data & Analytics and LSEG require owner contact/entity details, one-off archive + recurring budget decisions, written A0/A1 licensing confirmation (NSE `Non-Display Policy §§1.2–1.3` and `Policy §7.4`), and for NSE SFTP a static public IP + SSH RSA public key (`ports 7010/6010`). GDFL remains uncontracted and the free Upstox route is described above. T0.10, T0.13 and the real T0.14 gate remain blocked until an entitled primary source (plus independent second source for T0.14) and sample files are cleared.
 - O2: choose the brokers, and set up DDPI and a static IP.
 - O3: draft the mandate.
-- O5: identify/configure the intended GitHub repository and push the committed workflow, then verify both hosted CI jobs. No remote exists yet; hosted execution and branch protection remain unverified.
+- O5 (completed for CI execution; branch protection optional): public GitHub remote `https://github.com/osmiumuas-wq/sanjaya` created and `main` pushed; hosted CI run `47674472699` passed all three jobs (`Python 3.12 / ubuntu-24.04`, `Python 3.12 / windows-2025`, `Order state machine / TLC`). Optional: enable branch protection rules on `main`.
 - O6: owner approved `antigravity:` as this assistant's name/commit prefix on 5 December 2026 (`AGENTS.md` itself still names only `claude` and `chatgpt`, and a prior session used `deepseek:`). Amend `AGENTS.md` when convenient if more than two assistants remain permanent.
 
 ## Problems
@@ -369,7 +372,7 @@ Real market/filing datasets, external Postgres/object-store custody wiring, E2/E
 
 - T0.8 records carry valid time only and nothing is stored yet. T0.11 now selects by knowledge time and supplies the late-arrival and revision fixtures, but the security master still has no storage or query API; the 99.5% reconciliation and the exit gate belong to T0.14. No real holiday list, security universe or price exists: the fixtures are synthetic, and the dividend factor uses the caller's cum close, so an adjusted series is an approximation, not a vendor-grade total-return series. Mergers and demergers are refused rather than modelled. Hypothesis remains unadmitted pending an owner licence disposition, so property tests use a fixed seed.
 
-- T0.7 the model is not the system. It checks ordering and the two guards the plan names, not the duration of the veto window, partial fills, rejections, price bands, ASM/GSM, duplicate detection or settlement; no run-time check yet compares the Python order path with the specification, which ADR-034 requires. The specification deliberately leaves open whether the standing book should be trimmed when a fill consumes its cap room; that needs an owner decision. The CI `formal` job has never run on a hosted runner (O5).
+- T0.7 the model is not the system. It checks ordering and the two guards the plan names, not the duration of the veto window, partial fills, rejections, price bands, ASM/GSM, duplicate detection or settlement; no run-time check yet compares the Python order path with the specification, which ADR-034 requires. The specification deliberately leaves open whether the standing book should be trimmed when a fill consumes its cap room; that needs an owner decision. The CI `formal` job now runs and passes on hosted GitHub Actions (`47674472699`).
 
 - T0.6 records are reasoning, not evidence or legal opinion. ADR-019's constitution, ADR-045's restricted list, ADR-049's licence-to-flow mapping, ADR-058's reconciliation and ADR-059's duress and key-custody protocol are designs that still need the tests, professional review and owner signatures the plan specifies. A record's status says what the plan decided, not that any of it is implemented.
 
