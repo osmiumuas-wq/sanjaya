@@ -390,3 +390,94 @@ def test_q01_validation_proxy_limits_lookahead_censoring_and_late_forecast() -> 
     )
     assert competing.status == "competing_event"
     assert competing.score_value is None
+
+
+def test_q01_hardening_scenario_envelope_guard_half_bounds_and_cross_contract_restatement() -> None:
+    obs_contract = _contract(contract_id="oc-hard-1", horizon_days=365)
+    # Scenario envelope forecast cannot receive empirical scores on an observable contract.
+    scen_fc = ForecastRecord(
+        forecast_id="fc-scen-misplaced",
+        contract_id="oc-hard-1",
+        forecaster_id="m1",
+        issued_at=obs_contract.forecast_origin + timedelta(days=1),
+        lower_bound=Decimal("90"),
+        upper_bound=Decimal("110"),
+        is_scenario_envelope=True,
+    )
+    with pytest.raises(OutcomeTypeMismatchError, match="scenario envelope"):
+        evaluate_outcome(
+            obs_contract,
+            scen_fc,
+            scorer_as_of=obs_contract.forecast_origin + timedelta(days=400),
+        )
+
+    # Half-bounded interval is refused at construction.
+    with pytest.raises(ValidationError, match="lower_bound and upper_bound"):
+        ForecastRecord(
+            forecast_id="fc-half",
+            contract_id="oc-hard-1",
+            forecaster_id="m1",
+            issued_at=obs_contract.forecast_origin + timedelta(days=1),
+            point_estimate=Decimal("100"),
+            lower_bound=Decimal("90"),
+        )
+
+    # Cross-contract restatement and observation_id overwrite are rejected by OutcomeScoreLedger.
+    c2 = _contract(contract_id="oc-hard-2", horizon_days=365)
+    ledger = OutcomeScoreLedger()
+    ledger.register_contract(obs_contract)
+    ledger.register_contract(c2)
+    f1 = ForecastRecord(
+        forecast_id="f1",
+        contract_id="oc-hard-1",
+        forecaster_id="m1",
+        issued_at=obs_contract.forecast_origin + timedelta(days=1),
+        point_estimate=Decimal("100"),
+    )
+    f2 = ForecastRecord(
+        forecast_id="f2",
+        contract_id="oc-hard-2",
+        forecaster_id="m1",
+        issued_at=c2.forecast_origin + timedelta(days=1),
+        point_estimate=Decimal("100"),
+    )
+    ledger.register_forecast(f1)
+    ledger.register_forecast(f2)
+
+    o1 = OutcomeObservation(
+        observation_id="obs-shared-id",
+        contract_id="oc-hard-1",
+        observation_kind="filed_cash_flow",
+        unit="INR_crore",
+        issuer_scope="INE002A01018",
+        observed_at=obs_contract.forecast_origin + timedelta(days=380),
+        vintage_label="v1",
+        source="NSE_XBRL",
+        value=Decimal("102"),
+    )
+    ledger.record_score(
+        "f1",
+        scorer_as_of=obs_contract.forecast_origin + timedelta(days=390),
+        observation=o1,
+    )
+    cross = o1.model_copy(
+        update={
+            "observation_id": "obs-cross",
+            "contract_id": "oc-hard-2",
+            "vintage_label": "v2",
+            "supersedes_observation_id": "obs-shared-id",
+        }
+    )
+    with pytest.raises(OutcomeTypeMismatchError, match="different contract"):
+        ledger.record_score(
+            "f2",
+            scorer_as_of=c2.forecast_origin + timedelta(days=390),
+            observation=cross,
+        )
+    overwrite = o1.model_copy(update={"vintage_label": "v2", "value": Decimal("999")})
+    with pytest.raises(OutcomeContractError, match="conflicting observation"):
+        ledger.record_score(
+            "f1",
+            scorer_as_of=obs_contract.forecast_origin + timedelta(days=395),
+            observation=overwrite,
+        )

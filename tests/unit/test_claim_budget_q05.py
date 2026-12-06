@@ -169,3 +169,34 @@ def test_q05_idempotent_receipts_restarts_renamed_descendants_and_exhaustion(
         reason="Data feed corruption detected",
     )
     assert susp.waited_for_inference is False
+    # Safety suspensions persist across restarts.
+    reloaded = ClaimBudgetLedger(state_file)
+    assert len(reloaded.suspensions) == 1
+    assert reloaded.suspensions[0].target_id == "cand-v1"
+
+    # Numerically equivalent Decimal scale ("0.0050" vs "0.005") matches idempotent receipt cleanly.
+    r1_equiv = reloaded.disclose_readout(
+        "fam-orig",
+        look_id="look-1",
+        raw_p_values={"a": Decimal("0.0050"), "b": Decimal("0.030"), "c": Decimal("0.040")},
+        disclosed_at=t0 + timedelta(days=5),
+    )
+    assert r1_equiv == r1
+
+    # Retrying with an extra unregistered exploratory claim is rejected (not silently ignored).
+    with pytest.raises(ClaimBudgetError, match="exploratory/unregistered"):
+        reloaded.disclose_readout(
+            "fam-orig",
+            look_id="look-1",
+            raw_p_values={**p_vals, "sneaky_slice": Decimal("0.0001")},
+            disclosed_at=t0 + timedelta(days=5),
+        )
+
+    # Tampered state file with Infinity budget or altered spent amount fails closed on load.
+    bad_file = tmp_path / "tampered.json"
+    bad_file.write_text(
+        state_file.read_text(encoding="utf-8").replace('"0.05"', '"Infinity"', 1),
+        encoding="utf-8",
+    )
+    with pytest.raises(ClaimBudgetError, match="invalid ancestry budget"):
+        ClaimBudgetLedger(bad_file)

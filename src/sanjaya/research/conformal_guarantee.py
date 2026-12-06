@@ -6,22 +6,24 @@ Implements ADR-074 / Q04 (Gibbs & Candes 2021 ACI framing):
   reference, assumptions, calibration window, revelation order, update recursion,
   and bounded/empty-set conventions.
 - Enforces strict causal feedback clocks: when freezing a forecast at ``frozen_at``,
-  adaptive updates may use ONLY labels with ``revealed_at <= frozen_at``.
-- Preserves unbounded (``whole_line``) and ``empty`` sets explicitly, separating
-  formal inclusion from operational usability.
+  adaptive updates may use ONLY labels with ``revealed_at <= frozen_at`` (batching
+  simultaneous freezes so forecast ID renaming cannot leak same-timestamp labels).
+- Preserves unbounded (``whole_line``) and ``empty`` sets explicitly (including exact
+  Decimal finite-sample quantile overflow), separating formal inclusion from operational
+  usability.
 - Reports rolling and regime-subgroup outcomes without resetting away failed history,
-  and automatically downgrades theoretical claims to ``empirical`` when delayed
-  feedback or width clipping falls outside theorem scope.
+  and automatically downgrades overclaimed or out-of-scope guarantees to ``empirical``.
 """
 
 from __future__ import annotations
 
-import math
+import bisect
+import heapq
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from typing import Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -30,6 +32,7 @@ from sanjaya.research.interval_scoring import ONE, ZERO, IntervalSetKind
 
 GuaranteeClaimType = Literal["marginal", "conditional", "long_run", "empirical"]
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
+MAX_REPLAY_EVENTS = 10_000
 
 
 class ConformalGuaranteeError(ValueError):
@@ -38,11 +41,23 @@ class ConformalGuaranteeError(ValueError):
 
 def _clean_text(name: str, value: str) -> str:
     if _CONTROL_CHAR_RE.search(value):
-        raise ValueError(f"{name} cannot contain control characters")
+        raise ConformalGuaranteeError(f"{name} cannot contain control characters")
     cleaned = value.strip()
     if not cleaned:
-        raise ValueError(f"{name} must not be empty")
+        raise ConformalGuaranteeError(f"{name} must not be empty")
     return cleaned
+
+
+def _require_aware(name: str, value: datetime) -> datetime:
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise ConformalGuaranteeError(f"{name} must be timezone-aware")
+    return value
+
+
+def _require_non_neg_int(name: str, value: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ConformalGuaranteeError(f"{name} must be a non-negative integer")
+    return value
 
 
 class GuaranteeCard(BaseModel):
@@ -148,6 +163,51 @@ class ConformalReplayStep:
     operational_usable: bool
     rolling_inclusion: Decimal
 
+    def __post_init__(self) -> None:
+        _clean_text("forecast_id", self.forecast_id)
+        _clean_text("regime", self.regime)
+        _require_aware("frozen_at", self.frozen_at)
+        _require_aware("revealed_at", self.revealed_at)
+        if self.revealed_at.astimezone(UTC) < self.frozen_at.astimezone(UTC):
+            raise ConformalGuaranteeError("revealed_at cannot precede frozen_at")
+        if not self.alpha_t.is_finite() or not self.observed.is_finite():
+            raise ConformalGuaranteeError("alpha_t and observed must be finite")
+        if (
+            not self.rolling_inclusion.is_finite()
+            or self.rolling_inclusion < ZERO
+            or self.rolling_inclusion > ONE
+        ):
+            raise ConformalGuaranteeError("rolling_inclusion must be finite and in [0, 1]")
+        if self.set_kind == "whole_line":
+            if (
+                self.lower is not None
+                or self.upper is not None
+                or not self.contained
+                or self.operational_usable
+            ):
+                raise ConformalGuaranteeError(
+                    "whole_line step requires None bounds, contained=True, operational_usable=False"
+                )
+        elif self.set_kind == "empty":
+            if (
+                self.lower is not None
+                or self.upper is not None
+                or self.contained
+                or self.operational_usable
+            ):
+                raise ConformalGuaranteeError(
+                    "empty step requires None bounds, contained=False, operational_usable=False"
+                )
+        else:
+            if (
+                self.lower is None
+                or self.upper is None
+                or not self.lower.is_finite()
+                or not self.upper.is_finite()
+                or self.lower > self.upper
+            ):
+                raise ConformalGuaranteeError("bounded/point step requires ordered finite bounds")
+
 
 @dataclass(frozen=True)
 class ConformalReplayReport:
@@ -166,14 +226,39 @@ class ConformalReplayReport:
     subgroup_inclusion: tuple[tuple[str, Decimal], ...]
     steps: tuple[ConformalReplayStep, ...]
 
+    def __post_init__(self) -> None:
+        _clean_text("card_id", self.card_id)
+        _require_non_neg_int("total_forecasts", self.total_forecasts)
+        _require_non_neg_int("unbounded_count", self.unbounded_count)
+        _require_non_neg_int("empty_count", self.empty_count)
+        if self.total_forecasts == 0 or self.total_forecasts != len(self.steps):
+            raise ConformalGuaranteeError("total_forecasts must be positive and match len(steps)")
+        if self.unbounded_count + self.empty_count > self.total_forecasts:
+            raise ConformalGuaranteeError("unbounded_count + empty_count exceeds total_forecasts")
+        for attr in ("formal_inclusion_rate", "operational_usable_rate"):
+            val = getattr(self, attr)
+            if not val.is_finite() or val < ZERO or val > ONE:
+                raise ConformalGuaranteeError(f"{attr} must be finite and in [0, 1]")
+        if self.declared_claim_type == "empirical" and self.effective_claim_type != "empirical":
+            raise ConformalGuaranteeError("cannot upgrade an empirical GuaranteeCard")
+        if self.downgrade_reasons and self.effective_claim_type != "empirical":
+            raise ConformalGuaranteeError(
+                "non-empty downgrade_reasons requires effective_claim_type='empirical'"
+            )
 
-def _conformal_quantile(residuals: Sequence[Decimal], level: Decimal) -> Decimal:
-    ordered = sorted(residuals)
-    n = len(ordered)
-    # Standard finite-sample conformal index ceil((n + 1) * level) clamped to [1, n].
-    idx = math.ceil((n + 1) * float(level))
-    clamped = max(1, min(n, idx)) - 1
-    return ordered[clamped]
+
+def _conformal_quantile_sorted(
+    sorted_residuals: Sequence[Decimal], level: Decimal
+) -> Decimal | None:
+    """Exact finite-sample conformal quantile on pre-sorted residuals; ``None`` means unbounded."""
+    n = len(sorted_residuals)
+    if n == 0:
+        raise ConformalGuaranteeError("sorted_residuals cannot be empty")
+    idx = int((Decimal(n + 1) * level).to_integral_value(rounding=ROUND_CEILING))
+    if idx > n:
+        return None
+    clamped = max(1, idx) - 1
+    return sorted_residuals[clamped]
 
 
 def run_delayed_feedback_aci_replay(
@@ -186,17 +271,25 @@ def run_delayed_feedback_aci_replay(
 ) -> ConformalReplayReport:
     """Replay adaptive conformal inference using strictly causal label revelation times.
 
-    At each forecast freeze time ``t``, only prior forecasts whose ``revealed_at <= t``
-    have been incorporated into ``alpha_t`` and the residual calibration set. Unbounded
-    (``alpha_t <= 0``) and empty (``alpha_t >= 1``) sets are preserved explicitly.
+    At each distinct freeze timestamp ``t``, all events frozen at ``t`` are processed as a
+    simultaneous batch using ONLY prior labels with ``revealed_at <= t`` so renaming a
+    ``forecast_id`` cannot leak same-timestamp labels. Unbounded (``alpha_t <= 0`` or
+    finite-sample quantile overflow) and empty (``alpha_t >= 1``) sets are preserved
+    explicitly without clipping.
     """
     if not events:
         raise ConformalGuaranteeError("events cannot be empty")
+    if len(events) > MAX_REPLAY_EVENTS:
+        raise ConformalGuaranteeError(f"events count exceeds limit ({MAX_REPLAY_EVENTS})")
     if not nominal_alpha.is_finite() or nominal_alpha <= ZERO or nominal_alpha >= ONE:
         raise ConformalGuaranteeError("nominal_alpha must be strictly in (0, 1)")
     if not step_size.is_finite() or step_size <= ZERO:
         raise ConformalGuaranteeError("step_size must be finite and strictly positive")
-    if isinstance(rolling_window, bool) or rolling_window < 1:
+    if (
+        isinstance(rolling_window, bool)
+        or not isinstance(rolling_window, int)
+        or rolling_window < 1
+    ):
         raise ConformalGuaranteeError("rolling_window must be a positive integer")
 
     seen_ids: set[str] = set()
@@ -208,10 +301,10 @@ def run_delayed_feedback_aci_replay(
     ordered = sorted(events, key=lambda item: (item.frozen_at.astimezone(UTC), item.forecast_id))
 
     alpha_t = nominal_alpha
-    # Pending (revealed_at_utc, forecast_id, residual, error_indicator)
-    pending_reveals: list[tuple[datetime, str, Decimal, Decimal]] = []
+    # Min-heap of (revealed_at_utc, forecast_id, residual, error_indicator)
+    pending_heap: list[tuple[datetime, str, Decimal, Decimal]] = []
     revealed_ids: list[str] = []
-    revealed_residuals: list[Decimal] = []
+    sorted_residuals: list[Decimal] = []
     delayed_observed = False
 
     steps: list[ConformalReplayStep] = []
@@ -221,86 +314,104 @@ def run_delayed_feedback_aci_replay(
     usable_count = 0
     regime_hits: dict[str, list[bool]] = {}
 
-    for ev in ordered:
-        freeze_utc = ev.frozen_at.astimezone(UTC)
+    # Group events sharing the exact same freeze_utc into simultaneous batches.
+    idx = 0
+    total_events = len(ordered)
+    while idx < total_events:
+        freeze_utc = ordered[idx].frozen_at.astimezone(UTC)
+        batch: list[CalibrationForecastEvent] = []
+        while idx < total_events and ordered[idx].frozen_at.astimezone(UTC) == freeze_utc:
+            batch.append(ordered[idx])
+            idx += 1
 
-        # Incorporate ONLY labels revealed on or before this forecast's freeze timestamp.
-        still_pending: list[tuple[datetime, str, Decimal, Decimal]] = []
-        newly_revealed: list[tuple[datetime, str, Decimal, Decimal]] = []
-        for item in pending_reveals:
-            if item[0] <= freeze_utc:
-                newly_revealed.append(item)
-            else:
-                still_pending.append(item)
-        if still_pending:
-            delayed_observed = True
-        pending_reveals = still_pending
-
-        for _, rev_id, residual, err_ind in sorted(newly_revealed, key=lambda x: (x[0], x[1])):
+        # Incorporate ONLY prior labels revealed on or before this batch's freeze timestamp.
+        while pending_heap and pending_heap[0][0] <= freeze_utc:
+            _, rev_id, residual, err_ind = heapq.heappop(pending_heap)
             revealed_ids.append(rev_id)
-            revealed_residuals.append(residual)
-            # Gibbs & Candes (2021) ACI update: alpha_{t+1} = alpha_t + gamma * (alpha - err_t)
+            bisect.insort(sorted_residuals, residual)
             alpha_t = alpha_t + step_size * (nominal_alpha - err_ind)
+        if pending_heap:
+            delayed_observed = True
 
-        # Issue prediction set at current alpha_t without silently clipping unbounded sets.
-        if alpha_t <= ZERO:
-            set_kind: IntervalSetKind = "whole_line"
-            lower: Decimal | None = None
-            upper: Decimal | None = None
-            contained = True
-            usable = False
-            unbounded_count += 1
-        elif alpha_t >= ONE:
-            set_kind = "empty"
-            lower = None
-            upper = None
-            contained = False
-            usable = False
-            empty_count += 1
-        else:
-            radius = (
-                _conformal_quantile(revealed_residuals, ONE - alpha_t)
-                if revealed_residuals
-                else ev.base_radius
+        frozen_label_snapshot = tuple(revealed_ids)
+        batch_reveals: list[tuple[datetime, str, Decimal, Decimal]] = []
+
+        for ev in batch:
+            if alpha_t <= ZERO:
+                set_kind: IntervalSetKind = "whole_line"
+                lower: Decimal | None = None
+                upper: Decimal | None = None
+                contained = True
+                usable = False
+                unbounded_count += 1
+            elif alpha_t >= ONE:
+                set_kind = "empty"
+                lower = None
+                upper = None
+                contained = False
+                usable = False
+                empty_count += 1
+            else:
+                radius: Decimal | None = (
+                    _conformal_quantile_sorted(sorted_residuals, ONE - alpha_t)
+                    if sorted_residuals
+                    else ev.base_radius
+                )
+                if radius is None:
+                    set_kind = "whole_line"
+                    lower = None
+                    upper = None
+                    contained = True
+                    usable = False
+                    unbounded_count += 1
+                else:
+                    lower = ev.point_prediction - radius
+                    upper = ev.point_prediction + radius
+                    set_kind = "point" if lower == upper else "bounded"
+                    contained = lower <= ev.observed <= upper
+                    usable = True
+                    usable_count += 1
+
+            contained_history.append(contained)
+            window_slice = contained_history[-rolling_window:]
+            rolling_inc = Decimal(sum(1 for hit in window_slice if hit)) / Decimal(
+                len(window_slice)
             )
-            lower = ev.point_prediction - radius
-            upper = ev.point_prediction + radius
-            set_kind = "point" if lower == upper else "bounded"
-            contained = lower <= ev.observed <= upper
-            usable = True
-            usable_count += 1
+            regime_hits.setdefault(ev.regime, []).append(contained)
 
-        contained_history.append(contained)
-        window_slice = contained_history[-rolling_window:]
-        rolling_inc = Decimal(sum(1 for hit in window_slice if hit)) / Decimal(len(window_slice))
-        regime_hits.setdefault(ev.regime, []).append(contained)
-
-        steps.append(
-            ConformalReplayStep(
-                forecast_id=ev.forecast_id,
-                regime=ev.regime,
-                frozen_at=ev.frozen_at,
-                revealed_at=ev.revealed_at,
-                alpha_t=alpha_t,
-                calibration_label_ids=tuple(revealed_ids),
-                set_kind=set_kind,
-                lower=lower,
-                upper=upper,
-                observed=ev.observed,
-                contained=contained,
-                operational_usable=usable,
-                rolling_inclusion=rolling_inc,
+            steps.append(
+                ConformalReplayStep(
+                    forecast_id=ev.forecast_id,
+                    regime=ev.regime,
+                    frozen_at=ev.frozen_at,
+                    revealed_at=ev.revealed_at,
+                    alpha_t=alpha_t,
+                    calibration_label_ids=frozen_label_snapshot,
+                    set_kind=set_kind,
+                    lower=lower,
+                    upper=upper,
+                    observed=ev.observed,
+                    contained=contained,
+                    operational_usable=usable,
+                    rolling_inclusion=rolling_inc,
+                )
             )
-        )
 
-        # Schedule this forecast's outcome to reveal ONLY at ev.revealed_at.
-        err_val = ZERO if contained else ONE
-        residual_val = abs(ev.observed - ev.point_prediction)
-        pending_reveals.append(
-            (ev.revealed_at.astimezone(UTC), ev.forecast_id, residual_val, err_val)
-        )
+            err_val = ZERO if contained else ONE
+            residual_val = abs(ev.observed - ev.point_prediction)
+            batch_reveals.append(
+                (ev.revealed_at.astimezone(UTC), ev.forecast_id, residual_val, err_val)
+            )
+
+        for reveal_item in batch_reveals:
+            heapq.heappush(pending_heap, reveal_item)
 
     downgrade_reasons: list[str] = []
+    if card.claim_type in {"marginal", "conditional"}:
+        downgrade_reasons.append(
+            f"ACI supplies long-run online average control only, not {card.claim_type} "
+            "coverage; labelled empirical-only"
+        )
     if delayed_observed and not card.covers_delayed_feedback and card.claim_type != "empirical":
         downgrade_reasons.append(
             "delayed feedback observed outside declared theorem scope; labelled empirical-only"

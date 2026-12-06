@@ -59,6 +59,8 @@ ScoreStatus = Literal[
 
 MAX_HORIZON_DAYS = 365 * 50
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
+_ZERO = Decimal("0")
+_ONE = Decimal("1")
 
 
 class OutcomeContractError(ValueError):
@@ -79,10 +81,10 @@ class AdjudicationRequiredError(OutcomeContractError):
 
 def _clean_text(name: str, value: str) -> str:
     if _CONTROL_CHAR_RE.search(value):
-        raise ValueError(f"{name} cannot contain control characters")
+        raise OutcomeContractError(f"{name} cannot contain control characters")
     cleaned = value.strip()
     if not cleaned:
-        raise ValueError(f"{name} must not be empty")
+        raise OutcomeContractError(f"{name} must not be empty")
     return cleaned
 
 
@@ -216,15 +218,15 @@ class ForecastRecord(BaseModel):
             val = getattr(self, attr)
             if val is not None and not val.is_finite():
                 raise ValueError(f"{attr} must be finite")
+        if (self.lower_bound is None) != (self.upper_bound is None):
+            raise ValueError("lower_bound and upper_bound must both be supplied or both be None")
         if (
             self.lower_bound is not None
             and self.upper_bound is not None
             and self.upper_bound < self.lower_bound
         ):
             raise ValueError("upper_bound cannot be less than lower_bound")
-        if self.probability is not None and (
-            self.probability < Decimal("0") or self.probability > Decimal("1")
-        ):
+        if self.probability is not None and (self.probability < _ZERO or self.probability > _ONE):
             raise ValueError("probability must lie in [0, 1]")
         if (
             self.point_estimate is None
@@ -283,8 +285,13 @@ class OutcomeObservation(BaseModel):
         if self.censoring_status == "resolved":
             if self.value is None:
                 raise ValueError("resolved observation requires a value")
-        elif self.censoring_reason is None:
-            raise ValueError("non-resolved observation requires censoring_reason")
+            if self.censoring_reason is not None:
+                raise ValueError("resolved observation cannot carry a censoring_reason")
+        else:
+            if self.censoring_reason is None:
+                raise ValueError("non-resolved observation requires censoring_reason")
+            if self.value is not None:
+                raise ValueError("non-resolved observation cannot carry a resolved value")
         if self.supersedes_observation_id == self.observation_id:
             raise ValueError("observation cannot supersede itself")
         return self
@@ -308,11 +315,57 @@ class ScoreRecord:
     detail: str
 
     def __post_init__(self) -> None:
+        _clean_text("forecast_id", self.forecast_id)
+        _clean_text("contract_id", self.contract_id)
+        _clean_text("detail", self.detail)
+        if self.vintage_label is not None:
+            _clean_text("vintage_label", self.vintage_label)
+        if self.observation_id is not None:
+            _clean_text("observation_id", self.observation_id)
+        if self.supersedes_observation_id is not None:
+            _clean_text("supersedes_observation_id", self.supersedes_observation_id)
         _require_aware("scored_at", self.scored_at)
-        if self.score_value is not None and not self.score_value.is_finite():
-            raise OutcomeContractError("score_value must be finite")
-        if self.status == "scored" and self.vintage_label is None:
-            raise OutcomeContractError("scored record requires vintage_label")
+        if self.is_restatement != (self.supersedes_observation_id is not None):
+            raise OutcomeContractError(
+                "is_restatement must match presence of supersedes_observation_id"
+            )
+        if (self.score_metric == "none") != (self.score_value is None):
+            raise OutcomeContractError("score_metric='none' iff score_value is None")
+        if self.score_value is not None:
+            if not self.score_value.is_finite() or self.score_value < _ZERO:
+                raise OutcomeContractError("score_value must be finite and non-negative")
+            if self.score_metric == "brier_score" and self.score_value > _ONE:
+                raise OutcomeContractError("brier_score must lie in [0, 1]")
+        if self.status == "scored":
+            if self.vintage_label is None or self.observation_id is None:
+                raise OutcomeContractError(
+                    "scored record requires vintage_label and observation_id"
+                )
+            if self.score_value is None and self.contained_in_interval is None:
+                raise OutcomeContractError(
+                    "scored record requires score_value or contained_in_interval"
+                )
+        elif self.status in {"pending", "late_forecast", "unscorable_scenario"}:
+            if (
+                self.vintage_label is not None
+                or self.observation_id is not None
+                or self.score_value is not None
+                or self.contained_in_interval is not None
+                or self.is_restatement
+            ):
+                raise OutcomeContractError(
+                    f"status={self.status!r} cannot carry observation, score or restatement fields"
+                )
+        else:
+            if (
+                self.vintage_label is None
+                or self.observation_id is None
+                or self.score_value is not None
+                or self.contained_in_interval is not None
+            ):
+                raise OutcomeContractError(
+                    f"status={self.status!r} requires observation provenance and no numeric score"
+                )
 
 
 def evaluate_outcome(
@@ -326,7 +379,8 @@ def evaluate_outcome(
     """Evaluate one forecast against its ``OutcomeContract`` and optional observation.
 
     Enforces Chapter 35.1 acceptance rules:
-    1. Rejects type mismatches (including share prices supplied for latent intrinsic value).
+    1. Rejects type mismatches (including share prices supplied for latent intrinsic value
+       and scenario envelopes paired with observable contracts).
     2. Rejects peer-model or non-independent labels as ground truth.
     3. Requires independent adjudication for qualitative impairment labels.
     4. Keeps unmatured horizons (e.g. a 3-year forecast fed to a 12-month scorer) ``pending``.
@@ -339,6 +393,11 @@ def evaluate_outcome(
     if forecast.contract_id != contract.contract_id:
         raise OutcomeTypeMismatchError(
             f"forecast contract_id {forecast.contract_id!r} != {contract.contract_id!r}"
+        )
+    if forecast.is_scenario_envelope and contract.claim_kind != "intrinsic_value_scenario":
+        raise OutcomeTypeMismatchError(
+            "scenario envelope forecast requires an intrinsic_value_scenario contract and "
+            "cannot receive empirical coverage labels"
         )
 
     scorer_utc = scorer_as_of.astimezone(UTC)
@@ -493,6 +552,8 @@ def evaluate_outcome(
             raise AdjudicationRequiredError(
                 "forecaster cannot adjudicate its own qualitative outcome label"
             )
+        if adj.adjudicated_at.astimezone(UTC) < contract.forecast_origin.astimezone(UTC):
+            raise OutcomeContractError("adjudicated_at cannot precede forecast_origin")
         if adj.adjudicated_at.astimezone(UTC) > scorer_utc:
             return ScoreRecord(
                 forecast_id=forecast.forecast_id,
@@ -520,7 +581,7 @@ def evaluate_outcome(
             raise OutcomeTypeMismatchError(
                 "boolean event observation requires a probability forecast"
             )
-        target_num = Decimal("1") if obs_val else Decimal("0")
+        target_num = _ONE if obs_val else _ZERO
         diff = forecast.probability - target_num
         score_metric = "brier_score"
         score_value = diff * diff
@@ -592,12 +653,37 @@ class OutcomeScoreLedger:
 
         existing = self._scores[forecast_id]
         if observation is not None:
+            prior_same_id = self._observations.get(observation.observation_id)
+            if prior_same_id is not None and prior_same_id != observation:
+                raise OutcomeContractError(
+                    f"conflicting observation already recorded for {observation.observation_id!r}"
+                )
+            if any(rec.observation_id == observation.observation_id for rec in existing):
+                raise OutcomeContractError(
+                    f"observation {observation.observation_id!r} already recorded for "
+                    f"{forecast_id!r}"
+                )
+            if existing and observation.supersedes_observation_id is None:
+                raise OutcomeContractError(
+                    f"subsequent vintage for {forecast_id!r} must declare supersedes_observation_id"
+                )
             if observation.supersedes_observation_id is not None:
                 prior_obs = self._observations.get(observation.supersedes_observation_id)
                 if prior_obs is None:
                     raise OutcomeContractError(
                         "restatement supersedes unknown observation_id: "
                         f"{observation.supersedes_observation_id}"
+                    )
+                if prior_obs.contract_id != contract.contract_id:
+                    raise OutcomeTypeMismatchError(
+                        "restatement cannot supersede an observation from a different contract"
+                    )
+                if not any(
+                    rec.observation_id == observation.supersedes_observation_id for rec in existing
+                ):
+                    raise OutcomeContractError(
+                        "restatement must supersede an observation previously recorded for "
+                        f"{forecast_id!r}"
                     )
                 if observation.observed_at.astimezone(UTC) < prior_obs.observed_at.astimezone(UTC):
                     raise OutcomeContractError(

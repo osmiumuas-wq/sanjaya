@@ -142,3 +142,31 @@ def test_q06_mismatched_dates_tiny_benefit_below_delta_and_resource_gate() -> No
     )
     assert res_admit.decision == "admitted_superior"
     assert res_admit.admitted is True
+
+
+def test_q06_hardening_exact_decimal_bootstrap_and_duplicate_deadline_guard() -> None:
+    # Exact Decimal bootstrap avoids float64 overflow to Infinity (no false admission!).
+    huge_contract = _contract(
+        min_clusters=4,
+        delta=Decimal("1e350"),
+        non_inf=Decimal("0.00000000014"),
+        max_cost_inr=None,
+    )
+    huge_rows = [_obs(f"h-{i}", f"hc-{i}", Decimal("1e308"), Decimal("0")) for i in range(5)]
+    res_huge = evaluate_comparison(huge_contract, huge_rows, seed=7)
+    assert res_huge.admitted is False
+    assert res_huge.decision == "failed_materiality"
+
+    # No round(..., 10) upward bias falsely passing non-inferiority margin.
+    tiny_neg = [_obs(f"n-{i}", f"nc-{i}", Decimal("0"), Decimal("0.00000000014")) for i in range(5)]
+    res_ni = evaluate_comparison(huge_contract, tiny_neg, seed=7)
+    assert res_ni.passes_non_inferiority is False
+    assert res_ni.decision == "inconclusive"
+
+    # Duplicate (outcome_cluster_id, deadline_id) under different observation_keys is refused.
+    dup_deadline = (
+        _obs("k1", "c1", Decimal("10"), Decimal("8"), deadline_id="d1"),
+        _obs("k2", "c1", Decimal("10"), Decimal("8"), deadline_id="d1"),
+    )
+    with pytest.raises(ComparisonError, match="duplicate deadline_id"):
+        evaluate_comparison(_contract(max_cost_inr=None), dup_deadline)

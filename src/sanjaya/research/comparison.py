@@ -7,10 +7,13 @@ Implements ADR-074 / Q06:
   and separate resource constraints (never subtracting rupees from a forecasting score).
 - Deduplicates identical ``observation_key`` rows before inference so repeating every
   observation 100 times produces zero extra information and an identical interval.
-- Aggregates multiple deadlines sharing one ``outcome_cluster_id`` into a single
-  cluster-level paired difference using predeclared deadline weights.
-- Requires the lower uncertainty bound to exceed ``delta`` for superiority and
-  ``-non_inferiority_margin`` for non-inferiority; a point estimate alone cannot pass.
+- Aggregates multiple distinct deadlines sharing one ``outcome_cluster_id`` into a single
+  cluster-level paired difference using predeclared deadline weights (rejecting duplicate
+  ``(outcome_cluster_id, deadline_id)`` entries that would corrupt weights).
+- Runs exact ``Decimal`` cluster-paired bootstrap with conservative symmetric quantile
+  indices (zero float64 overflow or rounding-up bias) and requires the lower uncertainty
+  bound to exceed ``delta`` for superiority and ``-non_inferiority_margin`` for
+  non-inferiority.
 """
 
 from __future__ import annotations
@@ -20,12 +23,12 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
-from sanjaya.research.interval_scoring import ONE, ZERO
+from sanjaya.research.interval_scoring import ONE, TWO, ZERO
 
 ScoreDirection = Literal["lower_is_better", "higher_is_better"]
 ComparisonDecision = Literal[
@@ -37,6 +40,7 @@ ComparisonDecision = Literal[
     "insufficient_independent_clusters",
 ]
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
+MAX_BOOTSTRAP_RESAMPLES = 100_000
 
 
 class ComparisonError(ValueError):
@@ -45,11 +49,17 @@ class ComparisonError(ValueError):
 
 def _clean_text(name: str, value: str) -> str:
     if _CONTROL_CHAR_RE.search(value):
-        raise ValueError(f"{name} cannot contain control characters")
+        raise ComparisonError(f"{name} cannot contain control characters")
     cleaned = value.strip()
     if not cleaned:
-        raise ValueError(f"{name} must not be empty")
+        raise ComparisonError(f"{name} must not be empty")
     return cleaned
+
+
+def _require_pos_int(name: str, value: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ComparisonError(f"{name} must be a positive integer")
+    return value
 
 
 class ComparisonContract(BaseModel):
@@ -165,6 +175,44 @@ class ComparisonResult:
     admitted: bool
     detail: str
 
+    def __post_init__(self) -> None:
+        _clean_text("comparison_id", self.comparison_id)
+        _clean_text("score_unit", self.score_unit)
+        _clean_text("detail", self.detail)
+        _require_pos_int("raw_row_count", self.raw_row_count)
+        _require_pos_int("deduplicated_observation_count", self.deduplicated_observation_count)
+        _require_pos_int("effective_cluster_count", self.effective_cluster_count)
+        if not (
+            self.raw_row_count
+            >= self.deduplicated_observation_count
+            >= self.effective_cluster_count
+        ):
+            raise ComparisonError("counts must satisfy raw >= deduplicated >= effective_clusters")
+        if not self.point_improvement.is_finite():
+            raise ComparisonError("point_improvement must be finite")
+        if self.decision == "insufficient_independent_clusters":
+            if self.lower_confidence_bound is not None or self.upper_confidence_bound is not None:
+                raise ComparisonError("insufficient clusters cannot report confidence bounds")
+        else:
+            if (
+                self.lower_confidence_bound is None
+                or self.upper_confidence_bound is None
+                or not self.lower_confidence_bound.is_finite()
+                or not self.upper_confidence_bound.is_finite()
+                or self.lower_confidence_bound > self.upper_confidence_bound
+            ):
+                raise ComparisonError("finite ordered confidence bounds required")
+        if self.passes_resource_gate != (len(self.resource_gate_failures) == 0):
+            raise ComparisonError(
+                "passes_resource_gate must match absence of resource_gate_failures"
+            )
+        if self.admitted != (self.decision == "admitted_superior"):
+            raise ComparisonError("admitted must be True iff decision == 'admitted_superior'")
+        if self.admitted and not (
+            self.passes_superiority_materiality and self.passes_resource_gate
+        ):
+            raise ComparisonError("admitted challenger requires materiality and resource gates")
+
 
 def _paired_improvement(obs: PairedObservation, direction: ScoreDirection) -> Decimal:
     if direction == "lower_is_better":
@@ -181,8 +229,15 @@ def evaluate_comparison(
     seed: int = 20261205,
 ) -> ComparisonResult:
     """Run a Q06 dependence-preserving paired comparison with deduplication and materiality."""
-    if isinstance(bootstrap_resamples, bool) or bootstrap_resamples < 100:
-        raise ComparisonError("bootstrap_resamples must be an integer >= 100")
+    if (
+        isinstance(bootstrap_resamples, bool)
+        or not isinstance(bootstrap_resamples, int)
+        or bootstrap_resamples < 100
+        or bootstrap_resamples > MAX_BOOTSTRAP_RESAMPLES
+    ):
+        raise ComparisonError(
+            f"bootstrap_resamples must be an integer in [100, {MAX_BOOTSTRAP_RESAMPLES}]"
+        )
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ComparisonError("seed must be an integer, not bool")
     if not observations:
@@ -202,10 +257,18 @@ def evaluate_comparison(
         elif existing != obs:
             raise ComparisonError(f"conflicting duplicate observation_key {obs.observation_key!r}")
 
-    # 2. Collapse all deadlines/rows sharing one outcome_cluster_id into ONE weighted cluster delta.
+    # 2. Collapse distinct deadlines sharing one outcome_cluster_id into ONE weighted cluster delta.
     cluster_rows: dict[str, list[PairedObservation]] = {}
+    seen_cluster_deadlines: set[tuple[str, str]] = set()
     for key in sorted(deduped):
         obs = deduped[key]
+        cd_key = (obs.outcome_cluster_id, obs.deadline_id)
+        if cd_key in seen_cluster_deadlines:
+            raise ComparisonError(
+                f"duplicate deadline_id {obs.deadline_id!r} inside cluster "
+                f"{obs.outcome_cluster_id!r} would corrupt declared deadline weights"
+            )
+        seen_cluster_deadlines.add(cd_key)
         cluster_rows.setdefault(obs.outcome_cluster_id, []).append(obs)
 
     cluster_deltas: list[Decimal] = []
@@ -219,7 +282,8 @@ def evaluate_comparison(
         cluster_deltas.append(weighted_sum / total_w)
 
     effective_clusters = len(cluster_deltas)
-    point_improvement = sum(cluster_deltas, ZERO) / Decimal(effective_clusters)
+    cluster_count_dec = Decimal(effective_clusters)
+    point_improvement = sum(cluster_deltas, ZERO) / cluster_count_dec
 
     # 3. Resource gates stay strictly in their own INR / millisecond units.
     res_failures: list[str] = []
@@ -262,22 +326,22 @@ def evaluate_comparison(
             ),
         )
 
-    # 4. Deterministic cluster-paired bootstrap preserving cross-candidate pairing.
+    # 4. Deterministic exact-Decimal cluster-paired bootstrap with conservative symmetric indices.
     rng = random.Random(seed)  # noqa: S311
-    float_deltas = [float(d) for d in cluster_deltas]
-    boot_means: list[float] = []
+    boot_means: list[Decimal] = []
     for _ in range(bootstrap_resamples):
-        sample_sum = 0.0
+        sample_sum = ZERO
         for _ in range(effective_clusters):
-            sample_sum += float_deltas[rng.randrange(effective_clusters)]
-        boot_means.append(sample_sum / effective_clusters)
+            sample_sum += cluster_deltas[rng.randrange(effective_clusters)]
+        boot_means.append(sample_sum / cluster_count_dec)
     boot_means.sort()
 
-    tail = float((ONE - contract.confidence_level) / Decimal("2"))
-    lo_idx = max(0, min(bootstrap_resamples - 1, int(tail * bootstrap_resamples)))
-    hi_idx = max(0, min(bootstrap_resamples - 1, int((1.0 - tail) * bootstrap_resamples)))
-    lower_bound = Decimal(str(round(boot_means[lo_idx], 10)))
-    upper_bound = Decimal(str(round(boot_means[hi_idx], 10)))
+    tail = (ONE - contract.confidence_level) / TWO
+    last_idx = Decimal(bootstrap_resamples - 1)
+    lo_idx = int((tail * last_idx).to_integral_value(rounding=ROUND_FLOOR))
+    hi_idx = int(((ONE - tail) * last_idx).to_integral_value(rounding=ROUND_CEILING))
+    lower_bound = boot_means[lo_idx]
+    upper_bound = boot_means[hi_idx]
 
     passes_superiority = lower_bound > contract.minimum_meaningful_effect
     passes_non_inf = lower_bound > -contract.non_inferiority_margin

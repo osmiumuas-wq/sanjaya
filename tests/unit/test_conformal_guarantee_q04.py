@@ -170,3 +170,31 @@ def test_q04_guarantee_card_validation_requires_theorem_for_non_empirical() -> N
     clipped = run_delayed_feedback_aci_replay(_card(clips_widths=True), (ev,))
     assert clipped.effective_claim_type == "empirical"
     assert any("width clipping" in reason for reason in clipped.downgrade_reasons)
+
+    # Overclaimed conditional guarantee on ACI is downgraded to empirical.
+    overclaimed = run_delayed_feedback_aci_replay(_card(claim_type="conditional"), (ev,))
+    assert overclaimed.effective_claim_type == "empirical"
+    assert any("long-run" in reason for reason in overclaimed.downgrade_reasons)
+
+    # Simultaneous freeze batch blocks forecast_id-order causal leakage on revealed_at==frozen_at.
+    inst_a = CalibrationForecastEvent(
+        forecast_id="a-inst",
+        regime="calm",
+        frozen_at=t0,
+        revealed_at=t0,
+        point_prediction=Decimal("10"),
+        observed=Decimal("20"),
+        base_radius=Decimal("2"),
+    )
+    inst_b = CalibrationForecastEvent(
+        forecast_id="z-peer",
+        regime="calm",
+        frozen_at=t0,
+        revealed_at=t0 + timedelta(days=1),
+        point_prediction=Decimal("10"),
+        observed=Decimal("11"),
+        base_radius=Decimal("2"),
+    )
+    sim = run_delayed_feedback_aci_replay(_card(covers_delayed_feedback=True), (inst_a, inst_b))
+    by_id = {step.forecast_id: step for step in sim.steps}
+    assert "a-inst" not in by_id["z-peer"].calibration_label_ids

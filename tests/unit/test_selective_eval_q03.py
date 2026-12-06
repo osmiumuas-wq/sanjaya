@@ -173,3 +173,20 @@ def test_q03_matched_issuance_comparison_and_duplicate_refusal() -> None:
 
     with pytest.raises(SelectiveEvalError, match="duplicate"):
         evaluate_selective_predictions("dup", (_calm_hit(1), _calm_hit(1)))
+
+    # Conflicting regime on shared opportunity_id and max_issuance_gap > 1 are refused.
+    mismatched_chal = [
+        _calm_hit(0).model_copy(update={"regime": "stress"}),
+    ]
+    with pytest.raises(SelectiveEvalError, match="conflicting opportunity metadata"):
+        compare_selective_candidates("b1", [_calm_hit(0)], "c1", mismatched_chal)
+    with pytest.raises(SelectiveEvalError, match=r"in \[0, 1\]"):
+        compare_selective_candidates("b1", base, "c1", base, max_issuance_gap=Decimal("5"))
+    with pytest.raises(SelectiveEvalError, match="must differ"):
+        compare_selective_candidates("same", base, "same", base)
+
+    # Exploratory slices cannot produce confirmatory comparison_allowed=True.
+    exp_rows = [_calm_hit(0).model_copy(update={"is_exploratory_slice": True})]
+    exp_cmp = compare_selective_candidates("b1", exp_rows, "c1", exp_rows)
+    assert exp_cmp.comparison_allowed is False
+    assert exp_cmp.baseline_report.is_exploratory is True

@@ -219,3 +219,73 @@ def test_f68_missing_dependency_and_cyclic_lineage_are_refused() -> None:
     # Self-cycle is refused.
     with pytest.raises(CyclicLineageError, match="self-cycle"):
         g.add_derivation_edge(parent_id="fact-rev", child_id="fact-rev")
+
+
+def test_f68_hardening_transitive_stale_guard_simultaneous_order_and_digest_integrity() -> None:
+    t0 = datetime(2026, 5, 1, 10, 0, tzinfo=IST)
+    g = _build_sample_graph(t0)
+
+    # 1. Partial recomputation over a still-stale sibling parent must NOT promote descendants.
+    g.apply_corrections(
+        (
+            EvidenceCorrection(
+                correction_id="c-stale-rev",
+                target_artifact_id="fact-rev",
+                new_value="  95  ",
+                reason="Whitespace-padded correction",
+                corrected_at=t0 + timedelta(minutes=1),
+            ),
+        ),
+        recompute=None,
+        committed_at=t0 + timedelta(minutes=1),
+    )
+    # Stripped value_sha256 matches stored value cleanly.
+    rev_node = g.get_current("fact-rev")
+    assert rev_node.value == "95"
+
+    # Recomputing via fact-capex while fact-rev's descendants (claim-growth) are stale keeps
+    # model-val and decision-paper-1 stale instead of mixing generations.
+    rep2 = g.apply_corrections(
+        (
+            EvidenceCorrection(
+                correction_id="c-capex-2",
+                target_artifact_id="fact-capex",
+                new_value="22",
+                reason="Capex update",
+                corrected_at=t0 + timedelta(minutes=2),
+            ),
+        ),
+        recompute=_recompute_join,
+        committed_at=t0 + timedelta(minutes=2),
+    )
+    # feat-oe has only current parents (fact-rev@gen2, fact-capex@gen3), so it recomputes;
+    # model-val still has stale parent claim-growth, so model-val & decision-paper-1 stay stale!
+    assert rep2.recomputation_order == ("feat-oe",)
+    with pytest.raises(StaleGenerationError):
+        g.get_current("model-val")
+    with pytest.raises(StaleGenerationError):
+        g.verify_consistent_view(("decision-paper-1",))
+
+    # 2. Simultaneous parent+child corrections in reverse order stay generation-consistent.
+    g2 = _build_sample_graph(t0)
+    g2.apply_corrections(
+        (
+            EvidenceCorrection(
+                correction_id="sim-child",
+                target_artifact_id="claim-growth",
+                new_value="claim(fact-rev=150)",
+                reason="Child first",
+                corrected_at=t0 + timedelta(minutes=1),
+            ),
+            EvidenceCorrection(
+                correction_id="sim-parent",
+                target_artifact_id="fact-rev",
+                new_value="150",
+                reason="Parent second",
+                corrected_at=t0 + timedelta(minutes=1),
+            ),
+        ),
+        recompute=_recompute_join,
+        committed_at=t0 + timedelta(minutes=1),
+    )
+    assert g2.verify_consistent_view(("fact-rev", "claim-growth", "decision-paper-1")) == 2

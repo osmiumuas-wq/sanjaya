@@ -21,7 +21,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from sanjaya.research.interval_scoring import POS_INF, ZERO, IntervalSetKind
+from sanjaya.research.interval_scoring import ONE, POS_INF, ZERO, IntervalSetKind
 
 IssuanceStatus = Literal[
     "valid_issued",
@@ -42,11 +42,17 @@ class SelectiveEvalError(ValueError):
 
 def _clean_text(name: str, value: str) -> str:
     if _CONTROL_CHAR_RE.search(value):
-        raise ValueError(f"{name} cannot contain control characters")
+        raise SelectiveEvalError(f"{name} cannot contain control characters")
     cleaned = value.strip()
     if not cleaned:
-        raise ValueError(f"{name} must not be empty")
+        raise SelectiveEvalError(f"{name} must not be empty")
     return cleaned
+
+
+def _require_non_neg_int(name: str, value: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise SelectiveEvalError(f"{name} must be a non-negative integer")
+    return value
 
 
 class OpportunityRecord(BaseModel):
@@ -81,25 +87,45 @@ class OpportunityRecord(BaseModel):
             if self.outcome_status == "resolved":
                 if self.contained is None:
                     raise ValueError("resolved valid_issued opportunity requires contained bool")
-                if self.score_status == "finite":
+                if self.set_kind == "empty":
+                    if (
+                        self.contained is not False
+                        or self.score_status != "undefined"
+                        or self.loss is not None
+                    ):
+                        raise ValueError(
+                            "empty set requires contained=False, score_status='undefined', "
+                            "loss=None"
+                        )
+                elif self.set_kind == "whole_line":
+                    if (
+                        self.contained is not True
+                        or self.score_status != "infinite"
+                        or self.loss != POS_INF
+                    ):
+                        raise ValueError(
+                            "whole_line set requires contained=True, score_status='infinite', "
+                            "loss=+Infinity"
+                        )
+                else:
+                    if self.score_status != "finite":
+                        raise ValueError(
+                            f"resolved {self.set_kind!r} set requires score_status='finite'"
+                        )
                     if self.loss is None or not self.loss.is_finite():
                         raise ValueError("finite score_status requires finite loss")
-                elif self.score_status == "infinite":
-                    if self.loss != POS_INF:
-                        raise ValueError("infinite score_status requires loss=+Infinity")
-                elif self.score_status == "undefined":
-                    if self.loss is not None:
-                        raise ValueError("undefined score_status requires loss=None")
-                else:
-                    raise ValueError(
-                        "resolved valid_issued opportunity cannot have score_status='absent'"
-                    )
             else:
+                if self.score_status != "absent":
+                    raise ValueError("non-resolved opportunity must have score_status='absent'")
                 if self.contained is not None or self.loss is not None:
                     raise ValueError(
                         "non-resolved opportunity cannot supply contained or scalar loss"
                     )
         else:
+            if self.set_kind is not None:
+                raise ValueError("non-issued opportunity cannot supply set_kind")
+            if self.score_status != "absent":
+                raise ValueError("non-issued opportunity must have score_status='absent'")
             if self.contained is not None or self.loss is not None:
                 raise ValueError("non-issued opportunity cannot supply contained or scalar loss")
         return self
@@ -132,6 +158,71 @@ class SliceSelectiveReport:
     ranking_eligible: bool
     ranking_block_reason: str | None
 
+    def __post_init__(self) -> None:
+        _clean_text("slice_name", self.slice_name)
+        for attr in (
+            "eligible_count",
+            "valid_issued_count",
+            "abstained_count",
+            "invalid_attempt_count",
+            "undelivered_count",
+            "missing_count",
+            "resolved_valid_issued_count",
+            "pending_count",
+            "unavailable_count",
+            "unresolvable_count",
+            "contained_count",
+            "undefined_loss_count",
+            "infinite_loss_count",
+        ):
+            _require_non_neg_int(attr, getattr(self, attr))
+        if (
+            self.valid_issued_count
+            + self.abstained_count
+            + self.invalid_attempt_count
+            + self.undelivered_count
+            + self.missing_count
+            != self.eligible_count
+        ):
+            raise SelectiveEvalError("issuance counts must partition eligible_count")
+        if self.resolved_valid_issued_count > self.valid_issued_count:
+            raise SelectiveEvalError("resolved_valid_issued_count cannot exceed valid_issued_count")
+        if self.contained_count > self.resolved_valid_issued_count:
+            raise SelectiveEvalError("contained_count cannot exceed resolved_valid_issued_count")
+        if self.undefined_loss_count + self.infinite_loss_count > self.resolved_valid_issued_count:
+            raise SelectiveEvalError("special loss counts exceed resolved_valid_issued_count")
+        if (self.eligible_count == 0) != (self.issuance_fraction is None):
+            raise SelectiveEvalError("issuance_fraction is None iff eligible_count == 0")
+        if self.issuance_fraction is not None and (
+            not self.issuance_fraction.is_finite()
+            or self.issuance_fraction < ZERO
+            or self.issuance_fraction > ONE
+        ):
+            raise SelectiveEvalError("issuance_fraction must be finite and in [0, 1]")
+        if (self.resolved_valid_issued_count == 0) != (self.interval_inclusion is None):
+            raise SelectiveEvalError(
+                "interval_inclusion is None iff resolved_valid_issued_count == 0"
+            )
+        if self.interval_inclusion is not None and (
+            not self.interval_inclusion.is_finite()
+            or self.interval_inclusion < ZERO
+            or self.interval_inclusion > ONE
+        ):
+            raise SelectiveEvalError("interval_inclusion must be finite and in [0, 1]")
+        if (
+            self.valid_issued_count == 0
+            or self.resolved_valid_issued_count == 0
+            or self.undefined_loss_count > 0
+        ) and self.ranking_eligible:
+            raise SelectiveEvalError(
+                "slice with zero issued, zero resolved, or undefined losses cannot be "
+                "ranking_eligible"
+            )
+        if self.ranking_eligible == (self.ranking_block_reason is not None):
+            raise SelectiveEvalError(
+                "ranking_block_reason must be provided iff ranking_eligible is False"
+            )
+
 
 @dataclass(frozen=True)
 class SelectiveEvaluationReport:
@@ -141,6 +232,9 @@ class SelectiveEvaluationReport:
     overall: SliceSelectiveReport
     by_regime: tuple[SliceSelectiveReport, ...]
     by_horizon: tuple[SliceSelectiveReport, ...]
+
+    def __post_init__(self) -> None:
+        _clean_text("candidate_id", self.candidate_id)
 
 
 def _summarise_slice(
@@ -264,29 +358,34 @@ def evaluate_selective_predictions(
     """Compute Q03 two-denominator selective evaluation overall and per regime/horizon slice."""
     cleaned_id = _clean_text("candidate_id", candidate_id)
     seen_ids: set[str] = set()
+    by_regime_buckets: dict[str, list[OpportunityRecord]] = {}
+    by_horizon_buckets: dict[str, list[OpportunityRecord]] = {}
+    any_exploratory = False
     for rec in records:
         if rec.opportunity_id in seen_ids:
             raise SelectiveEvalError(f"duplicate opportunity_id: {rec.opportunity_id}")
         seen_ids.add(rec.opportunity_id)
+        by_regime_buckets.setdefault(rec.regime, []).append(rec)
+        by_horizon_buckets.setdefault(rec.horizon, []).append(rec)
+        if rec.is_exploratory_slice:
+            any_exploratory = True
 
-    overall = _summarise_slice("overall", records)
-    regimes = sorted({r.regime for r in records})
-    horizons = sorted({r.horizon for r in records})
+    overall = _summarise_slice("overall", records, is_exploratory=any_exploratory)
     by_regime = tuple(
         _summarise_slice(
             regime,
-            [r for r in records if r.regime == regime],
-            is_exploratory=any(r.is_exploratory_slice for r in records if r.regime == regime),
+            bucket,
+            is_exploratory=any(r.is_exploratory_slice for r in bucket),
         )
-        for regime in regimes
+        for regime, bucket in sorted(by_regime_buckets.items())
     )
     by_horizon = tuple(
         _summarise_slice(
             horizon,
-            [r for r in records if r.horizon == horizon],
-            is_exploratory=any(r.is_exploratory_slice for r in records if r.horizon == horizon),
+            bucket,
+            is_exploratory=any(r.is_exploratory_slice for r in bucket),
         )
-        for horizon in horizons
+        for horizon, bucket in sorted(by_horizon_buckets.items())
     )
     return SelectiveEvaluationReport(
         candidate_id=cleaned_id,
@@ -313,6 +412,29 @@ class MatchedCandidateComparison:
     comparison_allowed: bool
     block_reason: str | None
 
+    def __post_init__(self) -> None:
+        _clean_text("baseline_id", self.baseline_id)
+        _clean_text("challenger_id", self.challenger_id)
+        if self.baseline_id == self.challenger_id:
+            raise SelectiveEvalError("baseline_id and challenger_id must differ")
+        _require_non_neg_int("common_matured_count", self.common_matured_count)
+        if self.comparison_allowed == (self.block_reason is not None):
+            raise SelectiveEvalError(
+                "block_reason must be provided iff comparison_allowed is False"
+            )
+        if self.comparison_allowed and (
+            self.common_matured_count == 0
+            or not self.matched_issuance_ok
+            or not self.baseline_report.ranking_eligible
+            or not self.challenger_report.ranking_eligible
+            or self.baseline_report.is_exploratory
+            or self.challenger_report.is_exploratory
+        ):
+            raise SelectiveEvalError(
+                "comparison_allowed=True contradicts common count, issuance match, "
+                "ranking eligibility, or exploratory slice status"
+            )
+
 
 def compare_selective_candidates(
     baseline_id: str,
@@ -323,28 +445,43 @@ def compare_selective_candidates(
     max_issuance_gap: Decimal = Decimal("0.05"),
 ) -> MatchedCandidateComparison:
     """Compare two selective candidates on their common matured eligible target intersection."""
-    if not max_issuance_gap.is_finite() or max_issuance_gap < ZERO:
-        raise SelectiveEvalError("max_issuance_gap must be finite and non-negative")
+    clean_base = _clean_text("baseline_id", baseline_id)
+    clean_chal = _clean_text("challenger_id", challenger_id)
+    if clean_base == clean_chal:
+        raise SelectiveEvalError("baseline_id and challenger_id must differ")
+    if not max_issuance_gap.is_finite() or max_issuance_gap < ZERO or max_issuance_gap > ONE:
+        raise SelectiveEvalError("max_issuance_gap must be finite and in [0, 1]")
 
     base_map = {r.opportunity_id: r for r in baseline_records}
     chal_map = {r.opportunity_id: r for r in challenger_records}
     if len(base_map) != len(baseline_records) or len(chal_map) != len(challenger_records):
         raise SelectiveEvalError("duplicate opportunity_id in candidate records")
 
-    common_ids = sorted(
-        oid
-        for oid in (set(base_map) & set(chal_map))
-        if base_map[oid].outcome_status == "resolved" and chal_map[oid].outcome_status == "resolved"
-    )
+    shared_ids = sorted(set(base_map) & set(chal_map))
+    for oid in shared_ids:
+        b = base_map[oid]
+        c = chal_map[oid]
+        if (
+            b.regime != c.regime
+            or b.horizon != c.horizon
+            or b.outcome_status != c.outcome_status
+            or b.is_exploratory_slice != c.is_exploratory_slice
+        ):
+            raise SelectiveEvalError(
+                f"conflicting opportunity metadata for {oid!r} between baseline and challenger"
+            )
+
+    common_ids = [oid for oid in shared_ids if base_map[oid].outcome_status == "resolved"]
     common_base = [base_map[oid] for oid in common_ids]
     common_chal = [chal_map[oid] for oid in common_ids]
+    is_exploratory = any(r.is_exploratory_slice for r in common_base)
 
     regime_counts: dict[str, int] = {}
     for rec in common_base:
         regime_counts[rec.regime] = regime_counts.get(rec.regime, 0) + 1
 
-    base_rep = _summarise_slice(f"{baseline_id}:common", common_base)
-    chal_rep = _summarise_slice(f"{challenger_id}:common", common_chal)
+    base_rep = _summarise_slice(f"{clean_base}:common", common_base, is_exploratory=is_exploratory)
+    chal_rep = _summarise_slice(f"{clean_chal}:common", common_chal, is_exploratory=is_exploratory)
 
     gap: Decimal | None = None
     matched_ok = False
@@ -355,6 +492,8 @@ def compare_selective_candidates(
     block_reason: str | None = None
     if not common_ids:
         block_reason = "empty common matured target intersection"
+    elif is_exploratory:
+        block_reason = "exploratory post hoc slices cannot support confirmatory comparison"
     elif not matched_ok:
         block_reason = f"issuance gap {gap} exceeds matched limit {max_issuance_gap}"
     elif not base_rep.ranking_eligible or not chal_rep.ranking_eligible:
@@ -365,8 +504,8 @@ def compare_selective_candidates(
         )
 
     return MatchedCandidateComparison(
-        baseline_id=_clean_text("baseline_id", baseline_id),
-        challenger_id=_clean_text("challenger_id", challenger_id),
+        baseline_id=clean_base,
+        challenger_id=clean_chal,
         common_matured_count=len(common_ids),
         common_regime_counts=tuple(sorted(regime_counts.items())),
         baseline_issuance=base_rep.issuance_fraction,

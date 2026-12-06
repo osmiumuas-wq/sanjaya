@@ -151,3 +151,8 @@ def test_q02_validation_refusals_and_unit_comparability() -> None:
     assert norm_agg.used_normalised_scores is True
     assert norm_agg.ranking_eligible is True
     assert norm_agg.mean_interval_score == Decimal("0.11")
+    # Normalised mean_width averages normalised widths (2/100 + 2/10)/2 = 0.11, never raw units!
+    assert norm_agg.mean_width == Decimal("0.11")
+
+    with pytest.raises(IntervalScoringError, match="non-negative integer"):
+        aggregate_interval_scores((r_inr,), invalid_attempt_count=1.5)  # type: ignore[arg-type]

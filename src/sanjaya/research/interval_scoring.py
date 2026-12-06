@@ -31,6 +31,8 @@ ONE = Decimal("1")
 TWO = Decimal("2")
 POS_INF = Decimal("Infinity")
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
+_VALID_SET_KINDS = frozenset({"bounded", "point", "empty", "whole_line"})
+_VALID_SCORE_STATUSES = frozenset({"finite", "infinite", "undefined"})
 
 
 class IntervalScoringError(ValueError):
@@ -39,11 +41,17 @@ class IntervalScoringError(ValueError):
 
 def _clean_text(name: str, value: str) -> str:
     if _CONTROL_CHAR_RE.search(value):
-        raise ValueError(f"{name} cannot contain control characters")
+        raise IntervalScoringError(f"{name} cannot contain control characters")
     cleaned = value.strip()
     if not cleaned:
-        raise ValueError(f"{name} must not be empty")
+        raise IntervalScoringError(f"{name} must not be empty")
     return cleaned
+
+
+def _require_non_neg_int(name: str, value: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise IntervalScoringError(f"{name} must be a non-negative integer")
+    return value
 
 
 class IntervalPrediction(BaseModel):
@@ -134,18 +142,81 @@ class IntervalScoreResult:
     score_status: ScalarScoreStatus
     weighting: Literal["unweighted"] = "unweighted"
     detail: str = ""
+    normalised_width: Decimal | None = None
 
     def __post_init__(self) -> None:
+        _clean_text("prediction_id", self.prediction_id)
+        _clean_text("unit", self.unit)
+        if self.normalised_unit is not None:
+            _clean_text("normalised_unit", self.normalised_unit)
+        if self.set_kind not in _VALID_SET_KINDS:
+            raise IntervalScoringError(f"unsupported set_kind: {self.set_kind!r}")
+        if self.score_status not in _VALID_SCORE_STATUSES:
+            raise IntervalScoringError(f"unsupported score_status: {self.score_status!r}")
+        if self.weighting != "unweighted":
+            raise IntervalScoringError("Q02 interval score weighting must be 'unweighted'")
+        if not self.alpha.is_finite() or self.alpha <= ZERO or self.alpha >= ONE:
+            raise IntervalScoringError("alpha must be finite and strictly in (0, 1)")
         if not self.observed.is_finite():
             raise IntervalScoringError("observed outcome must be finite")
-        if self.score_status == "finite":
-            if self.raw_score is None or not self.raw_score.is_finite():
-                raise IntervalScoringError("finite score_status requires a finite raw_score")
-        elif self.score_status == "infinite":
-            if self.raw_score != POS_INF:
-                raise IntervalScoringError("infinite score_status requires raw_score=+Infinity")
-        elif self.score_status == "undefined" and self.raw_score is not None:
-            raise IntervalScoringError("undefined score_status requires raw_score=None")
+
+        if self.set_kind == "empty":
+            if (
+                self.contained is not False
+                or self.score_status != "undefined"
+                or self.width is not None
+                or self.raw_score is not None
+                or self.normalised_score is not None
+                or self.normalised_width is not None
+            ):
+                raise IntervalScoringError(
+                    "empty set must have contained=False, score_status='undefined', and None scores"
+                )
+        elif self.set_kind == "whole_line":
+            if (
+                self.contained is not True
+                or self.score_status != "infinite"
+                or self.width != POS_INF
+                or self.raw_score != POS_INF
+            ):
+                raise IntervalScoringError(
+                    "whole_line set must have contained=True, score_status='infinite', +Infinity"
+                )
+            if self.normalised_unit is not None:
+                if self.normalised_score != POS_INF or self.normalised_width != POS_INF:
+                    raise IntervalScoringError(
+                        "normalised whole_line set requires +Infinity normalised score and width"
+                    )
+            elif self.normalised_score is not None or self.normalised_width is not None:
+                raise IntervalScoringError("normalised values require normalised_unit")
+        else:
+            if self.score_status != "finite":
+                raise IntervalScoringError(f"{self.set_kind!r} set requires score_status='finite'")
+            if self.width is None or not self.width.is_finite() or self.width < ZERO:
+                raise IntervalScoringError("finite interval requires finite non-negative width")
+            if self.set_kind == "point" and self.width != ZERO:
+                raise IntervalScoringError("point interval requires width == 0")
+            if self.raw_score is None or not self.raw_score.is_finite() or self.raw_score < ZERO:
+                raise IntervalScoringError("finite score_status requires finite non-negative score")
+            if self.normalised_unit is not None:
+                if (
+                    self.normalised_score is None
+                    or not self.normalised_score.is_finite()
+                    or self.normalised_score < ZERO
+                ):
+                    raise IntervalScoringError(
+                        "normalised finite interval requires finite non-negative normalised_score"
+                    )
+                if (
+                    self.normalised_width is None
+                    or not self.normalised_width.is_finite()
+                    or self.normalised_width < ZERO
+                ):
+                    raise IntervalScoringError(
+                        "normalised finite interval requires finite non-negative normalised_width"
+                    )
+            elif self.normalised_score is not None or self.normalised_width is not None:
+                raise IntervalScoringError("normalised values require normalised_unit")
 
 
 def score_interval(
@@ -173,6 +244,7 @@ def score_interval(
             width=None,
             raw_score=None,
             normalised_score=None,
+            normalised_width=None,
             score_status="undefined",
             detail="valid empty set misses every resolved outcome; scalar interval score undefined",
         )
@@ -189,6 +261,7 @@ def score_interval(
             width=POS_INF,
             raw_score=POS_INF,
             normalised_score=POS_INF if prediction.scale_normaliser is not None else None,
+            normalised_width=POS_INF if prediction.scale_normaliser is not None else None,
             score_status="infinite",
             detail="whole-line set contains every finite outcome with infinite width and raw score",
         )
@@ -202,7 +275,12 @@ def score_interval(
     upper_miss = max(observed - upper, ZERO)
     penalty = (TWO / prediction.alpha) * (lower_miss + upper_miss)
     raw = width + penalty
-    norm = raw / prediction.scale_normaliser if prediction.scale_normaliser is not None else None
+    norm_score = (
+        raw / prediction.scale_normaliser if prediction.scale_normaliser is not None else None
+    )
+    norm_width = (
+        width / prediction.scale_normaliser if prediction.scale_normaliser is not None else None
+    )
     contained = lower <= observed <= upper
     return IntervalScoreResult(
         prediction_id=prediction.prediction_id,
@@ -214,7 +292,8 @@ def score_interval(
         contained=contained,
         width=width,
         raw_score=raw,
-        normalised_score=norm,
+        normalised_score=norm_score,
+        normalised_width=norm_width,
         score_status="finite",
         detail="hit" if contained else "miss",
     )
@@ -239,15 +318,56 @@ class IntervalScoreAggregate:
     ranking_block_reason: str | None
 
     def __post_init__(self) -> None:
+        _clean_text("unit", self.unit)
+        _require_non_neg_int("total_evaluated", self.total_evaluated)
+        _require_non_neg_int("finite_score_count", self.finite_score_count)
+        _require_non_neg_int("infinite_score_count", self.infinite_score_count)
+        _require_non_neg_int("undefined_score_count", self.undefined_score_count)
+        _require_non_neg_int("invalid_attempt_count", self.invalid_attempt_count)
+        _require_non_neg_int("contained_count", self.contained_count)
         if (
             self.finite_score_count + self.infinite_score_count + self.undefined_score_count
             != self.total_evaluated
         ):
             raise IntervalScoringError("score status counts must sum to total_evaluated")
-        if self.invalid_attempt_count < 0:
-            raise IntervalScoringError("invalid_attempt_count cannot be negative")
-        if self.contained_count < 0 or self.contained_count > self.total_evaluated:
-            raise IntervalScoringError("contained_count out of range")
+        if self.contained_count > self.total_evaluated:
+            raise IntervalScoringError("contained_count cannot exceed total_evaluated")
+        if self.total_evaluated == 0:
+            if self.inclusion_rate is not None or self.ranking_eligible:
+                raise IntervalScoringError(
+                    "empty aggregate cannot be ranking_eligible or have rate"
+                )
+        else:
+            if (
+                self.inclusion_rate is None
+                or not self.inclusion_rate.is_finite()
+                or self.inclusion_rate < ZERO
+                or self.inclusion_rate > ONE
+            ):
+                raise IntervalScoringError("inclusion_rate must be finite and in [0, 1]")
+        if self.undefined_score_count > 0:
+            if self.ranking_eligible or self.mean_interval_score is not None:
+                raise IntervalScoringError(
+                    "aggregate with undefined scores cannot be ranking_eligible"
+                )
+        elif self.infinite_score_count > 0:
+            if self.mean_interval_score != POS_INF or self.mean_width != POS_INF:
+                raise IntervalScoringError(
+                    "aggregate with infinite scores must retain +Infinity mean score and width"
+                )
+        elif self.total_evaluated > 0:
+            if (
+                self.mean_interval_score is None
+                or not self.mean_interval_score.is_finite()
+                or self.mean_interval_score < ZERO
+            ):
+                raise IntervalScoringError("mean_interval_score must be finite and non-negative")
+            if self.mean_width is None or not self.mean_width.is_finite() or self.mean_width < ZERO:
+                raise IntervalScoringError("mean_width must be finite and non-negative")
+        if self.ranking_eligible == (self.ranking_block_reason is not None):
+            raise IntervalScoringError(
+                "ranking_block_reason must be provided iff ranking_eligible is False"
+            )
 
 
 def aggregate_interval_scores(
@@ -261,8 +381,7 @@ def aggregate_interval_scores(
     Ranking requires defined scores for all resolved issued outputs, retains infinite losses,
     and never admits a candidate by dropping undefined outputs.
     """
-    if isinstance(invalid_attempt_count, bool) or invalid_attempt_count < 0:
-        raise IntervalScoringError("invalid_attempt_count must be a non-negative integer")
+    _require_non_neg_int("invalid_attempt_count", invalid_attempt_count)
 
     total = len(results)
     if total == 0:
@@ -311,12 +430,14 @@ def aggregate_interval_scores(
         if item.score_status == "infinite":
             infinite_count += 1
             continue
-        chosen = item.normalised_score if use_normalised else item.raw_score
-        if chosen is None:
-            raise IntervalScoringError(f"missing scalar score on {item.prediction_id}")
-        finite_scores.append(chosen)
-        if item.width is not None:
-            finite_widths.append(item.width)
+        chosen_score = item.normalised_score if use_normalised else item.raw_score
+        chosen_width = item.normalised_width if use_normalised else item.width
+        if chosen_score is None or not chosen_score.is_finite():
+            raise IntervalScoringError(f"missing finite scalar score on {item.prediction_id}")
+        if chosen_width is None or not chosen_width.is_finite():
+            raise IntervalScoringError(f"missing finite width on {item.prediction_id}")
+        finite_scores.append(chosen_score)
+        finite_widths.append(chosen_width)
 
     inclusion_rate = Decimal(contained_count) / Decimal(total)
 

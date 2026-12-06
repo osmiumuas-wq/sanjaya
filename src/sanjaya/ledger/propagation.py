@@ -1,13 +1,15 @@
 """Evidence correction propagation and atomic generation ledger (Chapter 31 / F68).
 
 Implements capability 68 (ADR-070; W3C PROV-O derivation vocabulary):
-- Tracks an immutable DAG from ``raw_fact`` through ``claim``, ``feature``, ``model``,
-  ``dossier`` and ``paper_decision`` nodes across committed generations.
+- Tracks an immutable DAG from ``raw_fact`` through ``claim``, ``identity_links``,
+  ``feature``, ``model``, ``dossier`` and ``paper_decision`` nodes across committed
+  generations.
 - Refuses missing dependencies and cyclic lineage before mutating state.
 - On one or more simultaneous evidence corrections, immediately marks every transitive
   descendant ``stale`` so no new decision can consume stale or mixed-generation inputs.
 - Enforces an atomic stale-generation guard: a dossier or decision built against an
-  earlier generation cannot commit after a correction arrives mid-flight.
+  earlier generation cannot commit after a correction arrives mid-flight, and partial
+  recomputation over a still-stale sibling parent never promotes mixed-generation state.
 - Recomputes affected descendants in strict topological order, commits a new consistent
   generation, reports affected decisions and recomputation cost, and preserves all prior
   generations and correction records intact even if an earlier value is later restored.
@@ -15,6 +17,7 @@ Implements capability 68 (ADR-070; W3C PROV-O derivation vocabulary):
 
 from __future__ import annotations
 
+import heapq
 import re
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
@@ -22,9 +25,17 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 from types import MappingProxyType
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
 
 ArtifactKind = Literal[
     "raw_fact",
@@ -62,16 +73,28 @@ class MixedGenerationError(PropagationError):
 
 def _clean_text(name: str, value: str) -> str:
     if _CONTROL_CHAR_RE.search(value):
-        raise ValueError(f"{name} cannot contain control characters")
+        raise PropagationError(f"{name} cannot contain control characters")
     cleaned = value.strip()
     if not cleaned:
-        raise ValueError(f"{name} must not be empty")
+        raise PropagationError(f"{name} must not be empty")
     return cleaned
 
 
 def _require_aware(name: str, value: datetime) -> datetime:
     if value.tzinfo is None or value.utcoffset() is None:
         raise PropagationError(f"{name} must be timezone-aware")
+    return value
+
+
+def _require_pos_int(name: str, value: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise PropagationError(f"{name} must be a positive integer")
+    return value
+
+
+def _require_non_neg_int(name: str, value: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise PropagationError(f"{name} must be a non-negative integer")
     return value
 
 
@@ -99,6 +122,28 @@ class ArtifactNode(BaseModel):
     def _clean_required(cls, value: str, info: object) -> str:
         return _clean_text(str(getattr(info, "field_name", "field")), value)
 
+    @field_validator("derived_from")
+    @classmethod
+    def _clean_derived_from(cls, values: tuple[str, ...]) -> tuple[str, ...]:
+        cleaned = tuple(_clean_text("derived_from", item) for item in values)
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError("derived_from cannot contain duplicate entries")
+        return cleaned
+
+    @model_validator(mode="after")
+    def _validate_node_integrity(self) -> Self:
+        if self.value_sha256 != _value_digest(self.value):
+            raise ValueError("value_sha256 does not match sha256(value)")
+        if self.artifact_id in self.derived_from:
+            raise ValueError("artifact cannot derive from itself")
+        dep_ids = tuple(pid for pid, _ in self.dependency_generations)
+        if dep_ids != self.derived_from:
+            raise ValueError("dependency_generations must align 1:1 with derived_from")
+        for _, dep_gen in self.dependency_generations:
+            if dep_gen < 1 or dep_gen > self.generation:
+                raise ValueError("dependency generation must lie in [1, node.generation]")
+        return self
+
 
 @dataclass(frozen=True)
 class EvidenceCorrection:
@@ -112,11 +157,17 @@ class EvidenceCorrection:
     restores_generation: int | None = None
 
     def __post_init__(self) -> None:
-        _clean_text("correction_id", self.correction_id)
-        _clean_text("target_artifact_id", self.target_artifact_id)
-        _clean_text("new_value", self.new_value)
-        _clean_text("reason", self.reason)
+        object.__setattr__(self, "correction_id", _clean_text("correction_id", self.correction_id))
+        object.__setattr__(
+            self,
+            "target_artifact_id",
+            _clean_text("target_artifact_id", self.target_artifact_id),
+        )
+        object.__setattr__(self, "new_value", _clean_text("new_value", self.new_value))
+        object.__setattr__(self, "reason", _clean_text("reason", self.reason))
         _require_aware("corrected_at", self.corrected_at)
+        if self.restores_generation is not None:
+            _require_pos_int("restores_generation", self.restores_generation)
 
 
 @dataclass(frozen=True)
@@ -129,7 +180,24 @@ class GenerationSnapshot:
     correction_ids: tuple[str, ...]
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "nodes", MappingProxyType(dict(self.nodes)))
+        _require_pos_int("generation", self.generation)
+        _require_aware("committed_at", self.committed_at)
+        cleaned_cids = tuple(_clean_text("correction_ids", cid) for cid in self.correction_ids)
+        if len(set(cleaned_cids)) != len(cleaned_cids):
+            raise PropagationError("correction_ids cannot contain duplicates")
+        object.__setattr__(self, "correction_ids", cleaned_cids)
+        copied = dict(self.nodes)
+        for key, node in copied.items():
+            if key != node.artifact_id:
+                raise PropagationError(
+                    f"snapshot key {key!r} != node.artifact_id {node.artifact_id!r}"
+                )
+            if node.generation > self.generation:
+                raise PropagationError(
+                    f"node {node.artifact_id!r}@gen{node.generation} exceeds snapshot "
+                    f"gen{self.generation}"
+                )
+        object.__setattr__(self, "nodes", MappingProxyType(copied))
 
 
 @dataclass(frozen=True)
@@ -144,6 +212,19 @@ class PropagationReport:
     recomputation_order: tuple[str, ...]
     recomputation_cost_units: int
 
+    def __post_init__(self) -> None:
+        _require_pos_int("previous_generation", self.previous_generation)
+        _require_pos_int("committed_generation", self.committed_generation)
+        if self.committed_generation <= self.previous_generation:
+            raise PropagationError("committed_generation must exceed previous_generation")
+        if not self.correction_ids:
+            raise PropagationError("PropagationReport requires at least one correction_id")
+        _require_non_neg_int("recomputation_cost_units", self.recomputation_cost_units)
+        if self.recomputation_cost_units != len(self.recomputation_order):
+            raise PropagationError("recomputation_cost_units must equal len(recomputation_order)")
+        if not set(self.affected_decisions).issubset(set(self.affected_artifacts)):
+            raise PropagationError("affected_decisions must be a subset of affected_artifacts")
+
 
 @dataclass(frozen=True)
 class InFlightDossierHandle:
@@ -152,6 +233,14 @@ class InFlightDossierHandle:
     dossier_id: str
     started_generation: int
     dependency_ids: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "dossier_id", _clean_text("dossier_id", self.dossier_id))
+        _require_pos_int("started_generation", self.started_generation)
+        cleaned_deps = tuple(_clean_text("dependency_ids", d) for d in self.dependency_ids)
+        if len(set(cleaned_deps)) != len(cleaned_deps):
+            raise PropagationError("dependency_ids cannot contain duplicates")
+        object.__setattr__(self, "dependency_ids", cleaned_deps)
 
 
 class EvidencePropagationGraph:
@@ -163,6 +252,7 @@ class EvidencePropagationGraph:
         self._nodes: dict[str, ArtifactNode] = {}
         self._children: dict[str, set[str]] = {}
         self._correction_history: list[EvidenceCorrection] = []
+        self._seen_correction_ids: set[str] = set()
         self._generations: dict[int, GenerationSnapshot] = {
             1: GenerationSnapshot(
                 generation=1,
@@ -182,6 +272,7 @@ class EvidencePropagationGraph:
 
     def replay_generation(self, generation: int) -> GenerationSnapshot:
         """Return an immutable snapshot of any historical committed generation."""
+        _require_pos_int("generation", generation)
         try:
             return self._generations[generation]
         except KeyError as error:
@@ -202,8 +293,6 @@ class EvidencePropagationGraph:
     def _assert_no_cycle(self, artifact_id: str, parents: Sequence[str]) -> None:
         if artifact_id in parents:
             raise CyclicLineageError(f"self-cycle detected on {artifact_id!r}")
-        # Adding edge parent -> artifact_id creates a cycle iff artifact_id can already
-        # reach any parent along existing parent -> child edges.
         visited: set[str] = set()
         queue: deque[str] = deque([artifact_id])
         parent_set = set(parents)
@@ -220,7 +309,7 @@ class EvidencePropagationGraph:
 
     def _check_commit_time(self, committed_at: datetime) -> None:
         _require_aware("committed_at", committed_at)
-        if committed_at < self._generations[self._generation].committed_at:
+        if committed_at.astimezone(UTC) < self._generations[self._generation].committed_at:
             raise PropagationError("commit predates the current generation")
 
     def register_artifact(
@@ -274,24 +363,44 @@ class EvidencePropagationGraph:
         return node
 
     def add_derivation_edge(self, *, parent_id: str, child_id: str) -> None:
-        """Explicitly add a derivation edge with strict missing-node and cycle checks."""
+        """Add a derivation edge after missing-node, freshness, generation, and cycle checks."""
         if parent_id not in self._nodes:
             raise MissingDependencyError(f"missing parent_id: {parent_id}")
         if child_id not in self._nodes:
             raise MissingDependencyError(f"missing child_id: {child_id}")
-        self._assert_no_cycle(child_id, (parent_id,))
+        parent = self._nodes[parent_id]
         child = self._nodes[child_id]
+        if parent.freshness != "current":
+            raise StaleGenerationError(f"cannot wire {parent.freshness} parent {parent_id!r}")
+        if child.freshness != "current":
+            raise StaleGenerationError(f"cannot wire into {child.freshness} child {child_id!r}")
+        if parent.generation > child.generation:
+            raise MixedGenerationError(
+                f"parent {parent_id!r}@gen{parent.generation} postdates child "
+                f"{child_id!r}@gen{child.generation}"
+            )
+        self._assert_no_cycle(child_id, (parent_id,))
         if parent_id in child.derived_from:
             return
         new_parents = (*child.derived_from, parent_id)
-        new_dep_gens = (
-            *child.dependency_generations,
-            (parent_id, self._nodes[parent_id].generation),
+        new_dep_gens = (*child.dependency_generations, (parent_id, parent.generation))
+        updated_child = ArtifactNode(
+            artifact_id=child.artifact_id,
+            kind=child.kind,
+            generation=child.generation,
+            committed_at=child.committed_at,
+            value=child.value,
+            value_sha256=child.value_sha256,
+            derived_from=new_parents,
+            dependency_generations=new_dep_gens,
+            freshness=child.freshness,
         )
-        self._nodes[child_id] = child.model_copy(
-            update={"derived_from": new_parents, "dependency_generations": new_dep_gens}
-        )
+        self._nodes[child_id] = updated_child
         self._children.setdefault(parent_id, set()).add(child_id)
+        self._snapshot_current_generation(
+            self._generations[self._generation].committed_at,
+            correction_ids=(),
+        )
 
     def _snapshot_current_generation(
         self,
@@ -320,7 +429,6 @@ class EvidencePropagationGraph:
                 raise MissingDependencyError(f"unknown correction target: {sid}")
             roots.append(sid)
 
-        # BFS to find all reachable descendants (excluding roots unless downstream of another root).
         descendant_set: set[str] = set()
         queue: deque[str] = deque(roots)
         while queue:
@@ -330,24 +438,24 @@ class EvidencePropagationGraph:
                     descendant_set.add(child)
                     queue.append(child)
 
-        # Kahn's topological sort over descendant_set.
+        # Kahn's topological sort using a min-heap for deterministic O((V+E) log V) order.
         in_degree: dict[str, int] = {node_id: 0 for node_id in descendant_set}
         for node_id in descendant_set:
             for parent_id in self._nodes[node_id].derived_from:
                 if parent_id in descendant_set:
                     in_degree[node_id] += 1
 
-        ready = sorted(nid for nid, deg in in_degree.items() if deg == 0)
+        ready_heap: list[str] = [nid for nid, deg in in_degree.items() if deg == 0]
+        heapq.heapify(ready_heap)
         ordered: list[str] = []
-        while ready:
-            nid = ready.pop(0)
+        while ready_heap:
+            nid = heapq.heappop(ready_heap)
             ordered.append(nid)
-            for child in sorted(self._children.get(nid, ())):
+            for child in self._children.get(nid, ()):
                 if child in in_degree:
                     in_degree[child] -= 1
                     if in_degree[child] == 0:
-                        ready.append(child)
-                        ready.sort()
+                        heapq.heappush(ready_heap, child)
         return tuple(ordered)
 
     def begin_dossier_generation(
@@ -363,6 +471,8 @@ class EvidencePropagationGraph:
             node = self.get_current(dep_id, allow_stale=False)
             if node.freshness != "current":
                 raise StaleGenerationError(f"dependency {dep_id!r} is stale")
+        if deps:
+            self.verify_consistent_view(deps)
         return InFlightDossierHandle(
             dossier_id=cleaned,
             started_generation=self._generation,
@@ -383,15 +493,8 @@ class EvidencePropagationGraph:
                 f"dossier {handle.dossier_id!r} started on generation "
                 f"{handle.started_generation} but current generation is {self._generation}"
             )
-        for dep_id in handle.dependency_ids:
-            dep = self._nodes.get(dep_id)
-            if dep is None:
-                raise MissingDependencyError(f"missing dependency: {dep_id}")
-            if dep.freshness != "current":
-                raise StaleGenerationError(
-                    f"dependency {dep_id!r} became {dep.freshness} while generating "
-                    f"{handle.dossier_id!r}"
-                )
+        if handle.dependency_ids:
+            self.verify_consistent_view(handle.dependency_ids)
         return self.register_artifact(
             artifact_id=handle.dossier_id,
             kind="dossier",
@@ -401,10 +504,16 @@ class EvidencePropagationGraph:
         )
 
     def verify_consistent_view(self, artifact_ids: Sequence[str]) -> int:
-        """Verify that a current view has no stale nodes and never mixes generations."""
+        """Verify transitive closure has zero stale nodes and never mixes generations."""
         if not artifact_ids:
             raise PropagationError("artifact_ids cannot be empty")
-        for aid in artifact_ids:
+        visited: set[str] = set()
+        queue: deque[str] = deque(artifact_ids)
+        while queue:
+            aid = queue.popleft()
+            if aid in visited:
+                continue
+            visited.add(aid)
             node = self.get_current(aid, allow_stale=False)
             for dep_id, recorded_gen in node.dependency_generations:
                 dep_now = self._nodes.get(dep_id)
@@ -417,6 +526,8 @@ class EvidencePropagationGraph:
                         f"artifact {aid!r} references {dep_id!r}@gen{recorded_gen} "
                         f"while current is gen{dep_now.generation}"
                     )
+                if dep_id not in visited:
+                    queue.append(dep_id)
         return self._generation
 
     def apply_corrections(
@@ -430,17 +541,23 @@ class EvidencePropagationGraph:
 
         If ``recompute`` is ``None``, affected descendants stay ``stale`` in the new generation
         and are blocked from feeding decisions until recomputed. If ``recompute`` is provided,
-        descendants are recomputed in topological order and committed cleanly as ``current``
-        while preserving every prior generation for replay.
+        descendants whose parents are all ``current`` are recomputed in topological order and
+        committed cleanly while preserving every prior generation for replay; descendants with
+        any still-stale sibling parent remain ``stale`` rather than mixing generations.
         """
         self._check_commit_time(committed_at)
         if not corrections:
             raise PropagationError("corrections cannot be empty")
 
+        committed_utc = committed_at.astimezone(UTC)
         seen_targets: set[str] = set()
+        batch_cids: set[str] = set()
         for corr in corrections:
-            if corr.corrected_at > committed_at:
+            if corr.corrected_at.astimezone(UTC) > committed_utc:
                 raise PropagationError("cannot commit a future correction")
+            if corr.correction_id in self._seen_correction_ids or corr.correction_id in batch_cids:
+                raise PropagationError(f"duplicate correction_id: {corr.correction_id!r}")
+            batch_cids.add(corr.correction_id)
             if corr.target_artifact_id not in self._nodes:
                 raise MissingDependencyError(
                     f"correction {corr.correction_id!r} targets unknown artifact "
@@ -451,12 +568,16 @@ class EvidencePropagationGraph:
                     f"conflicting simultaneous corrections on {corr.target_artifact_id!r}"
                 )
             seen_targets.add(corr.target_artifact_id)
-            if corr.restores_generation is not None and (
-                corr.restores_generation not in self._generations
-            ):
-                raise PropagationError(
-                    f"restores_generation={corr.restores_generation} does not exist"
-                )
+            if corr.restores_generation is not None:
+                if corr.restores_generation not in self._generations:
+                    raise PropagationError(
+                        f"restores_generation={corr.restores_generation} does not exist"
+                    )
+                if corr.target_artifact_id not in self._generations[corr.restores_generation].nodes:
+                    raise PropagationError(
+                        f"target {corr.target_artifact_id!r} did not exist in generation "
+                        f"{corr.restores_generation}"
+                    )
 
         prev_gen = self._generation
         next_gen = prev_gen + 1
@@ -464,47 +585,61 @@ class EvidencePropagationGraph:
         target_ids = [c.target_artifact_id for c in corrections]
         descendants = self.affected_descendants(target_ids)
         target_set = set(target_ids)
-        # Exclude any target that is also downstream of another simultaneous target from stale-only
-        # unless recomputed; recompute order handles downstream targets cleanly.
         recompute_targets = tuple(d for d in descendants if d not in target_set)
 
-        # Build next generation state atomically without mutating prior generation snapshot.
         next_nodes: dict[str, ArtifactNode] = dict(self._nodes)
 
-        # 1. Apply corrected root values into next_gen.
-        for corr in corrections:
-            old_node = next_nodes[corr.target_artifact_id]
-            next_nodes[corr.target_artifact_id] = ArtifactNode(
-                artifact_id=old_node.artifact_id,
-                kind=old_node.kind,
-                generation=next_gen,
-                committed_at=committed_at.astimezone(UTC),
-                value=corr.new_value,
-                value_sha256=_value_digest(corr.new_value),
-                derived_from=old_node.derived_from,
-                dependency_generations=tuple(
-                    (pid, next_nodes[pid].generation) for pid in old_node.derived_from
-                ),
-                freshness="current",
-            )
-
-        # 2. Mark EVERY affected descendant stale before any decision or recomputation.
+        # 1a. Mark EVERY affected non-target descendant stale first.
         for desc_id in recompute_targets:
             old_desc = next_nodes[desc_id]
             next_nodes[desc_id] = old_desc.model_copy(update={"freshness": "stale"})
 
-        # 3. If recompute callback supplied, recompute in topological order into next_gen.
+        # 1b. Update all corrected targets to next_gen in two passes so parent+child
+        # simultaneous corrections are independent of caller-supplied input ordering.
+        for corr in corrections:
+            old_node = next_nodes[corr.target_artifact_id]
+            next_nodes[corr.target_artifact_id] = old_node.model_copy(
+                update={
+                    "generation": next_gen,
+                    "committed_at": committed_utc,
+                    "value": corr.new_value,
+                    "value_sha256": _value_digest(corr.new_value),
+                }
+            )
+        for corr in corrections:
+            updated = next_nodes[corr.target_artifact_id]
+            all_parents_current = all(
+                next_nodes[pid].freshness == "current" for pid in updated.derived_from
+            )
+            freshness: ArtifactFreshness = "current" if all_parents_current else "stale"
+            next_nodes[corr.target_artifact_id] = ArtifactNode(
+                artifact_id=updated.artifact_id,
+                kind=updated.kind,
+                generation=next_gen,
+                committed_at=committed_utc,
+                value=updated.value,
+                value_sha256=_value_digest(updated.value),
+                derived_from=updated.derived_from,
+                dependency_generations=tuple(
+                    (pid, next_nodes[pid].generation) for pid in updated.derived_from
+                ),
+                freshness=freshness,
+            )
+
+        # 2. Recompute descendants in topological order ONLY when every parent is current.
         recomputed_order: list[str] = []
         if recompute is not None:
             for desc_id in recompute_targets:
                 old_desc = next_nodes[desc_id]
+                if not all(next_nodes[pid].freshness == "current" for pid in old_desc.derived_from):
+                    continue
                 parent_map = {pid: next_nodes[pid] for pid in old_desc.derived_from}
                 new_val = _clean_text(f"recomputed({desc_id})", recompute(old_desc, parent_map))
                 next_nodes[desc_id] = ArtifactNode(
                     artifact_id=old_desc.artifact_id,
                     kind=old_desc.kind,
                     generation=next_gen,
-                    committed_at=committed_at.astimezone(UTC),
+                    committed_at=committed_utc,
                     value=new_val,
                     value_sha256=_value_digest(new_val),
                     derived_from=old_desc.derived_from,
@@ -515,14 +650,15 @@ class EvidencePropagationGraph:
                 )
                 recomputed_order.append(desc_id)
 
-        # 4. Commit atomically while preserving all prior generations & full correction history.
+        # 3. Commit atomically while preserving all prior generations & full correction history.
         self._generation = next_gen
         self._nodes = next_nodes
         self._correction_history.extend(corrections)
+        self._seen_correction_ids.update(batch_cids)
         cids = tuple(c.correction_id for c in corrections)
         self._generations[next_gen] = GenerationSnapshot(
             generation=next_gen,
-            committed_at=committed_at.astimezone(UTC),
+            committed_at=committed_utc,
             nodes=dict(next_nodes),
             correction_ids=cids,
         )
