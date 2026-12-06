@@ -1,6 +1,6 @@
 # HANDOFF: where the work stands
 
-Working now: nobody
+Working now: antigravity (6 December 2026, 11:53 IST)
 Last updated: 6 December 2026, by antigravity (Wave B F62–F65 offline cores and full audit hardening pass; 572 tests passing)
 
 ## Current task
@@ -8,6 +8,8 @@ Last updated: 6 December 2026, by antigravity (Wave B F62–F65 offline cores an
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- F66 offline disagreement attribution (Chapter 31.3, capability 66 — completes Wave B): added `src/sanjaya/odds/disagreement.py` (`ModelSourceRef`, `ModelSubmission`, `DisagreementReport`, `ResolutionImpactSummary`, `attribute_disagreement`, `evaluate_disagreement_resolution`) and `tests/unit/test_disagreement_f66.py` (`2` tests). Attributes disagreement across all six origins, detects aliased `weights_sha256` models and duplicated `canonical_origin_id` source evidence, normalises units and recomputes on common inputs before attributing judgement gaps, enforces Chapter 30 maturity/coverage ensemble weight gating without clone double-counting, and measures forecast-error and review-effort gains.
 
 - Wave B (`F62`–`F65`) world-class audit hardening pass: resolved every verified Critical/High/Medium finding from parallel read-only `silent-failure-hunter` and `type-design-analyzer` audits across all four new modules:
   - `causal_dossiers.py` (F62): froze `CausalObservation.values` via Pydantic `MappingProxyType` validator/serializer; validated `treatment`/`outcome` existence and observability in `check_backdoor_identification` and `CausalGraph.descendants`; upgraded OLS to mean-centered, L2-scaled normal equations with scale-invariant rank tolerance (27-digit accuracy on shifted `1e14 + i` series); validated `alternative_adjustment_sets` keys and uniqueness; disclosed adjustment status explicitly in `NegativeControlCheck.detail`; isolated `_sign_of` in `localcontext`; and hardened all report `__post_init__` invariants.
