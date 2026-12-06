@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
 from hashlib import sha256
 from types import MappingProxyType
-from typing import Annotated, Literal, Self
+from typing import Annotated, ClassVar, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -81,6 +81,7 @@ class PriceSensitiveMechanism(_Record):
 class TestableClaimNode(_Record):
     """One narrative claim anchored to driver, horizon, observable, and disconfirming event."""
 
+    __test__: ClassVar[bool] = False
     claim_id: Ref
     narrative_summary: Ref
     driver: Ref
