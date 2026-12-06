@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "timezone": "Asia/Kolkata",
+  "automated_login_allowed": false,
+  "daily_cycle": [
+    {"ist_window": "06:00", "phase": "global_wrap", "description": "US/European closes, Asian open, GIFT Nifty, macro"},
+    {"ist_window": "07:30", "phase": "overnight_filings", "description": "Overnight filings processed and open-position risk checks"},
+    {"ist_window": "08:15", "phase": "pre_market_brief", "description": "Impact map, calendar, exposures, veto deadlines"},
+    {"ist_window": "08:30", "phase": "manual_login_prompt", "description": "Owner signs in manually with two-factor authentication"},
+    {"ist_window": "09:00-09:15", "phase": "pre_open_observe", "description": "Pre-open auction observed; no orders"},
+    {"ist_window": "09:15-15:30", "phase": "market_hours", "description": "Filing triage, standing-order safety, limit & volume caps"},
+    {"ist_window": "15:30-16:00", "phase": "close_and_post_close", "description": "Close and post-close session"},
+    {"ist_window": "16:00-20:30", "phase": "eod_pipeline", "description": "EOD data, features, committee reviews, valuations, notices"},
+    {"ist_window": "21:00", "phase": "eod_report", "description": "End-of-day report delivered"}
+  ],
+  "panic_stages": [
+    {
+      "stage": 1,
+      "drawdown_threshold_pct": "0.10",
+      "dry_powder_deploy_fraction": "0.25",
+      "daily_cap_fraction": "0.05"
+    },
+    {
+      "stage": 2,
+      "drawdown_threshold_pct": "0.20",
+      "dry_powder_deploy_fraction": "0.60",
+      "daily_cap_fraction": "0.05"
+    },
+    {
+      "stage": 3,
+      "drawdown_threshold_pct": "0.30",
+      "dry_powder_deploy_fraction": "1.00",
+      "daily_cap_fraction": "0.05"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "workflows": [
+    {
+      "name": "morning",
+      "schedule": "08:00 IST",
+      "skills": ["doctor", "mrmarket", "calendar", "premarket"],
+      "code_evaluated_gates": true,
+      "on_failure": "stop_and_alert"
+    },
+    {
+      "name": "results-day",
+      "schedule": "on_filing",
+      "skills": ["filings", "results", "thesis", "valuation", "wishlist", "journal"],
+      "code_evaluated_gates": true,
+      "on_failure": "stop_and_alert"
+    },
+    {
+      "name": "annual-report",
+      "schedule": "on_annual_report",
+      "skills": ["annualreport", "moat", "management", "valuation", "thesis"],
+      "code_evaluated_gates": true,
+      "on_failure": "stop_and_alert"
+    },
+    {
+      "name": "nightly-allocation",
+      "schedule": "17:00 IST on trading days",
+      "skills": ["valuation", "wishlist", "odds", "allocate", "size", "risk", "discipline", "autopilot"],
+      "code_evaluated_gates": true,
+      "on_failure": "stop_and_alert"
+    },
+    {
+      "name": "panic",
+      "schedule": "on_panic_stage_trigger",
+      "skills": ["mrmarket", "wishlist", "forensic", "allocate", "autopilot"],
+      "code_evaluated_gates": true,
+      "on_failure": "stop_and_alert"
+    },
+    {
+      "name": "weekly-review",
+      "schedule": "Saturday",
+      "skills": ["weekly", "ledger", "postmortem", "proving"],
+      "code_evaluated_gates": true,
+      "on_failure": "stop_and_alert"
+    },
+    {
+      "name": "monthly-review",
+      "schedule": "First weekend of the month",
+      "skills": ["portfolio", "tax", "ledger", "doctor", "cost_report"],
+      "code_evaluated_gates": true,
+      "on_failure": "stop_and_alert"
+    },
+    {
+      "name": "quarterly-letter",
+      "schedule": "After each results season",
+      "skills": ["letter", "proving", "crown_scorecard"],
+      "code_evaluated_gates": true,
+      "on_failure": "stop_and_alert"
+    }
+  ]
+}

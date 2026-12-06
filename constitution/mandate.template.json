@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "signed": false,
+  "owner_signature_ref": null,
+  "max_autonomy_level": "A1",
+  "prohibited_instruments": [
+    "margin",
+    "futures",
+    "options",
+    "short_sale",
+    "intraday",
+    "swing"
+  ],
+  "articles": [
+    {"number": 1, "title": "Owners, not traders"},
+    {"number": 2, "title": "Circle of competence"},
+    {"number": 3, "title": "Durable moats"},
+    {"number": 4, "title": "Able and honest management"},
+    {"number": 5, "title": "Owner earnings and intrinsic value"},
+    {"number": 6, "title": "Margin of safety"},
+    {"number": 7, "title": "Mr. Market is a servant"},
+    {"number": 8, "title": "Concentrate on the best"},
+    {"number": 9, "title": "No leverage, no derivatives, no short sales"},
+    {"number": 10, "title": "Patience and low turnover"},
+    {"number": 11, "title": "Sell only for a reason"},
+    {"number": 12, "title": "Candour"}
+  ],
+  "is_investment_advice": false
+}

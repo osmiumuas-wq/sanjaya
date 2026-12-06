@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "playbooks": [
+    {
+      "playbook_id": "Q1_compounder_buy_below",
+      "division": "compounders",
+      "side": "entry",
+      "instrument_class": "cash_equity",
+      "stage": "research",
+      "gauntlet_gate": "G0"
+    },
+    {
+      "playbook_id": "V1_graham_deep_value",
+      "division": "value",
+      "side": "entry",
+      "instrument_class": "cash_equity",
+      "stage": "research",
+      "gauntlet_gate": "G0"
+    },
+    {
+      "playbook_id": "W1_special_situation_workout",
+      "division": "workouts",
+      "side": "entry",
+      "instrument_class": "cash_equity",
+      "stage": "research",
+      "gauntlet_gate": "G0"
+    },
+    {
+      "playbook_id": "S1_buffett_factor_quarterly",
+      "division": "buffett_factor",
+      "side": "entry",
+      "instrument_class": "cash_equity",
+      "stage": "research",
+      "gauntlet_gate": "G0"
+    },
+    {
+      "playbook_id": "M1_reserve_index_parking",
+      "division": "reserve",
+      "side": "reserve",
+      "instrument_class": "index_etf",
+      "stage": "research",
+      "gauntlet_gate": "G0"
+    },
+    {
+      "playbook_id": "X1_broken_thesis_exit",
+      "division": "compounders",
+      "side": "exit",
+      "instrument_class": "cash_equity",
+      "stage": "research",
+      "gauntlet_gate": "G0"
+    },
+    {
+      "playbook_id": "X2_forensic_red_flag_exit",
+      "division": "compounders",
+      "side": "exit",
+      "instrument_class": "cash_equity",
+      "stage": "research",
+      "gauntlet_gate": "G0"
+    }
+  ]
+}
