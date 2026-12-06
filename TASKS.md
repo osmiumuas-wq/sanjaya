@@ -98,6 +98,7 @@ Start after the prerequisites in Chapter 31.7. The global limit is three frontie
 - [ ] F58 Entity identity with uncertainty (Chapter 31, capability 58).
   - 6 December 2026: added the [synthetic offline contract](docs/superpowers/plans/2026-12-06-f58-entity-links.md) for dated candidates, reviewed links, labelled error counts and F68 correction replay. E1 and People Graph integration, typed resolver merge/split events, the registered real-data comparison and admission remain open.
 - [ ] F59 Evidence independence analysis (Chapter 31, capability 59).
+  - 6 December 2026: added the [synthetic offline provenance contract](docs/superpowers/plans/2026-12-06-f59-evidence-origins.md). Reports documents, canonical origins, evidenced groups, conflicts and unresolved lineage as of a cut-off. Real source lineage review, the registered comparison and Claims Court integration remain open.
 - [ ] F60 Semantic disclosure changes (Chapter 31, capability 60).
 - [ ] F61 Disclosure coverage and missingness (Chapter 31, capability 61).
 - [ ] F62 Causal assumption dossiers (Chapter 31, capability 62).
