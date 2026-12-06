@@ -1,13 +1,21 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 6 December 2026, by antigravity (completed final package completion & integration wave across `odds`, `docs`, `adapters`, `api`, and `orchestration` — 28/28 packages implemented; 694 tests passing)
+Last updated: 6 December 2026, by antigravity (implemented 12-article Buffett Constitution gate, division limits & Panic Protocol, Autonomy Ladder, and static Owner's Board HTML renderer — 705 tests passing)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- Phase 4 static escaped Owner's Board cockpit (`389b298`): added `src/sanjaya/api/owner_board.py` (`OwnerBoardSnapshot`, `render_owner_board_html`, `write_owner_board_html`) and `tests/unit/test_owner_board.py` (`2` tests), rendering doctor checks, E12 Value Cards, E11 Odds Cards, standing orders, and critical operator alerts with zero JavaScript and strict `html.escape(..., quote=True)` XSS escaping (`is_investment_advice=False`).
+
+- Phase 4 Autonomy Ladder promotion & demotion gate (`f8932b0`): added `src/sanjaya/decision/autonomy_ladder.py` (`AutonomyLevel`, `AutonomyMetrics`, `AutonomyTransitionVerdict`, `evaluate_autonomy_transition`) and `tests/unit/test_autonomy_ladder.py` (`3` tests), enforcing Plan 8.6/14.2 promotion criteria across `R -> A0 -> A1 -> A2 -> A3` (explicitly no `A4`, owner signature gates for `A2`/`A3`, and priority automatic demotions on breaches, faults, or brakes).
+
+- Phase 3–4 division limits, opportunity-first allocator, and Panic Protocol (`f03f99a`): added `src/sanjaya/decision/divisions_and_panic.py` (`DIVISION_SPECS`, `PanicMarketState`, `PanicCandidate`, `PanicEvaluation`, `evaluate_panic_protocol`, `AllocationOpportunity`, `CapitalAllocationPlan`, `allocate_evening_capital`) and `tests/unit/test_divisions_and_panic.py` (`3` tests), implementing Plan 14.1/15.7 sleeve and position caps, three-stage Panic Protocol with 5% daily deployment cap, 5% reserve floor, and workout 1% loss / 15% CAGR screens.
+
+- Phase 3–4 12-article Buffett Constitution evaluator (`824146d`): added `src/sanjaya/decision/constitution.py` (`PurchaseCandidate`, `ExitProposal`, `ConstitutionVerdict`, `evaluate_purchase_constitution`, `evaluate_exit_constitution`) and `tests/unit/test_constitution_gate.py` (`3` tests), enforcing thesis card, circle-of-competence, integrity/pledge (>10%) & RPT (>5%) rules, division margin-of-safety bounds, concentration caps (15%/35%/20%), no leverage/derivatives/intraday/swing, Article 11 valid exits, and Section 15.8 panic compounder protection.
 
 - Phase 4 Dagster `doctor_diagnostics_job` orchestration (`f5fe09f`): added `publish_doctor_snapshot` and `doctor_diagnostics_job` alongside `foundation_smoke` in `src/sanjaya/orchestration/definitions.py` and added `tests/unit/test_orchestration_jobs.py` (`2` Dagster orchestration tests total), storing canonical `DoctorReport` JSON snapshots in content-addressed `ObjectStore`.
 
@@ -304,7 +312,7 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
-No code task is half-written. **Every offline contract queue in `TASKS.md` and every core package across `src/sanjaya/` (`28/28` packages) now have committed, tested implementations (`694` tests passing on Windows / Python 3.12.14):**
+No code task is half-written. **Every offline contract queue in `TASKS.md`, every governance/constitutional policy module, and every package across `src/sanjaya/` (`28/28` packages) now have committed, tested implementations (`705` tests passing on Windows / Python 3.12.14):**
 - Chapter 35 Evaluation contracts (`Q01`–`Q06`): `6/6` complete.
 - Chapter 33 Issuer economics & validation (`M86`–`M93`): `8/8` complete.
 - Chapter 31 Frontier delivery (`F58`–`F73`): `16/16` complete.
@@ -316,7 +324,7 @@ Real market/filing datasets, external Postgres/object-store custody wiring, E2/E
 
 ## Next step
 
-All **offline contract cores** (`Q01`–`Q06`, `M86`–`M93`, `F58`–`F73`, `L01`–`L18`, `A74`–`A85`, `T1.1`–`T1.5`) and all **28/28 deterministic package modules** across `src/sanjaya/` are complete and committed (`694` tests passing). Next work moves to external vendor/broker adapters, PostgreSQL/HTTP runtime hosting, unadmitted dependency disposition, and live acceptance once owner prerequisites unblock:
+All **offline contract cores** (`Q01`–`Q06`, `M86`–`M93`, `F58`–`F73`, `L01`–`L18`, `A74`–`A85`, `T1.1`–`T1.5`), all **28/28 deterministic package modules** across `src/sanjaya/`, and the **governance/decision/UI layer** (`constitution`, `divisions_and_panic`, `autonomy_ladder`, `owner_board`) are complete and committed (`705` tests passing). Remaining work requires external credentials, broker/vendor onboarding, unadmitted dependency disposition, and live acceptance under owner prerequisites `O1`–`O5`:
 1. Configure `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clear O1 with NSE Data & Analytics / LSEG / TrueData API), run the sample fetch in `docs/vendor-eod-adapters.md`, reopen the receipt, and verify adjustment conventions before T0.10/T0.13/T0.14 live gates.
 2. Wire the Phase 3–4 deterministic cores into Dagster / PostgreSQL persistence (`T1.1`–`T1.5`, E2/E12, A84 30-day live A0/A1 campaign), re-run `scripts/check_formal.py` when TLC/Docker is up, and push to the configured remote repository (`O5`).
 
