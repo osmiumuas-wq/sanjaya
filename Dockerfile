@@ -8,6 +8,13 @@ RUN uv sync --frozen --no-dev --group services
 ENV PATH="/opt/sanjaya/.venv/bin:$PATH"
 COPY config ./config
 COPY scripts ./scripts
+COPY constitution ./constitution
+COPY divisions ./divisions
+COPY playbooks ./playbooks
+COPY workflows ./workflows
+COPY sessions ./sessions
+COPY ops ./ops
+COPY proving ./proving
 RUN useradd --create-home --uid 10001 sanjaya \
     && mkdir -p /var/lib/sanjaya/raw /var/lib/sanjaya/dagster \
     && chown -R sanjaya:sanjaya /var/lib/sanjaya /opt/sanjaya/config
