@@ -1,13 +1,37 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 6 December 2026, by antigravity (all 18 Literature contracts L01–L18 offline cores complete; 628 tests passing)
+Last updated: 6 December 2026, by antigravity (all 12 Chapter 32 Autonomy contracts A74–A85 offline cores complete — 100% of offline contract queues implemented; 651 tests passing)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- A84 offline autonomous operations scorecard & 30-day campaign gates (Chapter 32.3/32.6, `75542b6`): added `src/sanjaya/autopilot/operations_scorecard.py` (`CampaignPreregisteredSLOs`, `DailyCampaignDayLog`, `ScriptedBaselineSummary`, `OperationsScorecardReport`, `evaluate_operations_scorecard`) and `tests/unit/test_operations_scorecard_a84.py` (`2` tests). Completes all 12 Chapter 32 Autonomous Operation capabilities (`A74`–`A85`).
+
+- A81 offline autonomous research lifecycle & lineage deduplication (Chapter 32.3, `725ee57`): added `src/sanjaya/autopilot/research_lifecycle.py` (`ResearchCandidateSpec`, `LifecycleStepInput`, `LifecycleTransitionResult`, `AutonomousResearchLifecycleEngine`, `run_bounded_sequence`) and `tests/unit/test_research_lifecycle_a81.py` (`2` tests). Prevents dead-hypothesis renaming, pauses mid-budget cleanly, and forbids self-promotion or admission-policy mutation.
+
+- A83 offline incident learning & release-controlled fixes (Chapter 32.3, `1bdfc14`): added `src/sanjaya/autopilot/incident_learning.py` (`OperationalIncident`, `ChangeImpactRemediationProposal`, `PostMortemReport`, `FailureFamilyMetrics`, `analyse_operational_incidents`, `verify_remediation_proposal`) and `tests/unit/test_incident_learning_a83.py` (`1` test). Clusters strictly by root cause without collapsing matching log strings.
+
+- A85 offline deterministic state explanation & owner handover (Chapter 32.3, `04d4d1d`): added `src/sanjaya/autopilot/state_handover.py` (`HandoverJournalRecord`, `OwnerControlCommand`, `StateExplanationReport`, `OwnerHandoverController`, `replay_state_from_journal`) and `tests/unit/test_state_handover_a85.py` (`2` tests). Links every state item to durable journal IDs and verifies authenticated pause/revoke/handover replay.
+
+- A80 offline evaluated continuity routing & cache verification (Chapter 32.3, `0d3715a`): added `src/sanjaya/autopilot/continuity_routing.py` (`SubstituteCandidate`, `ContinuityRouteRequest`, `CachedOutputRecord`, `EvaluatedContinuityRouter`, `validate_cached_output`) and `tests/unit/test_continuity_routing_a80.py` (`2` tests). Scopes substitutions strictly by role/language/classification/schema and enforces cache identity.
+
+- A78 offline verified recovery catalogue & rollback (Chapter 32.3, `794e3a0`): added `src/sanjaya/autopilot/recovery_catalogue.py` (`RecoveryActionSpec`, `RecoveryAttemptVerdict`, `VerifiedRecoveryCatalogue`) and `tests/unit/test_recovery_catalogue_a78.py` (`2` tests). Requires reviewed catalogue entries, isolated restores, health-regression rollbacks, and retry-ceiling suspensions.
+
+- A82 offline outcome reconciliation & restore epoch fencing (Chapter 32.3/32.4, `d0748b6`): added `src/sanjaya/autopilot/outcome_reconciliation.py` (`IntendedEffectCheck`, `ExternalEffectIntent`, `OutcomeReconciliationCoordinator`, `verify_intended_effect_completion`) and `tests/unit/test_outcome_reconciliation_a82.py` (`2` tests). Checks independent completion predicates beyond exit code `0`, inspects lost responses before retrying, and fences restored epochs.
+
+- A79 offline concurrent resource governor & fair queues (Chapter 32.3, `d7d9f78`): added `src/sanjaya/autopilot/resource_governor.py` (`ResourceVector`, `GovernorPoolLimits`, `ConcurrentResourceGovernor`, `select_next_from_fair_queue`) and `tests/unit/test_resource_governor_a79.py` (`2` tests). Protects control/recovery floors, holds uncertain timeout charges, trips provider breakers, and avoids queue starvation.
+
+- A77 offline continuous per-consumer prerequisite readiness assessment (Chapter 32.3, `df52b11`): added `src/sanjaya/autopilot/prerequisite_assessment.py` (`DependencyStatusSnapshot`, `ConsumerScopeSpec`, `ReadinessAssessmentReport`, `ContinuousReadinessMonitor`) and `tests/unit/test_prerequisite_assessment_a77.py` (`2` tests). Isolates broken feeds/parsers by dependency consumer and gates resume on fresh checks plus explicit reasons.
+
+- A76 offline scoped authority leases & revocation (Chapter 32.3, `c5e0630`): added `src/sanjaya/autopilot/authority_leases.py` (`AuthorityLease`, `UntrustedAuthorityRequest`, `RedactedPolicyDecisionLog`, `ScopedAuthorityEvaluator`) and `tests/unit/test_authority_leases_a76.py` (`2` tests). Enforces expiry, mid-run policy-generation bumps, disallowed destinations, fail-closed unavailable evaluators, and redacted logs.
+
+- A75 offline durable workflow supervisor (Chapter 32.3/32.4, `c4ce816`): added `src/sanjaya/autopilot/workflow_supervisor.py` (`TransitionEvent`, `SupervisedWorkflowRecord`, `EffectPrecheckVerdict`, `DurableWorkflowSupervisor`) and `tests/unit/test_workflow_supervisor_a75.py` (`2` tests). Enforces the 10-state Plan 32.4 lifecycle, monotonic fencing tokens, checkpoint recovery, and retry ceilings.
+
+- A74 offline autonomous obligation planner & missed-tick reconciliation (Chapter 32.3, `c96a65a`): added `src/sanjaya/autopilot/obligation_planner.py` (`CalendarSessionRule`, `SourceTriggerEvent`, `PlannedObligation`, `AutonomousObligationPlanner`, `compute_business_run_key`) and `tests/unit/test_obligation_planner_a74.py` (`2` tests). Deduplicates events, skips weekends/holidays, manages deadlines/supersession, and discovers missed ticks.
 
 - L18 offline obligation SLIs, stale readiness & bounded learning (Chapter 34.4, `815a585`): added `src/sanjaya/autopilot/bounded_learning_sli.py` (`ObligationOutcomeRecord`, `ObligationSLIReport`, `ReadinessVerdict`, `PostEffectRecoveryVerdict`, `DistributionShiftAction`, `BoundedLearningPrediction`, `evaluate_obligation_slis`, `evaluate_process_readiness`, `reconcile_post_effect_crash`, `respond_to_distribution_shift`, `score_bounded_learning_predictions`) and `tests/unit/test_bounded_learning_l18.py` (`2` tests). Completes all 18 Chapter 34 Literature contracts (`L01`–`L18`).
 
@@ -246,14 +270,21 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
-No code task is half-written. All six Chapter 35 evaluation contracts (`Q01`–`Q06`), all eight Chapter 33 issuer-economics & validation cores (`M86`–`M93`), all sixteen Chapter 31 Frontier delivery cores (`F58`–`F73`), all eighteen Chapter 34 Literature contracts (`L01`–`L18`), and all Phase 1 v0 offline skeletons (`T1.1`–`T1.5`) have committed, verified offline implementations and unit tests (`628` tests passing on Windows / Python 3.12.14). Real datasets, external custody/DB wiring, E2/E12 integration, and admission remain open awaiting O1/O2/O3/O5.
+No code task is half-written. **Every offline contract queue in `TASKS.md` now has a committed, tested offline implementation (`651` tests passing on Windows / Python 3.12.14):**
+- Chapter 35 Evaluation contracts (`Q01`–`Q06`): `6/6` complete.
+- Chapter 33 Issuer economics & validation (`M86`–`M93`): `8/8` complete.
+- Chapter 31 Frontier delivery (`F58`–`F73`): `16/16` complete.
+- Chapter 34 Literature contracts (`L01`–`L18`): `18/18` complete.
+- Chapter 32 Autonomous operations (`A74`–`A85`): `12/12` complete.
+- Phase 1 v0 offline skeletons (`T1.1`–`T1.5`): `5/5` complete.
+
+Real market/filing datasets, external Postgres/object-store custody wiring, E2/E12 integration, T0.10/T0.13/T0.14 live vendor gates, and formal dependency admission remain open awaiting owner prerequisites O1–O5.
 
 ## Next step
 
-The Upstox token remains absent (`UPSTOX_ANALYTICS_TOKEN` not configured in local `.env`). Continue the remaining **12 offline contract cores** in `TASKS.md` order:
-1. Autonomous operation queue (`12` items): `A74`–`A85` (Chapter 32 capabilities 74–85, starting with `A74`).
-
-When the owner configures `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clears O1 with NSE Data & Analytics / LSEG / TrueData API), run the sample command in `docs/vendor-eod-adapters.md` for one verified NSE or BSE listing and a completed date range, reopen the receipt, and verify adjustment conventions before moving to live T0.10/T0.13/T0.14 gates.
+All **offline contract cores** in `TASKS.md` (`Q01`–`Q06`, `M86`–`M93`, `F58`–`F73`, `L01`–`L18`, `A74`–`A85`, `T1.1`–`T1.5`) are complete (`0` remaining). Next work moves to live-data integration and runtime acceptance once owner prerequisites unblock:
+1. Configure `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clear O1 with NSE Data & Analytics / LSEG / TrueData API), run the sample fetch in `docs/vendor-eod-adapters.md`, reopen the receipt, and verify adjustment conventions before T0.10/T0.13/T0.14 live gates.
+2. Wire existing offline cores into the Dagster / PostgreSQL / `sanjaya-doctor` runtime (`T1.1`–`T1.5`, E2/E12, A84 30-day live A0/A1 campaign) and push to the configured remote repository (`O5`).
 
 ## Waiting on the owner
 
