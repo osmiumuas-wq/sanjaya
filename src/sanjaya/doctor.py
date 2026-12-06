@@ -18,6 +18,7 @@ from typing import Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from sanjaya.core.manifests import load_repository_manifests
 from sanjaya.core.settings import SettingsError, load_settings
 from sanjaya.execution.market_structure import load_market_structure
 from sanjaya.ingest.exchange.eod import IST, loads_strict_json
@@ -437,6 +438,27 @@ def _standing_orders(path: Path | None, as_of: date) -> Check:
     )
 
 
+def _governance_manifests(root: Path) -> Check:
+    try:
+        bundle = load_repository_manifests(root)
+    except (OSError, ValueError, TypeError, ArithmeticError, RecursionError) as error:
+        return Check(
+            id="governance-manifests",
+            status="fail",
+            detail=f"governance manifests failed: {error}",
+        )
+    return Check(
+        id="governance-manifests",
+        status="pass",
+        detail=(
+            f"mandate signed={bundle.mandate.signed}; max={bundle.mandate.max_autonomy_level}; "
+            f"{len(bundle.divisions.divisions)} divisions, "
+            f"{len(bundle.playbooks.playbooks)} playbooks, "
+            f"{len(bundle.workflows.workflows)} workflows"
+        ),
+    )
+
+
 def run_doctor(
     *,
     root: Path = Path("."),
@@ -459,6 +481,7 @@ def run_doctor(
     checks = [
         _configuration(env_file, environ),
         _market_structure(root),
+        _governance_manifests(root),
         _price_data(bars_path, calendar_path, cutoff, max_age_days),
         _reconciliation(reconciliation_path, cutoff),
         _restore(restore_path, cutoff),

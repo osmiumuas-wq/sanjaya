@@ -461,3 +461,16 @@ def test_doctor_verifies_risk_state_and_standing_book(
     assert "does not match doctor cutoff" in stale_by_id["risk-limits"].detail
     assert stale_by_id["standing-orders"].status == "fail"
     assert "does not match doctor cutoff" in stale_by_id["standing-orders"].detail
+
+
+def test_doctor_validates_governance_manifests(tmp_path: Path) -> None:
+    good = run_doctor(root=Path.cwd(), as_of=date(2026, 12, 4))
+    by_id = {c.id: c for c in good.checks}
+    assert by_id["governance-manifests"].status == "pass"
+    assert "5 divisions" in by_id["governance-manifests"].detail
+    assert "8 workflows" in by_id["governance-manifests"].detail
+
+    bad = run_doctor(root=tmp_path, as_of=date(2026, 12, 4))
+    bad_by_id = {c.id: c for c in bad.checks}
+    assert bad_by_id["governance-manifests"].status == "fail"
+    assert bad.status == "failed"
