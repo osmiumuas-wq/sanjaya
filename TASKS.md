@@ -120,6 +120,7 @@ Use the prerequisite order in Chapter 33.6. Independent labels and the minimal s
 - [ ] M86 Financial statement reconciliation (Chapter 33, capability 86).
   - Offline arithmetic core added 5 December 2026: `src/sanjaya/engines/accounting.py` adds `AccountingScopeMeta` (entity, basis, currency, scale, period, `known_at`, source vintage and framework), cash, equity, retained-earnings, PP&E and debt bridges, declared rounding tolerance, and the four statuses. `tests/unit/test_accounting.py` has 31 tests covering M86/L02/L05, including missing terms, non-finite amounts and the 2 residual from an omitted exchange effect. Actual-versus-forecast provenance, E2/E12 integration, bank/insurer-specific equations and real filings remain open.
 - [ ] M87 Consolidation and ownership attribution (Chapter 33, capability 87).
+  - 6 December 2026: added the [offline group-income and equity-method bridges](docs/superpowers/plans/2026-12-06-m87-consolidation.md) with independently declared perimeter windows, sourced eliminations and reconciliation of direct member and associate contributions. Nested ownership, acquisition/disposal accounting, real inputs and admission remain open.
 - [ ] M88 Per-share earnings reconstruction (Chapter 33, capability 88).
 - [ ] M91 Independent outcome adjudication (Chapter 33, capability 91).
 - [ ] M92 Blinded synthetic issuer histories (Chapter 33, capability 92).

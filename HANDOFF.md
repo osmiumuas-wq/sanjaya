@@ -1,13 +1,15 @@
 # HANDOFF: where the work stands
 
-Working now: chatgpt (6 December 2026, 07:57 IST; F59 evidence independence)
-Last updated: 6 December 2026, by chatgpt (F59 offline evidence origins)
+Working now: chatgpt (6 December 2026, 08:02 IST; M87 consolidation)
+Last updated: 6 December 2026, by chatgpt (M87 offline consolidation)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- M87 offline: `engines/consolidation.py` reconstructs direct-member turnover and attributable profit from dated scopes, an independently reviewed expected perimeter and sourced adjustments. It preserves reported consolidated figures without adding subsidiary or associate amounts. The separate equity-method roll-forward supports explicit earnings, distributions and other changes. Review fixes covered missing members, duplicate eliminations, future side disclosures, NCI allocation, and parent adjustment for included distributions. Fifteen focused tests and all 497 tests passed, with Ruff, Pyright, dependency evidence and diff checks clean.
 
 - F59 offline: `research/evidence_origins.py` traces dated claim citations through reviewed derivations. It separates input documents, canonical origins and evidenced independence groups. Copied articles converge, mixed or incomplete lineage stays unresolved and opposing evidence through the same claim-preserving group is contested. Review fixes covered repeated-hour UTC comparisons, partial lineage, late alias conflicts and forecasts that share a dataset without repeating its stance. Eleven focused cases and all 482 tests passed, with Ruff and Pyright clean.
 
@@ -162,11 +164,11 @@ No code task is actively in progress. T0.12 is complete. T0.14's source-independ
 
 ## Next step
 
-The Upstox token remains absent. Continue with M87's offline consolidation and ownership attribution bridge in §33.1. Begin with the 80%-owned subsidiary, post-acquisition earnings, intragroup turnover and associate carrying-amount fixtures.
+The Upstox token remains absent. Continue with M88's offline dated share ledger in §33.1. Begin with unequal share periods, the bonus-restated vintage and dilution with both numerator and denominator adjustments.
 
 When the owner configures `UPSTOX_ANALYTICS_TOKEN` in local `.env`, run the sample command in `docs/vendor-eod-adapters.md` for one verified NSE or BSE listing and a completed date range. Reopen the receipt and check its adjustment conventions before comparing it. If the token remains unavailable, continue the offline queue below.
 
-The offline queue now continues with **`M87`–`M88` / `L03`–`L04`** after the F58 and F59 synthetic steps. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
+The offline queue now continues with **`M88` / `L03`–`L04`** after the F58, F59 and M87 synthetic steps. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
 
 ## Waiting on the owner
 
