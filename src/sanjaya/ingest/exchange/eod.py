@@ -15,7 +15,7 @@ from sanjaya.secmaster import isin_is_valid
 
 IST = timezone(timedelta(hours=5, minutes=30))
 MAX_PAYLOAD_BYTES = 2_000_000
-Provider = Literal["truedata", "globaldatafeeds", "upstox"]
+Provider = Literal["truedata", "globaldatafeeds", "upstox", "angelone", "fyers"]
 
 
 class AdapterError(ValueError):
@@ -34,12 +34,17 @@ class EodQuery(BaseModel):
     identity_reference: str = Field(min_length=1, max_length=200)
     start: date
     end: date
+    vendor_identifier: str | None = Field(
+        default=None, min_length=1, max_length=100, exclude_if=lambda value: value is None
+    )
 
     @model_validator(mode="after")
     def validate_context(self) -> Self:
         if not isin_is_valid(self.isin):
             raise ValueError("invalid ISIN")
-        for value in (self.symbol, self.identity_reference):
+        for value in (self.symbol, self.identity_reference, self.vendor_identifier):
+            if value is None:
+                continue
             if not value.strip() or any(ord(char) < 32 or ord(char) == 127 for char in value):
                 raise ValueError("invalid identity context")
         if not 2000 <= self.start.year <= self.end.year <= 2099:
@@ -56,7 +61,8 @@ class RequestPlan:
     provider: Provider
     path: str
     parameters: tuple[tuple[str, str], ...]
-    method: Literal["GET"] = "GET"
+    method: Literal["GET", "POST"] = "GET"
+    json_body: tuple[tuple[str, str], ...] = ()
 
     @property
     def query_string(self) -> str:
@@ -115,6 +121,13 @@ def number(value: object) -> Decimal:
     if not result.is_finite():
         raise ValueError("non-finite number")
     return result
+
+
+def candle_numbers(values: list[object]) -> list[object]:
+    """Require actual JSON numbers in a positional candle response."""
+    if any(type(value) not in (int, Decimal) for value in values):
+        raise ValueError("expected JSON candle numbers")
+    return values
 
 
 def make_bar(

@@ -1,8 +1,8 @@
-# TrueData, Global Datafeeds and Upstox: offline EOD adapters
+# End-of-day price adapters and Upstox sample fetch
 
-Status: **protocol preparation, synthetic tests only**, 5 December 2026. No live entitlement, token, HTTP transport or real dataset exists; T0.10's real-data ingestion remains incomplete.
+Updated 6 December 2026. Upstox has a local sample-fetch command. Angel One, FYERS, TrueData and Global Datafeeds have offline adapters. Live compatibility and historical coverage are awaiting entitled samples.
 
-The five modules under `src/sanjaya/ingest/exchange/` prepare read-only EOD requests, decode responses into the existing `Bar` type, persist immutable raw/receipt evidence and bind verified receipts to historical security-master intervals and Time Machine snapshots. They have no HTTP transport, credentials, authentication, browser automation, scheduler or order interface. No provider request has been made. A successful synthetic test is not an entitlement or live compatibility test.
+The adapters under `src/sanjaya/ingest/exchange/` prepare requests for historical NSE/BSE cash equities and decode responses into `Bar` records. The receipt store preserves the raw responses. Time Machine acceptance checks the receipt against a dated security master and can also verify sessions against a trading calendar.
 
 ## Why official APIs
 
@@ -17,8 +17,23 @@ The requested [Reverse API Engineer repository](https://github.com/kalil0321/rev
 | Global Datafeeds | [GetHistory reference](https://globaldatafeeds.in/global-datafeeds-apis/global-datafeeds-apis/rest-api-documentation/function-gethistory/) defines path, parameters, Unix-second request bounds, and split adjustment enabled by default. | Plan fixes `periodicity=DAY`, `period=1`, `max=0` and `AdjustSplits=false`. No host is guessed: the subscription supplies endpoint/port. Requesting unadjusted data is recorded as `unadjusted_requested`, not verification that the provider complied. |
 | Global Datafeeds response | [JSON examples](https://globaldatafeeds.in/resources/API_Example_pdf/GFDL_REST_GetHistory_JSON_FORMAT.pdf), page 3, show `OHLC` rows with uppercase fields and epoch **milliseconds**; the textual reference describes **seconds**. | Decoder requires an explicit `timestamp_unit`; no magnitude heuristic. Live endpoint behaviour must settle the discrepancy. `TRADEDQTY` is preserved as an integer; share/lot units need contractual/sample confirmation. |
 | Upstox V3 | [Historical Candle Data V3](https://upstox.com/developer/api-documentation/v3/get-historical-candle-data/), [Instruments](https://upstox.com/developer/api-documentation/instruments/), [Field Pattern](https://upstox.com/developer/api-documentation/appendix/field-pattern) and [Error Codes](https://upstox.com/developer/api-documentation/error-codes) define `GET /v3/historical-candle/:instrument_key/days/1/:to_date/:from_date` (`NSE_EQ\|<ISIN>` or `BSE_EQ\|<ISIN>`, daily history from January 2000, max 1 decade per request). | Plan URL-encodes `instrument_key` and places `to_date` before `from_date` with no auth headers. Decoder requires `status == "success"` and 7-element JSON-number candle arrays `[timestamp, open, high, low, close, volume, open_interest]`; `offset` mode rejects naive/date-only stamps. Adjustment basis is not stated on the V3 candle page, so it stays `unknown` pending an entitled sample. |
+| Angel One SmartAPI | The documented `getCandleData` endpoint reads history with a JSON POST. Daily candles have an offset timestamp followed by OHLC and volume. [Historical API](https://smartapi.angelone.in/docs/ResponseStructure) | Set `vendor_identifier` to the numeric symbol token mapped to that cash equity for the requested window. The plan uses `ONE_DAY`. The decoder and receipt use timestamp convention `offset`. |
+| FYERS | The History API provides daily candles with epoch seconds, OHLC and volume. Equity identifiers specify both an exchange and a series. [Historical API](https://fyers.in/api-docs/v3/api/market-data/historical-data) · [Symbol formats](https://fyers.in/api-docs/v3/api/appendix/symbology-format/) | Set `vendor_identifier` to the historically mapped symbol including series. The initial allowlist covers NSE EQ/BE and BSE A/T. The plan requests `1D`; use timestamp convention `seconds` for receipts. Snapshot acceptance checks the series against the dated security master. |
 
-TrueData's [support page](https://feedback.truedata.in/knowledge-base/article/historical-data-availability-through-rest-api) describes default daily history as 10+ years and mentions an extended-history add-on. This improves the public evidence but does not establish the required 20+ years or delisted coverage. GDFL's published history starts in 2010. Both TrueData and GDFL simulation-use restrictions remain unresolved. Upstox's [Analytics Token](https://upstox.com/developer/api-documentation/analytics-token/) and [API Usage Policy](https://upstox.com/developer/api-documentation/api-usage-policy/) document a 1-year read-only token and permit private research, indefinite local storage and private paper trading without redistribution, though complete inactive/delisted coverage back to 2000 remains unverified; see the [source comparison](research/price-history-sources.md). FYERS (`{Ex}:{Ex_Symbol}-{Series}` BSE series ambiguity, 5-year Standard cap and 404 on `/terms-of-use`) and Angel One (inaccessible docs) remain unimplemented.
+See the [source comparison](research/price-history-sources.md) for provider depth and usage restrictions. Angel One and FYERS sample import requires account access and confirmation of the applicable retention and private-use terms. Keep adjustment basis `unknown` for both until verified with an entitled sample. Angel One receipts preserve the numeric instrument token for inspection. Snapshot admission and replay require a future integration with an independently verified dated token mapping.
+
+## Fetch an Upstox sample
+
+Generate an Analytics Token manually in Upstox Developer Apps and set `UPSTOX_ANALYTICS_TOKEN` in the ignored local `.env`. Use an existing private store directory and a cash-equity identity from your dated security master. Substitute the verified values for the PowerShell variables below. [Analytics Token setup](https://upstox.com/developer/api-documentation/analytics-token/)
+
+```powershell
+uv run --no-sync python -m sanjaya.ingest.exchange.upstox_fetch `
+    --env-file .env --store $receiptStore --exchange NSE `
+    --isin $verifiedIsin --symbol $verifiedSymbol --identity-reference $masterReference `
+    --start $startDate --end $endDate
+```
+
+The command sends one HTTPS GET to the Upstox V3 daily-history endpoint and prints the receipt digest after validation and storage. Use inclusive `YYYY-MM-DD` dates spanning at most 366 completed calendar days. Pass the digest to `receipts.restore` to inspect the batch or to `accept_eod_receipt` with the matching historical master to admit it to a snapshot. Rate limit responses require a later retry. Only the fetch time is recorded as the observation time.
 
 ## Use the offline interfaces
 
@@ -65,11 +80,11 @@ upstox_batch = upstox.decode(
 )
 ```
 
-`EodBatch` retains provider, query/identity reference, UTC receipt time, raw SHA-256, adjustment description and timestamp convention beside its bars. Receipt time must be timezone-aware and later than the requested session dates in India. It is not an invented historical publication time. The optional receipt layer below persists raw data and metadata; Time Machine snapshot acceptance remains unimplemented.
+`EodBatch` retains provider, query and identity reference, UTC receipt time, raw SHA-256, adjustment description and timestamp convention beside its bars. Receipt time must be timezone-aware and later than the requested session dates in India. It records local observation. The receipt layer below preserves the raw response and metadata for optional Time Machine acceptance.
 
 ## Immutable offline receipts
 
-`ingest/exchange/receipts.py` connects the codecs to the existing `ObjectStore`. The caller must supply an existing private store root. `archive` decodes before writing, publishes raw bytes first, then a canonical JSON receipt containing the query, normalised batch, raw size, schema and parser revision. It returns the receipt's content-addressed reference. Keep this digest in the future ingestion manifest; there is no mutable latest pointer or database index yet.
+`ingest/exchange/receipts.py` connects the codecs to the existing `ObjectStore`. The caller must supply an existing private store root. `archive` decodes before writing, publishes raw bytes first, then a canonical JSON receipt containing the query, normalised batch, raw size, schema and parser revision. It returns the receipt's content-addressed reference. Keep this digest for replay, snapshot acceptance or database registration.
 
 ```python
 from pathlib import Path
@@ -104,7 +119,7 @@ Receipts are integrity records, not proof of source identity, licensing, histori
 - All-or-nothing rejection of empty, malformed, duplicate-date, out-of-range or unusable OHLCV batches. No silent row dropping, fractional volume rounding or non-finite prices. Volumes (and Upstox open interest) above the signed 64-bit maximum are refused before integer conversion, and Upstox refuses string-encoded prices/volumes or boolean values. Payloads are capped at 2 MB. Rejection messages omit payload values.
 - Unknown CSV schema, duplicate headers/JSON keys, non-standard JSON constants (`NaN`, `Infinity`) and unsupported GDFL/Upstox envelopes fail. Historical coverage, data truncation and absent sessions are not inferred from successfully parsing a response. `max=0` expresses an API request, not a completeness guarantee.
 - Preserve the whole batch when storing or comparing. The existing `Bar` type lacks venue, adjustment and receipt fields. Before passing `batch.bars` to reconciliation, the caller must establish the same venue, historical identity, range, units and adjustment basis. Unknown TrueData and Upstox adjustment prevents an automatic real raw-price reconciliation claim.
-- A vendor payload may not echo the instrument. These codecs associate it with the caller's request; they cannot independently prove it is the correct instrument. A future authenticated fetch/receipt integration must bind request and response.
+- Some payloads omit the instrument. Offline imports rely on the caller to provide the correct request context. The Upstox fetch command archives the response with the query it issued.
 
 ## Historical identity binding and Time Machine acceptance
 
@@ -119,6 +134,6 @@ Receipts are integrity records, not proof of source identity, licensing, histori
 
 Obtain provider agreements permitting the exact private A0/A1 use, accounts and historical coverage evidence. Confirm GDFL's assigned HTTPS endpoint and response timestamp unit; confirm TrueData's uncompressed CSV schema, timestamp zone and adjustment convention with a licensed sample; confirm Upstox historical coverage (especially inactive/delisted securities) and split/dividend adjustment semantics with an entitled sample. Credentials belong only in ignored `.env` or OS keychain; GDFL's documented query-string access key and Upstox's bearer Analytics Token must never appear in logs or stored URLs.
 
-Then implement and test the restricted HTTP transport, entitlement checks, timeout/429 handling, redirect/host controls, quotas, database-backed durable ledger tables and live ingestion workflows. Immutable raw/receipt publication, bounded query chunking, historical security-master binding and offline Time Machine acceptance/replay are prepared as described above. No automatic login or secret capture is required by these pure modules. Complete T0.10/T0.14 only after licensed ingestion, independent comparison and the existing point-in-time/restore gates pass.
+Start with a small entitled Upstox window. Compare an overlapping sample from an independently sourced feed once that feed's rights, identity mapping and adjustment basis are verified. The security master and fresh PostgreSQL schema support BSE groups A and T. Existing databases need a versioned constraint migration before registering the new providers or BSE groups. T0.10 and T0.14 still require licensed ingestion, independent comparison and the existing point-in-time and restore checks.
 
 Run `uv run --no-sync pytest tests/unit/test_vendor_eod.py tests/unit/test_eod_receipts.py tests/unit/test_eod_acceptance.py` for synthetic protocol, receipt and acceptance tests; run the full repository checks before accepting changes.

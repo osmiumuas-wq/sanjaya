@@ -30,7 +30,9 @@ CREATE TABLE IF NOT EXISTS raw.development_checks (
 CREATE TABLE IF NOT EXISTS raw.eod_receipts (
     receipt_digest text PRIMARY KEY REFERENCES raw.objects(digest),
     raw_sha256 text NOT NULL REFERENCES raw.objects(digest),
-    provider text NOT NULL CHECK (provider IN ('truedata', 'globaldatafeeds', 'upstox')),
+    provider text NOT NULL CHECK (
+        provider IN ('truedata', 'globaldatafeeds', 'upstox', 'angelone', 'fyers')
+    ),
     exchange text NOT NULL CHECK (exchange IN ('NSE', 'BSE')),
     isin text NOT NULL CHECK (isin ~ '^[A-Z]{2}[A-Z0-9]{9}[0-9]$'),
     symbol text NOT NULL CHECK (length(trim(symbol)) > 0),
@@ -99,7 +101,7 @@ CREATE TABLE IF NOT EXISTS market.securities (
     isin text NOT NULL UNIQUE CHECK (isin ~ '^[A-Z]{2}[A-Z0-9]{9}[0-9]$'),
     issuer_id text NOT NULL CHECK (length(trim(issuer_id)) > 0),
     name text NOT NULL CHECK (length(trim(name)) > 0),
-    series text NOT NULL CHECK (series IN ('EQ', 'BE', 'BZ', 'SM')),
+    series text NOT NULL CHECK (series IN ('EQ', 'BE', 'BZ', 'SM', 'A', 'T')),
     face_value numeric(18, 6) CHECK (face_value IS NULL OR face_value > 0),
     listing_date date,
     delisting_date date CHECK (

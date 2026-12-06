@@ -202,6 +202,8 @@ def verify_batch_identity(
     calendar: TradingCalendar | None = None,
 ) -> None:
     """Verify continuous single-symbol listing across the query window and bar dates."""
+    if batch.provider == "angelone":
+        raise AcceptanceError("Angel One snapshot acceptance requires dated symbol-token binding")
     if batch.observed_at.tzinfo is None or batch.observed_at.utcoffset() is None:
         raise AcceptanceError("batch observation timestamp must be timezone-aware")
     if not batch.bars:
@@ -229,6 +231,10 @@ def verify_batch_identity(
         raise AcceptanceError(
             f"query symbol {batch.query.symbol} disagrees with master symbol {window_state.symbol}"
         )
+    if batch.provider == "fyers":
+        expected = f"{batch.query.exchange}:{window_state.symbol}-{window_state.series}"
+        if batch.query.vendor_identifier != expected:
+            raise AcceptanceError("FYERS identifier disagrees with the historical listing series")
     for bar in batch.bars:
         if bar.isin != batch.query.isin or bar.source != batch.provider:
             raise AcceptanceError("bar identity disagrees with batch metadata")
@@ -607,6 +613,8 @@ def replay_time_machine(store: ObjectStore, index_payload: bytes) -> TimeMachine
             raise AcceptanceError("snapshot must pin exactly one receipt")
         only_receipt = next(iter(snapshot_receipts))
         batch = restored_batches[only_receipt]
+        if batch.provider == "angelone":
+            raise AcceptanceError("Angel One snapshot replay requires dated symbol-token binding")
         if {v.fact_id for v in snapshot.accepted} != {_bar_fact_id(batch, b) for b in batch.bars}:
             raise AcceptanceError("snapshot does not accept the complete restored receipt")
         expected_transforms = tuple(sorted({f"receipt:{only_receipt}", f"raw:{batch.raw_sha256}"}))

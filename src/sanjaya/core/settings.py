@@ -34,6 +34,7 @@ class Settings(BaseModel):
     anthropic_api_key: SecretStr = SecretStr("")
     kite_api_key: SecretStr = SecretStr("")
     kite_api_secret: SecretStr = SecretStr("")
+    upstox_analytics_token: SecretStr = SecretStr("")
     telegram_bot_token: SecretStr = SecretStr("")
     telegram_chat_id: SecretStr = SecretStr("")
 

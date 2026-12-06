@@ -13,7 +13,7 @@ from typing import Annotated, Literal, Self
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 Exchange = Literal["NSE", "BSE"]
-Series = Literal["EQ", "BE", "BZ", "SM"]
+Series = Literal["EQ", "BE", "BZ", "SM", "A", "T"]
 LifecycleKind = Literal["listed", "suspended", "resumed", "delisted"]
 
 
@@ -68,6 +68,8 @@ class SymbolPeriod(_Record):
     def _period_is_ordered(self) -> Self:
         if self.valid_to is not None and self.valid_to < self.valid_from:
             raise ValueError("valid_to is before valid_from")
+        if self.series in ("A", "T") and self.exchange != "BSE":
+            raise ValueError("A and T are BSE equity groups")
         return self
 
 

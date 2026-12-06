@@ -336,6 +336,136 @@ def test_accept_eod_receipt_pins_time_machine_without_fabricating_public_history
     assert reconciled.coverage == 1 and reconciled.issues == ()
 
 
+@pytest.mark.parametrize(
+    ("provider", "vendor_identifier", "timestamp_convention", "payload"),
+    [
+        (
+            "angelone",
+            "321",
+            "offset",
+            b'{"status":true,"errorcode":"","data":'
+            b'[["2026-12-04T00:00:00+05:30",100,105,99,104,1000]]}',
+        ),
+        (
+            "fyers",
+            "NSE:NEWHOLD-EQ",
+            "seconds",
+            b'{"s":"ok","code":200,"candles":[[1796322600,100,105,99,104,1000]]}',
+        ),
+    ],
+)
+def test_comparator_requires_historical_identity_before_snapshot(
+    tmp_path: Path,
+    master: SecurityMaster,
+    provider: str,
+    vendor_identifier: str,
+    timestamp_convention: str,
+    payload: bytes,
+) -> None:
+    store = ObjectStore(tmp_path)
+    machine = TimeMachine()
+    query = plan_queries(
+        master,
+        isin=ISIN,
+        exchange="NSE",
+        start=date(2026, 12, 4),
+        end=date(2026, 12, 4),
+        master_reference="secmaster-v1",
+    ).queries[0]
+
+    def save(identifier: str) -> str:
+        return archive(
+            store,
+            payload,
+            provider=provider,
+            query=EodQuery.model_validate({**query.model_dump(), "vendor_identifier": identifier}),
+            observed_at=OBSERVED,
+            timestamp_convention=timestamp_convention,
+        ).digest
+
+    if provider == "angelone":
+        with pytest.raises(AcceptanceError, match="dated symbol-token binding"):
+            accept_eod_receipt(
+                store,
+                machine,
+                save(vendor_identifier),
+                master=master,
+                committed_at=COMMITTED,
+                master_reference="secmaster-v1",
+            )
+        assert machine.snapshots == ()
+        return
+
+    with pytest.raises(AcceptanceError, match="series"):
+        accept_eod_receipt(
+            store,
+            machine,
+            save("NSE:NEWHOLD-BE"),
+            master=master,
+            committed_at=COMMITTED,
+            master_reference="secmaster-v1",
+        )
+
+    snapshot = accept_eod_receipt(
+        store,
+        machine,
+        save(vendor_identifier),
+        master=master,
+        committed_at=COMMITTED,
+        master_reference="secmaster-v1",
+    )
+    assert snapshot.sequence == 1
+    replayed = replay_time_machine(ObjectStore(tmp_path), export_time_machine(machine))
+    result = replayed.as_of(COMMITTED, mode="observed")
+    assert [bar.close for bar in bars_from_as_of(result, provider=provider, exchange="NSE")] == [
+        104
+    ]
+    assert replayed.as_of(COMMITTED, mode="public").facts == ()
+
+
+def test_fyers_bse_series_is_accepted_against_historical_master(tmp_path: Path) -> None:
+    day = date(2026, 12, 4)
+    with pytest.raises(ValueError, match="BSE equity groups"):
+        SymbolPeriod(symbol="FIXTURE", exchange="NSE", series="A", valid_from=day)
+    master = SecurityMaster(
+        [
+            Security(
+                isin=ISIN,
+                names=(NamePeriod(name="Synthetic Holdings Ltd", valid_from=day),),
+                symbols=(
+                    SymbolPeriod(symbol="FIXTURE", exchange="BSE", series="A", valid_from=day),
+                ),
+                events=(LifecycleEvent(kind="listed", exchange="BSE", effective_on=day),),
+            )
+        ]
+    )
+    query = plan_queries(
+        master, isin=ISIN, exchange="BSE", start=day, end=day, master_reference="bse-master"
+    ).queries[0]
+    store = ObjectStore(tmp_path)
+    ref = archive(
+        store,
+        b'{"s":"ok","code":200,"candles":[[1796322600,100,105,99,104,1000]]}',
+        provider="fyers",
+        query=EodQuery.model_validate({**query.model_dump(), "vendor_identifier": "BSE:FIXTURE-A"}),
+        observed_at=OBSERVED,
+        timestamp_convention="seconds",
+    )
+    machine = TimeMachine()
+    accept_eod_receipt(
+        store,
+        machine,
+        ref.digest,
+        master=master,
+        committed_at=COMMITTED,
+        master_reference="bse-master",
+    )
+    result = replay_time_machine(store, export_time_machine(machine)).as_of(
+        COMMITTED, mode="observed"
+    )
+    assert [bar.close for bar in bars_from_as_of(result, provider="fyers", exchange="BSE")] == [104]
+
+
 def test_accept_eod_receipt_supports_revisions_and_quarantines_unlinked_conflicts(
     tmp_path: Path, master: SecurityMaster
 ) -> None:
