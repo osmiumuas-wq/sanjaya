@@ -1,13 +1,25 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 6 December 2026, by antigravity (implemented Phase 3–4 deterministic runtime cores across `risk`, `decision`, `standing`, `portfolio`, `tax`, `value`, and `doctor` verification; 663 tests passing)
+Last updated: 6 December 2026, by antigravity (implemented Phase 2–4 deterministic engines across `tape`, `features`, `kg`, `models`, `agents`, and `workflow` behind code-evaluated gates; 681 tests passing)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- Phase 4 deterministic workflow runner & `nightly-allocation` pipeline (`a82d282`): added `src/sanjaya/workflow/runner.py` (`WorkflowStepSpec`, `WorkflowStepResult`, `WorkflowRunReport`, `NightlyAllocationOutcome`, `WorkflowRunner`, `run_nightly_allocation_pipeline`) and `tests/unit/test_workflow_runner.py` (`3` tests), evaluating every Python gate against typed artefacts (never self-declared skill flags), merging tape circuit/band/volume limits into `TwoKeyRiskKernel`, and hashing every step into `AuditLog`.
+
+- Phase 4 Owner's Committee synthesis & read-only agent firewall (`ba00fa8`): added `src/sanjaya/agents/committee.py` (`AgentToolBinding`, `validate_agent_toolset`, `wrap_untrusted_document`, `LensClaim`, `LensSubmission`, `ThesisCard`, `synthesise_thesis_card`) and `tests/unit/test_agents_committee.py` (`3` tests), reusing `mcp/registry.py`'s normalised token blocker across read-only tool names/descriptions, neutralising delimiter breakout attempts, and weighting committee submissions by trailing Brier skill with `can_place_order=False` and `is_investment_advice=False`.
+
+- Phase 3 Model Zoo trial registry & Brier-skill calibration (`068fa1f`): added `src/sanjaya/models/trial_registry.py` (`ModelTrialSpec`, `ScoredPrediction`, `CalibrationSummary`, `EnsembleWeight`, `ModelTrialRegistry`) and `tests/unit/test_model_trial_registry.py` (`3` tests), enforcing Law 4 preregistration and post-cutoff predictions, exact `Decimal` Brier/BSS/ECE scoring, and Plan 12.8 demotion after two consecutive negative-skill quarters.
+
+- Phase 2–3 India Economic Knowledge Graph (`0525d85`): added `src/sanjaya/kg/economic_graph.py` (`KGNode`, `KGEdge`, `ShockImpact`, `ShockPropagationReport`, `IndiaEconomicKG`) and `tests/unit/test_economic_kg.py` (`3` tests), covering all 12 node types and 18 edge types from Plan 8.4 with strict bi-temporal (`known_at` / IST `valid_from`–`valid_to`) filtering, cycle-safe simple-path shock propagation, and business-group membership resolution.
+
+- Phase 2 bi-temporal point-in-time feature store (`16dcd5b`): added `src/sanjaya/features/pit_store.py` (`FeatureDefinition`, `FeatureObservation`, `PointInTimeFeatureRow`, `PointInTimeFeatureStore`) and `tests/unit/test_pit_feature_store.py` (`3` tests), enforcing strict `known_at <= as_of` selection, explicit `missing_features`, SHA-256 snapshot manifests, and isolated `verify_no_lookahead` invariance checks.
+
+- Phase 3 Engine E10 deterministic tape & microstructure engine (`237dad4`): added `src/sanjaya/tape/microstructure.py` (`DepthLevel`, `TapeSnapshot`, `TapeAnalysis`, `analyse_tape_snapshot`) and `tests/unit/test_tape_microstructure.py` (`3` tests), measuring spread, depth microprice, order-book imbalance, relative volume, VWAP drift, 2%-band/circuit-lock/>10%-volume execution guards, and unusual-activity-without-news alerts with `informs_execution_only=True`.
 
 - Phase 4 `sanjaya-doctor` Risk Kernel & Standing Book verification (`ac1c9e4`): wired `verify_tla_invariants` and `verify_standing_book_snapshot` into `src/sanjaya/doctor.py` (`_RiskStateBundle`, `_risk_limits`, `_standing_orders`, `risk_state_path`/`standing_book_path`, `--risk-state`/`--standing-book` CLI flags) with fail-closed `as_of` cutoff matching and mode consistency checks, retaining `"unavailable"` when snapshots are omitted (`tests/unit/test_doctor.py`, `20` tests).
 
@@ -282,7 +294,7 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
-No code task is half-written. **Every offline contract queue in `TASKS.md` and the Phase 3–4 deterministic runtime substrate (`risk`, `decision`, `standing`, `portfolio`, `tax`, `value`, and `doctor` verification) now have committed, tested implementations (`663` tests passing on Windows / Python 3.12.14):**
+No code task is half-written. **Every offline contract queue in `TASKS.md` and the Phase 2–4 deterministic runtime engines (`risk`, `decision`, `standing`, `portfolio`, `tax`, `value`, `tape`, `features`, `kg`, `models`, `agents`, `workflow`, and `doctor` verification) now have committed, tested implementations (`681` tests passing on Windows / Python 3.12.14):**
 - Chapter 35 Evaluation contracts (`Q01`–`Q06`): `6/6` complete.
 - Chapter 33 Issuer economics & validation (`M86`–`M93`): `8/8` complete.
 - Chapter 31 Frontier delivery (`F58`–`F73`): `16/16` complete.
@@ -294,7 +306,7 @@ Real market/filing datasets, external Postgres/object-store custody wiring, E2/E
 
 ## Next step
 
-All **offline contract cores** (`Q01`–`Q06`, `M86`–`M93`, `F58`–`F73`, `L01`–`L18`, `A74`–`A85`, `T1.1`–`T1.5`) and the **Phase 3–4 deterministic runtime cores** (`risk`, `decision`, `standing`, `portfolio`, `tax`, `value`, `doctor` verification) are complete and committed. Next work moves to live-data integration and runtime acceptance once owner prerequisites unblock:
+All **offline contract cores** (`Q01`–`Q06`, `M86`–`M93`, `F58`–`F73`, `L01`–`L18`, `A74`–`A85`, `T1.1`–`T1.5`) and the **Phase 2–4 deterministic runtime engines** (`risk`, `decision`, `standing`, `portfolio`, `tax`, `value`, `tape`, `features`, `kg`, `models`, `agents`, `workflow`, and `doctor` verification) are complete and committed. Next work moves to external API/DB wiring (`adapters`, `api`, `docs` parsers) and live-data runtime acceptance once owner prerequisites unblock:
 1. Configure `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clear O1 with NSE Data & Analytics / LSEG / TrueData API), run the sample fetch in `docs/vendor-eod-adapters.md`, reopen the receipt, and verify adjustment conventions before T0.10/T0.13/T0.14 live gates.
 2. Wire the Phase 3–4 deterministic cores into Dagster / PostgreSQL persistence (`T1.1`–`T1.5`, E2/E12, A84 30-day live A0/A1 campaign), re-run `scripts/check_formal.py` when TLC/Docker is up, and push to the configured remote repository (`O5`).
 
