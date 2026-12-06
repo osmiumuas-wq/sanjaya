@@ -88,6 +88,26 @@ def test_f63_margin_dominated_valuation_and_correlated_revenue_margin_shocks() -
     assert corr_rep.dependence_std_ratio is not None
     assert corr_rep.dependence_std_ratio > Decimal("1.2")
 
+    # Independent multiplicative draws f(x, y) = x * y must report dependence_std_ratio == 1
+    # (no false correlation attribution from nonlinear interaction variance).
+    indep_mult_draws = (
+        JointInputDraw(draw_id="m1", inputs={"x": Decimal("-1"), "y": Decimal("-1")}),
+        JointInputDraw(draw_id="m2", inputs={"x": Decimal("-1"), "y": Decimal("1")}),
+        JointInputDraw(draw_id="m3", inputs={"x": Decimal("1"), "y": Decimal("-1")}),
+        JointInputDraw(draw_id="m4", inputs={"x": Decimal("1"), "y": Decimal("1")}),
+    )
+    with pytest.raises(TypeError):
+        indep_mult_draws[0].inputs["x"] = Decimal("99")  # type: ignore[index]
+    mult_rep = propagate_correlated_uncertainty(
+        subject_id="VAL-INDEP-MULT",
+        draws=indep_mult_draws,
+        model_fn=lambda inp: inp["x"] * inp["y"],
+        ranking_assumptions=("Independent 2x2 multiplicative shock grid",),
+    )
+    assert mult_rep.joint_std == Decimal("1")
+    assert mult_rep.independent_std == Decimal("1")
+    assert mult_rep.dependence_std_ratio == Decimal("1")
+
 
 def test_f63_four_way_separation_scenario_label_and_distribution_shift_coverage() -> None:
     """Enforces scenario-range labelling and compares calm vs shift coverage and abstention."""

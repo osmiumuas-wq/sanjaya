@@ -7,7 +7,8 @@ Implements capability 62 (ADR-070):
   plausible graphs; marks any causal narrative ``unidentified`` whenever an unblocked
   backdoor path cannot be closed with observed non-descendants of treatment.
 - Tests synthetic common-cause data (where naive correlation implies a false effect while
-  backdoor adjustment recovers ~0), placebo treatments, and pre-treatment outcomes.
+  backdoor adjustment recovers ~0), placebo treatments, and pre-treatment outcomes using
+  mean-centered, L2-scaled high-precision Decimal OLS.
 - Shows explicitly whether sign or magnitude changes across alternative plausible graphs
   and leaves residual identification uncertainty explicit even when refutations pass.
 """
@@ -30,6 +31,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PlainSerializer,
     StrictInt,
     StringConstraints,
     model_validator,
@@ -45,11 +47,20 @@ Ref = Annotated[
 FiniteDecimal = Annotated[Decimal, Field(allow_inf_nan=False)]
 PositiveDecimal = Annotated[Decimal, Field(gt=0, allow_inf_nan=False)]
 NonNegativeDecimal = Annotated[Decimal, Field(ge=0, allow_inf_nan=False)]
+FrozenDecimalMap = Annotated[
+    Mapping[Ref, FiniteDecimal],
+    AfterValidator(lambda v: MappingProxyType(dict(v))),
+    PlainSerializer(lambda v: dict(v), return_type=dict[Ref, FiniteDecimal]),
+]
 IdentificationStatus = Literal["identified", "unidentified"]
 
 ZERO = Decimal("0")
 ONE = Decimal("1")
+_EPS = Decimal("1e-12")
+_NEG_EPS = Decimal("-1e-12")
+_REL_PIVOT_TOL = Decimal("1e-18")
 _CTX = Context(prec=28, rounding=ROUND_HALF_EVEN)
+_HEX_CHARS = frozenset("0123456789abcdef")
 
 
 class CausalDossierError(ValueError):
@@ -68,6 +79,20 @@ class _Record(BaseModel):
 def _check_finite(value: Decimal, name: str) -> None:
     if not isinstance(value, Decimal) or not value.is_finite():
         raise CausalDossierError(f"{name} must be a finite Decimal")
+
+
+def _check_int(value: int, name: str, *, minimum: int = 0) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise CausalDossierError(f"{name} must be an integer >= {minimum}")
+
+
+def _sign_of(val: Decimal) -> int:
+    with localcontext(_CTX):
+        if val > _EPS:
+            return 1
+        if val < _NEG_EPS:
+            return -1
+        return 0
 
 
 class CausalGraph(_Record):
@@ -103,7 +128,6 @@ class CausalGraph(_Record):
             adj[src].append(dst)
             indeg[dst] += 1
 
-        # Kahn's topological sort to guarantee acyclicity.
         queue = deque(n for n, d in indeg.items() if d == 0)
         visited = 0
         while queue:
@@ -118,11 +142,13 @@ class CausalGraph(_Record):
         return self
 
     def descendants(self, start: str) -> set[str]:
+        if start not in self.nodes:
+            raise CausalDossierError(f"node {start!r} not in causal graph {self.graph_id!r}")
         children: dict[str, list[str]] = {n: [] for n in self.nodes}
         for src, dst in self.edges:
             children[src].append(dst)
         seen: set[str] = set()
-        stack = list(children.get(start, ()))
+        stack = list(children[start])
         while stack:
             cur = stack.pop()
             if cur not in seen:
@@ -188,7 +214,7 @@ class CausalObservation(_Record):
     """Single unit observation for causal estimation and negative-control refutation."""
 
     obs_id: Ref
-    values: dict[Ref, FiniteDecimal]
+    values: FrozenDecimalMap = Field(min_length=1)
     placebo_treatment: FiniteDecimal | None = None
     pre_treatment_outcome: FiniteDecimal | None = None
 
@@ -207,13 +233,25 @@ class NegativeControlCheck:
     def __post_init__(self) -> None:
         if self.control_name not in {"placebo_treatment", "pre_treatment_outcome"}:
             raise CausalDossierError(f"invalid control_name: {self.control_name!r}")
+        if not isinstance(self.tested, bool):
+            raise CausalDossierError("tested must be bool")
+        if not self.detail.strip():
+            raise CausalDossierError("detail cannot be empty")
         _check_finite(self.tolerance, "tolerance")
         if self.tolerance <= ZERO:
             raise CausalDossierError("tolerance must be positive")
         if self.tested:
-            if self.passed is None or self.estimated_effect is None:
-                raise CausalDossierError("tested negative control requires passed and estimate")
+            if not isinstance(self.passed, bool) or self.estimated_effect is None:
+                raise CausalDossierError(
+                    "tested negative control requires bool passed and estimate"
+                )
             _check_finite(self.estimated_effect, "estimated_effect")
+            with localcontext(_CTX):
+                expected_pass = abs(self.estimated_effect) <= self.tolerance
+            if self.passed is not expected_pass:
+                raise CausalDossierError(
+                    "passed flag contradicts abs(estimated_effect) <= tolerance"
+                )
         elif self.passed is not None or self.estimated_effect is not None:
             raise CausalDossierError("untested negative control cannot carry passed or estimate")
 
@@ -237,16 +275,22 @@ class GraphCausalEstimate:
     def __post_init__(self) -> None:
         if not self.graph_id.strip() or not self.rationale.strip():
             raise CausalDossierError("graph_id and rationale cannot be empty")
-        if isinstance(self.graph_version, bool) or self.graph_version < 1:
-            raise CausalDossierError("graph_version must be an integer >= 1")
+        _check_int(self.graph_version, "graph_version", minimum=1)
         _check_finite(self.naive_estimate, "naive_estimate")
+        if self.adjustment_set_used is not None:
+            object.__setattr__(self, "adjustment_set_used", tuple(self.adjustment_set_used))
+        object.__setattr__(
+            self,
+            "unblocked_backdoor_paths",
+            tuple(tuple(p) for p in self.unblocked_backdoor_paths),
+        )
         if self.identification_status == "identified":
             if (
                 self.adjustment_set_used is None
                 or self.adjusted_estimate is None
                 or self.sensitivity_low is None
                 or self.sensitivity_high is None
-                or self.sign_flips_under_sensitivity is None
+                or not isinstance(self.sign_flips_under_sensitivity, bool)
             ):
                 raise CausalDossierError("identified graph requires adjustment set and estimates")
             if self.unblocked_backdoor_paths:
@@ -254,11 +298,26 @@ class GraphCausalEstimate:
             _check_finite(self.adjusted_estimate, "adjusted_estimate")
             _check_finite(self.sensitivity_low, "sensitivity_low")
             _check_finite(self.sensitivity_high, "sensitivity_high")
-            if self.sensitivity_low > self.sensitivity_high:
-                raise CausalDossierError("sensitivity_low cannot exceed sensitivity_high")
+            if not (self.sensitivity_low <= self.adjusted_estimate <= self.sensitivity_high):
+                raise CausalDossierError(
+                    "must satisfy sensitivity_low <= adjusted_estimate <= sensitivity_high"
+                )
+            expected_flip = _sign_of(self.sensitivity_low) != _sign_of(self.sensitivity_high)
+            if self.sign_flips_under_sensitivity is not expected_flip:
+                raise CausalDossierError(
+                    "sign_flips_under_sensitivity contradicts sensitivity bounds"
+                )
         elif self.identification_status == "unidentified":
-            if self.adjusted_estimate is not None:
-                raise CausalDossierError("unidentified graph cannot publish an adjusted_estimate")
+            if (
+                self.adjustment_set_used is not None
+                or self.adjusted_estimate is not None
+                or self.sensitivity_low is not None
+                or self.sensitivity_high is not None
+                or self.sign_flips_under_sensitivity is not None
+            ):
+                raise CausalDossierError(
+                    "unidentified graph cannot carry adjustment_set_used or causal estimates"
+                )
         else:
             raise CausalDossierError(
                 f"invalid identification_status: {self.identification_status!r}"
@@ -287,21 +346,61 @@ class CausalDossierReport:
             raise CausalDossierError(
                 "dossier_id and residual_identification_uncertainty cannot be empty"
             )
-        if self.registered_at.tzinfo is None or self.evaluated_at.tzinfo is None:
+        if len(self.registration_sha256) != 64 or any(
+            c not in _HEX_CHARS for c in self.registration_sha256
+        ):
+            raise CausalDossierError("registration_sha256 must be a 64-character lowercase hex")
+        if (
+            self.registered_at.tzinfo is None
+            or self.registered_at.utcoffset() is None
+            or self.evaluated_at.tzinfo is None
+            or self.evaluated_at.utcoffset() is None
+        ):
             raise CausalDossierError("registered_at and evaluated_at must be timezone-aware")
         if self.evaluated_at.astimezone(UTC) < self.registered_at.astimezone(UTC):
             raise CausalDossierError("evaluated_at cannot precede registered_at")
-        if isinstance(self.sample_size, bool) or self.sample_size < 3:
-            raise CausalDossierError("sample_size must be an integer >= 3")
-        object.__setattr__(
-            self,
-            "alternative_estimates",
-            MappingProxyType(dict(self.alternative_estimates)),
-        )
+        _check_int(self.sample_size, "sample_size", minimum=3)
+        if not isinstance(self.sign_changes_across_graphs, bool):
+            raise CausalDossierError("sign_changes_across_graphs must be bool")
+        if self.placebo_control.control_name != "placebo_treatment":
+            raise CausalDossierError("placebo_control must have control_name='placebo_treatment'")
+        if self.pre_treatment_control.control_name != "pre_treatment_outcome":
+            raise CausalDossierError(
+                "pre_treatment_control must have control_name='pre_treatment_outcome'"
+            )
+
+        frozen_alts = dict(self.alternative_estimates)
+        for k, est in frozen_alts.items():
+            if not isinstance(est, GraphCausalEstimate):
+                raise CausalDossierError("alternative_estimates values must be GraphCausalEstimate")
+            if k != est.graph_id or k == self.primary_estimate.graph_id:
+                raise CausalDossierError(f"inconsistent alternative_estimates key {k!r}")
+        object.__setattr__(self, "alternative_estimates", MappingProxyType(frozen_alts))
+
         if self.magnitude_spread_across_graphs is not None:
             _check_finite(self.magnitude_spread_across_graphs, "magnitude_spread_across_graphs")
             if self.magnitude_spread_across_graphs < ZERO:
                 raise CausalDossierError("magnitude_spread_across_graphs cannot be negative")
+
+        identified_betas = [
+            e.adjusted_estimate
+            for e in (self.primary_estimate, *frozen_alts.values())
+            if e.adjusted_estimate is not None
+        ]
+        if len(identified_betas) == 0:
+            if self.magnitude_spread_across_graphs is not None or self.sign_changes_across_graphs:
+                raise CausalDossierError(
+                    "zero identified graphs require spread=None and sign_changes=False"
+                )
+        elif len(identified_betas) == 1:
+            if self.magnitude_spread_across_graphs != ZERO or self.sign_changes_across_graphs:
+                raise CausalDossierError(
+                    "one identified graph requires spread=0 and sign_changes=False"
+                )
+        elif self.magnitude_spread_across_graphs is None:
+            raise CausalDossierError(
+                "multiple identified graphs require non-None magnitude_spread_across_graphs"
+            )
 
 
 def _find_backdoor_paths(
@@ -348,12 +447,10 @@ def _path_is_blocked(
         prev_n, mid_n, next_n = path[idx - 1], path[idx], path[idx + 1]
         is_collider = (prev_n, mid_n) in edge_set and (next_n, mid_n) in edge_set
         if is_collider:
-            # Collider blocks the path unless it OR any of its descendants is conditioned on.
             active_set = {mid_n} | graph.descendants(mid_n)
             if not (active_set & conditioning_set):
                 return True
         else:
-            # Chain or fork blocks the path iff mid_n is conditioned on.
             if mid_n in conditioning_set:
                 return True
     return False
@@ -368,10 +465,22 @@ def check_backdoor_identification(
 ) -> tuple[IdentificationStatus, tuple[tuple[str, ...], ...], str]:
     """Check whether ``adjustment_set`` validly identifies the causal effect via backdoor."""
     graph = CausalGraph.model_validate(graph)
-    adj = set(adjustment_set)
-    unobserved = set(graph.unobserved_nodes)
-    descendants = graph.descendants(treatment)
     nodes = set(graph.nodes)
+    unobserved = set(graph.unobserved_nodes)
+
+    if treatment == outcome:
+        return ("unidentified", (), "treatment and outcome must be distinct nodes")
+    if treatment not in nodes:
+        return ("unidentified", (), f"treatment {treatment!r} absent from graph")
+    if outcome not in nodes:
+        return ("unidentified", (), f"outcome {outcome!r} absent from graph")
+    if treatment in unobserved:
+        return ("unidentified", (), f"treatment {treatment!r} is unobserved in graph")
+    if outcome in unobserved:
+        return ("unidentified", (), f"outcome {outcome!r} is unobserved in graph")
+
+    adj = set(adjustment_set)
+    descendants = graph.descendants(treatment)
 
     for var in sorted(adj):
         if var not in nodes:
@@ -405,13 +514,15 @@ def check_backdoor_identification(
 
 
 def _solve_linear_system(a_mat: list[list[Decimal]], b_vec: list[Decimal]) -> list[Decimal]:
-    """Exact high-precision Gaussian elimination with partial pivoting in isolated Decimal."""
+    """Scale-invariant Gaussian elimination with partial pivoting on normalised equations."""
     n = len(b_vec)
     with localcontext(_CTX):
         aug = [[*row, b_vec[i]] for i, row in enumerate(a_mat)]
         for col in range(n):
             pivot_row = max(range(col, n), key=lambda r: abs(aug[r][col]))
-            if abs(aug[pivot_row][col]) < Decimal("1e-22"):
+            # Because input columns are unit L2-normalised, matrix entries have O(1) scale;
+            # a pivot below 1e-18 reliably detects exact/near collinearity across all data scales.
+            if abs(aug[pivot_row][col]) < _REL_PIVOT_TOL:
                 raise CausalDossierError("collinear or zero-variance design matrix in OLS")
             if pivot_row != col:
                 aug[col], aug[pivot_row] = aug[pivot_row], aug[col]
@@ -434,38 +545,43 @@ def _ols_treatment_slope(
     treatment: Sequence[Decimal],
     controls: Sequence[Sequence[Decimal]],
 ) -> Decimal:
-    """Compute exact OLS coefficient on ``treatment`` controlling for intercept + ``controls``."""
+    """Mean-centered, L2-scaled OLS coefficient on ``treatment`` controlling for ``controls``."""
     n = len(y)
-    p = 2 + len(controls)
-    if n <= p:
-        raise CausalDossierError(f"insufficient observations ({n}) for {p} regression parameters")
+    k = 1 + len(controls)
+    if n <= k + 1:
+        raise CausalDossierError(
+            f"insufficient observations ({n}) for {k + 1} regression parameters"
+        )
     with localcontext(_CTX):
-        # Design matrix columns: [1, treatment, control_1, ...]
-        cols: list[Sequence[Decimal]] = [
-            [ONE] * n,
-            treatment,
-            *controls,
-        ]
-        xtx: list[list[Decimal]] = [[ZERO] * p for _ in range(p)]
-        xty: list[Decimal] = [ZERO] * p
-        for i in range(p):
-            ci = cols[i]
-            xty[i] = sum((ci[k] * y[k] for k in range(n)), ZERO)
-            for j in range(i, p):
-                cj = cols[j]
-                val = sum((ci[k] * cj[k] for k in range(n)), ZERO)
+        n_dec = Decimal(n)
+        y_mean = sum(y, ZERO) / n_dec
+        y_c = [v - y_mean for v in y]
+
+        raw_cols: list[Sequence[Decimal]] = [treatment, *controls]
+        normed_cols: list[list[Decimal]] = []
+        norms: list[Decimal] = []
+        for col in raw_cols:
+            mu = sum(col, ZERO) / n_dec
+            centered = [v - mu for v in col]
+            ss = sum((v * v for v in centered), ZERO)
+            if ss == ZERO:
+                raise CausalDossierError("collinear or zero-variance design matrix in OLS")
+            norm = ss.sqrt()
+            norms.append(norm)
+            normed_cols.append([v / norm for v in centered])
+
+        xtx: list[list[Decimal]] = [[ZERO] * k for _ in range(k)]
+        xty: list[Decimal] = [ZERO] * k
+        for i in range(k):
+            ci = normed_cols[i]
+            xty[i] = sum((ci[m] * y_c[m] for m in range(n)), ZERO)
+            for j in range(i, k):
+                cj = normed_cols[j]
+                val = sum((ci[m] * cj[m] for m in range(n)), ZERO)
                 xtx[i][j] = val
                 xtx[j][i] = val
-        beta = _solve_linear_system(xtx, xty)
-        return beta[1]
-
-
-def _sign_of(val: Decimal, eps: Decimal = Decimal("1e-12")) -> int:
-    if val > eps:
-        return 1
-    if val < -eps:
-        return -1
-    return 0
+        beta_scaled = _solve_linear_system(xtx, xty)
+        return beta_scaled[0] / norms[0]
 
 
 def evaluate_causal_dossier(
@@ -490,6 +606,15 @@ def evaluate_causal_dossier(
     val_obs = [CausalObservation.model_validate(o) for o in observations]
     if len({o.obs_id for o in val_obs}) != len(val_obs):
         raise CausalDossierError("duplicate obs_id in observations")
+
+    valid_alt_ids = {g.graph_id for g in registration.alternative_graphs}
+    for gid, seq in alternative_adjustment_sets.items():
+        if gid not in valid_alt_ids:
+            raise CausalDossierError(
+                f"alternative_adjustment_sets references unknown alternative graph {gid!r}"
+            )
+        if len(set(seq)) != len(seq):
+            raise CausalDossierError(f"duplicate variable in alternative_adjustment_sets[{gid!r}]")
 
     def _extract_col(var: str) -> list[Decimal]:
         col: list[Decimal] = []
@@ -555,10 +680,12 @@ def evaluate_causal_dossier(
         )
         alt_estimates[alt_g.graph_id] = _eval_one_graph(alt_g, alt_adj)
 
-    # Negative control 1: placebo treatment (using primary adjustment set if identified).
-    adj_for_controls = (
-        primary_est.adjustment_set_used if primary_est.adjustment_set_used is not None else ()
-    )
+    if primary_est.adjustment_set_used is not None:
+        adj_for_controls = primary_est.adjustment_set_used
+        ctrl_scope_note = f"controls={list(adj_for_controls)}"
+    else:
+        adj_for_controls = ()
+        ctrl_scope_note = "unadjusted (primary graph unidentified)"
     ctrl_cols = [_extract_col(v) for v in adj_for_controls]
 
     if all(o.placebo_treatment is not None for o in val_obs):
@@ -572,9 +699,14 @@ def evaluate_causal_dossier(
             passed=p_ok,
             estimated_effect=p_beta,
             tolerance=registration.placebo_tolerance,
-            detail="placebo effect within null tolerance"
-            if p_ok
-            else f"placebo effect {p_beta} exceeded tolerance {registration.placebo_tolerance}",
+            detail=(
+                f"placebo effect within null tolerance ({ctrl_scope_note})"
+                if p_ok
+                else (
+                    f"placebo effect {p_beta} exceeded tolerance "
+                    f"{registration.placebo_tolerance} ({ctrl_scope_note})"
+                )
+            ),
         )
     else:
         placebo_check = NegativeControlCheck(
@@ -586,7 +718,6 @@ def evaluate_causal_dossier(
             detail="placebo_treatment column not supplied for all observations",
         )
 
-    # Negative control 2: pre-treatment outcome (treatment cannot cause pre-treatment outcome).
     if all(o.pre_treatment_outcome is not None for o in val_obs):
         pre_y = [o.pre_treatment_outcome for o in val_obs if o.pre_treatment_outcome is not None]
         pre_beta = _ols_treatment_slope(pre_y, t_col, ctrl_cols)
@@ -598,11 +729,13 @@ def evaluate_causal_dossier(
             passed=pre_ok,
             estimated_effect=pre_beta,
             tolerance=registration.pre_treatment_tolerance,
-            detail="pre-treatment outcome effect within null tolerance"
-            if pre_ok
-            else (
-                f"pre-treatment effect {pre_beta} exceeded tolerance "
-                f"{registration.pre_treatment_tolerance}"
+            detail=(
+                f"pre-treatment outcome effect within null tolerance ({ctrl_scope_note})"
+                if pre_ok
+                else (
+                    f"pre-treatment effect {pre_beta} exceeded tolerance "
+                    f"{registration.pre_treatment_tolerance} ({ctrl_scope_note})"
+                )
             ),
         )
     else:
@@ -620,14 +753,14 @@ def evaluate_causal_dossier(
         for est in (primary_est, *alt_estimates.values())
         if est.adjusted_estimate is not None
     ]
-    if len(identified_betas) >= 2:
-        signs = {_sign_of(b) for b in identified_betas}
-        sign_changes = len(signs) > 1
-        with localcontext(_CTX):
+    with localcontext(_CTX):
+        if len(identified_betas) >= 2:
+            signs = {_sign_of(b) for b in identified_betas}
+            sign_changes = len(signs) > 1
             spread: Decimal | None = max(identified_betas) - min(identified_betas)
-    else:
-        sign_changes = False
-        spread = ZERO if len(identified_betas) == 1 else None
+        else:
+            sign_changes = False
+            spread = ZERO if len(identified_betas) == 1 else None
 
     residual_note = (
         "Passing backdoor checks and negative-control refutations supports robustness "

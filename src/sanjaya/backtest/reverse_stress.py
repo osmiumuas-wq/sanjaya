@@ -6,11 +6,12 @@ Implements capability 64 (ADR-070):
   business changes that breaches a signed mandate limit.
 - Freezes the distance metric (weighted L2, L1, or L-infinity), factor bounds, scenario
   constraints, assumptions, and tolerance before searching.
-- Recovers the minimum-distance failure boundary via deterministic grid exploration,
-  ray bisection, and coordinate refinement, then verifies the winning point independently.
-- Produces an explicit ``inconclusive`` result on search/evaluator failure or budget
-  exhaustion, reports search coverage, and keeps scenario plausibility strictly separate
-  from event probability and its evidence.
+- Recovers the minimum-distance failure boundary via deterministic endpoint-pinned grid
+  exploration, ray bisection, and coordinate + pairwise pattern descent, then verifies
+  the winning point independently under the same isolated Decimal context and constraints.
+- Produces an explicit ``inconclusive`` result on search/evaluator failure, infeasible
+  constraints, or budget exhaustion, reports exact search coverage, and keeps scenario
+  plausibility strictly separate from event probability and its evidence.
 """
 
 from __future__ import annotations
@@ -59,6 +60,8 @@ PlausibilityTier = Literal[
     "unassessed",
 ]
 
+_VALID_STATUSES: frozenset[str] = frozenset({"breach_found", "no_breach_found", "inconclusive"})
+_VALID_METRICS: frozenset[str] = frozenset({"weighted_l2", "weighted_l1", "weighted_linf"})
 ZERO = Decimal("0")
 ONE = Decimal("1")
 TWO = Decimal("2")
@@ -83,6 +86,11 @@ def _check_finite(value: Decimal, name: str, *, non_negative: bool = False) -> N
         raise ReverseStressError(f"{name} must be a finite Decimal")
     if non_negative and value < ZERO:
         raise ReverseStressError(f"{name} cannot be negative")
+
+
+def _check_int(value: int, name: str, *, minimum: int = 0) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise ReverseStressError(f"{name} must be an integer >= {minimum}")
 
 
 class ShockFactorBound(_Record):
@@ -114,6 +122,7 @@ class SignedLimitRule(_Record):
     signed_mandate_ref: Ref
 
     def is_breached(self, value: Decimal) -> bool:
+        _check_finite(value, "value")
         if self.breach_direction == "above_ceiling":
             return value >= self.threshold
         return value <= self.threshold
@@ -172,11 +181,26 @@ class ReverseStressReport:
     def __post_init__(self) -> None:
         if not self.search_id.strip() or not self.detail.strip():
             raise ReverseStressError("search_id and detail cannot be empty")
-        if isinstance(self.evaluations_used, bool) or self.evaluations_used < 0:
-            raise ReverseStressError("evaluations_used must be a non-negative integer")
+        if self.status not in _VALID_STATUSES:
+            raise ReverseStressError(f"invalid status: {self.status!r}")
+        if self.distance_metric not in _VALID_METRICS:
+            raise ReverseStressError(f"invalid distance_metric: {self.distance_metric!r}")
+        _check_int(self.evaluations_used, "evaluations_used", minimum=0)
         _check_finite(self.search_coverage, "search_coverage", non_negative=True)
         if self.search_coverage > ONE:
             raise ReverseStressError("search_coverage cannot exceed 1")
+        if not isinstance(self.scenario_evidence, ScenarioEvidence):
+            raise ReverseStressError("scenario_evidence must be ScenarioEvidence")
+
+        assumptions_t = tuple(self.assumptions)
+        constraints_t = tuple(self.scenario_constraints)
+        if not assumptions_t or any(not isinstance(a, str) or not a.strip() for a in assumptions_t):
+            raise ReverseStressError("assumptions must be non-empty non-blank strings")
+        if not constraints_t or any(not isinstance(c, str) or not c.strip() for c in constraints_t):
+            raise ReverseStressError("scenario_constraints must be non-empty non-blank strings")
+        object.__setattr__(self, "assumptions", assumptions_t)
+        object.__setattr__(self, "scenario_constraints", constraints_t)
+
         if self.breaching_point is not None:
             frozen_pt = dict(self.breaching_point)
             for k, v in frozen_pt.items():
@@ -187,22 +211,30 @@ class ReverseStressReport:
             for k, v in frozen_m.items():
                 _check_finite(v, f"breaching_metrics[{k!r}]")
             object.__setattr__(self, "breaching_metrics", MappingProxyType(frozen_m))
+
         if self.status == "breach_found":
             if (
                 self.binding_limit_id is None
+                or not self.binding_limit_id.strip()
                 or self.min_distance is None
                 or self.breaching_point is None
+                or len(self.breaching_point) == 0
                 or self.breaching_metrics is None
+                or len(self.breaching_metrics) == 0
             ):
                 raise ReverseStressError(
-                    "breach_found report requires binding_limit_id, min_distance, point, metrics"
+                    "breach_found report requires non-empty limit, min_distance, point, metrics"
                 )
+            _check_int(self.evaluations_used, "evaluations_used", minimum=1)
             _check_finite(self.min_distance, "min_distance", non_negative=True)
         else:
-            if self.binding_limit_id is not None or self.breaching_point is not None:
-                raise ReverseStressError(
-                    f"status={self.status!r} cannot report a breaching_point or binding_limit_id"
-                )
+            if (
+                self.binding_limit_id is not None
+                or self.min_distance is not None
+                or self.breaching_point is not None
+                or self.breaching_metrics is not None
+            ):
+                raise ReverseStressError(f"status={self.status!r} cannot report breach fields")
 
 
 def compute_shock_distance(
@@ -212,7 +244,13 @@ def compute_shock_distance(
 ) -> Decimal:
     """Compute predeclared normalised distance from baseline to ``point``."""
     with localcontext(_CTX):
-        diffs = [abs(point[b.factor_name] - b.baseline) / b.scale for b in bounds]
+        diffs: list[Decimal] = []
+        for b in bounds:
+            if b.factor_name not in point:
+                raise ReverseStressError(f"point missing factor {b.factor_name!r}")
+            val = point[b.factor_name]
+            _check_finite(val, f"point[{b.factor_name!r}]")
+            diffs.append(abs(val - b.baseline) / b.scale)
         if metric == "weighted_l2":
             sq = sum((d * d for d in diffs), ZERO)
             return sq.sqrt() if sq > ZERO else ZERO
@@ -230,18 +268,35 @@ def _clamp_to_bounds(
     return {b.factor_name: max(b.min_value, min(b.max_value, point[b.factor_name])) for b in bounds}
 
 
+def _pinned_axis_grid(bound: ShockFactorBound, n_points: int) -> list[Decimal]:
+    steps = n_points - 1
+    step = (bound.max_value - bound.min_value) / Decimal(steps)
+    vals: list[Decimal] = []
+    for i in range(steps + 1):
+        if i == 0:
+            vals.append(bound.min_value)
+        elif i == steps:
+            vals.append(bound.max_value)
+        else:
+            raw = bound.min_value + step * Decimal(i)
+            vals.append(max(bound.min_value, min(bound.max_value, raw)))
+    return vals
+
+
 def _find_breached_limit(
     metrics: Mapping[str, Decimal],
     limits: Sequence[SignedLimitRule],
 ) -> SignedLimitRule | None:
+    """Validate ALL returned metrics and limit keys before returning the first breached limit."""
+    for key, val in metrics.items():
+        _check_finite(val, f"metrics[{key!r}]")
+    first_breach: SignedLimitRule | None = None
     for lim in limits:
         if lim.metric_name not in metrics:
             raise ReverseStressError(f"evaluator output missing metric {lim.metric_name!r}")
-        val = metrics[lim.metric_name]
-        _check_finite(val, f"metrics[{lim.metric_name!r}]")
-        if lim.is_breached(val):
-            return lim
-    return None
+        if first_breach is None and lim.is_breached(metrics[lim.metric_name]):
+            first_breach = lim
+    return first_breach
 
 
 def run_reverse_stress_search(
@@ -260,27 +315,7 @@ def run_reverse_stress_search(
     evals_used = 0
     eval_failed_reason: str | None = None
 
-    def _safe_eval(
-        pt: Mapping[str, Decimal],
-    ) -> tuple[SignedLimitRule | None, dict[str, Decimal]] | None:
-        nonlocal evals_used, eval_failed_reason
-        if evals_used >= contract.max_evaluations:
-            return None
-        if constraint_fn is not None and not constraint_fn(pt):
-            return None
-        evals_used += 1
-        try:
-            raw = evaluator_fn(pt)
-            metrics = {str(k): v for k, v in raw.items()}
-            breached = _find_breached_limit(metrics, limits)
-        except Exception as exc:
-            eval_failed_reason = f"evaluator failed: {exc}"
-            return None
-        return breached, metrics
-
-    # 1. Check baseline first.
-    base_res = _safe_eval(baseline_pt)
-    if eval_failed_reason is not None:
+    def _inconclusive(coverage: Decimal, detail: str) -> ReverseStressReport:
         return ReverseStressReport(
             search_id=contract.search_id,
             status="inconclusive",
@@ -290,28 +325,31 @@ def run_reverse_stress_search(
             breaching_point=None,
             breaching_metrics=None,
             evaluations_used=evals_used,
-            search_coverage=ZERO,
+            search_coverage=min(ONE, max(ZERO, coverage)),
             assumptions=contract.assumptions,
             scenario_constraints=contract.scenario_constraints,
             scenario_evidence=scenario_evidence,
-            detail=eval_failed_reason,
+            detail=detail,
         )
-    if base_res is not None and base_res[0] is not None:
-        return ReverseStressReport(
-            search_id=contract.search_id,
-            status="breach_found",
-            distance_metric=contract.distance_metric,
-            binding_limit_id=base_res[0].limit_id,
-            min_distance=ZERO,
-            breaching_point=baseline_pt,
-            breaching_metrics=base_res[1],
-            evaluations_used=evals_used,
-            search_coverage=ONE,
-            assumptions=contract.assumptions,
-            scenario_constraints=contract.scenario_constraints,
-            scenario_evidence=scenario_evidence,
-            detail="baseline already breaches signed limit",
-        )
+
+    def _safe_eval(
+        pt: Mapping[str, Decimal],
+    ) -> tuple[SignedLimitRule | None, dict[str, Decimal]] | None:
+        nonlocal evals_used, eval_failed_reason
+        if eval_failed_reason is not None or evals_used >= contract.max_evaluations:
+            return None
+        frozen_pt = MappingProxyType(dict(pt))
+        try:
+            if constraint_fn is not None and not constraint_fn(frozen_pt):
+                return None
+            evals_used += 1
+            raw = evaluator_fn(frozen_pt)
+            metrics = {str(k): v for k, v in raw.items()}
+            breached = _find_breached_limit(metrics, limits)
+        except Exception as exc:
+            eval_failed_reason = f"evaluator failed: {exc}"
+            return None
+        return breached, metrics
 
     best_point: dict[str, Decimal] | None = None
     best_dist: Decimal | None = None
@@ -334,65 +372,80 @@ def run_reverse_stress_search(
             best_metrics = metrics
         return True
 
-    # 2. Coarse exploration: full Cartesian grid if within budget, else deterministic seeded sample.
-    n_factors = len(bounds)
-    total_grid = contract.grid_points_per_factor**n_factors
-    budget_for_coarse = max(1, (contract.max_evaluations * 3) // 4)
-    grid_completed = False
-
     with localcontext(_CTX):
-        if total_grid <= budget_for_coarse:
-            axes: list[list[Decimal]] = []
-            steps = contract.grid_points_per_factor - 1
-            for b in bounds:
-                step = (b.max_value - b.min_value) / Decimal(steps)
-                axes.append([b.min_value + step * Decimal(i) for i in range(steps + 1)])
+        # 1. Check baseline first inside the same isolated Decimal context.
+        base_res = _safe_eval(baseline_pt)
+        if eval_failed_reason is not None:
+            return _inconclusive(ZERO, eval_failed_reason)
+        if base_res is not None and base_res[0] is not None:
+            return ReverseStressReport(
+                search_id=contract.search_id,
+                status="breach_found",
+                distance_metric=contract.distance_metric,
+                binding_limit_id=base_res[0].limit_id,
+                min_distance=ZERO,
+                breaching_point=baseline_pt,
+                breaching_metrics=base_res[1],
+                evaluations_used=evals_used,
+                search_coverage=ONE,
+                assumptions=contract.assumptions,
+                scenario_constraints=contract.scenario_constraints,
+                scenario_evidence=scenario_evidence,
+                detail="baseline already breaches signed limit",
+            )
+
+        # 2. Coarse exploration: full pinned grid if remaining budget fits, else bounded random.
+        n_factors = len(bounds)
+        total_grid = contract.grid_points_per_factor**n_factors
+        # Reserve at least 1 evaluation for Step 4 independent verification.
+        search_cap = max(evals_used, contract.max_evaluations - 1)
+        budget_for_coarse = max(evals_used, (search_cap * 3) // 4)
+        grid_completed = False
+        grid_evals = 0
+
+        if total_grid <= (budget_for_coarse - evals_used):
+            axes = [_pinned_axis_grid(b, contract.grid_points_per_factor) for b in bounds]
             for combo in itertools.product(*axes):
                 if eval_failed_reason is not None or evals_used >= budget_for_coarse:
                     break
                 pt = {b.factor_name: val for b, val in zip(bounds, combo, strict=True)}
                 _consider(pt)
+                grid_evals += 1
             else:
-                grid_completed = True
-            coverage = Decimal(min(evals_used, total_grid)) / Decimal(total_grid)
+                if eval_failed_reason is None:
+                    grid_completed = True
+            coverage = Decimal(grid_evals) / Decimal(total_grid)
         else:
             rng = random.Random(contract.random_seed)  # noqa: S311
-            sampled = 0
-            while evals_used < budget_for_coarse and eval_failed_reason is None:
+            attempts = 0
+            max_attempts = max(50, (budget_for_coarse - evals_used) * 10)
+            while (
+                evals_used < budget_for_coarse
+                and attempts < max_attempts
+                and eval_failed_reason is None
+            ):
+                attempts += 1
                 pt = {
                     b.factor_name: b.min_value
                     + (b.max_value - b.min_value) * Decimal(str(rng.random()))
                     for b in bounds
                 }
+                before = evals_used
                 _consider(pt)
-                sampled += 1
-            coverage = Decimal(sampled) / Decimal(total_grid)
+                if evals_used > before:
+                    grid_evals += 1
+            coverage = Decimal(grid_evals) / Decimal(total_grid)
 
         if eval_failed_reason is not None:
-            return ReverseStressReport(
-                search_id=contract.search_id,
-                status="inconclusive",
-                distance_metric=contract.distance_metric,
-                binding_limit_id=None,
-                min_distance=None,
-                breaching_point=None,
-                breaching_metrics=None,
-                evaluations_used=evals_used,
-                search_coverage=min(ONE, coverage),
-                assumptions=contract.assumptions,
-                scenario_constraints=contract.scenario_constraints,
-                scenario_evidence=scenario_evidence,
-                detail=eval_failed_reason,
-            )
+            return _inconclusive(coverage, eval_failed_reason)
 
-        # 3. Ray bisection + multi-scale coordinate pattern refinement around best breaching point.
+        # 3. Ray bisection + coordinate & pairwise pattern descent around best breaching point.
         if best_point is not None:
-            # Ray bisection from baseline (non-breach) to best_point (breach).
             lo_t = ZERO
             hi_t = ONE
             anchor = dict(best_point)
             for _ in range(32):
-                if evals_used >= contract.max_evaluations or eval_failed_reason is not None:
+                if evals_used >= search_cap or eval_failed_reason is not None:
                     break
                 mid_t = (lo_t + hi_t) / TWO
                 mid_pt = {
@@ -404,20 +457,29 @@ def run_reverse_stress_search(
                 else:
                     lo_t = mid_t
 
-            # Coordinate + pairwise pattern descent to tighten toward exact minimum-distance point.
+            max_norm_span = max((b.max_value - b.min_value) / b.scale for b in bounds)
+            min_step_frac = min(
+                contract.tolerance / (Decimal("10") * max(ONE, max_norm_span)),
+                Decimal("0.0001"),
+            )
             step_frac = Decimal("0.2")
             while (
-                step_frac >= contract.tolerance / Decimal("10")
-                and evals_used < contract.max_evaluations
+                step_frac >= min_step_frac
+                and evals_used < search_cap
                 and eval_failed_reason is None
             ):
                 improved = False
                 if best_point is None:
                     break
                 cur = dict(best_point)
+                # Single-axis moves.
                 for b in bounds:
+                    if evals_used >= search_cap or eval_failed_reason is not None:
+                        break
                     delta = (b.max_value - b.min_value) * step_frac
                     for sign in (Decimal("-1"), Decimal("1")):
+                        if evals_used >= search_cap or eval_failed_reason is not None:
+                            break
                         trial = dict(cur)
                         trial[b.factor_name] = trial[b.factor_name] + sign * delta
                         trial = _clamp_to_bounds(trial, bounds)
@@ -430,73 +492,87 @@ def run_reverse_stress_search(
                         ):
                             improved = True
                             cur = dict(best_point)
+                # Pairwise moves to glide along slanted failure boundaries.
+                if len(bounds) >= 2:
+                    for b1, b2 in itertools.combinations(bounds, 2):
+                        if evals_used >= search_cap or eval_failed_reason is not None:
+                            break
+                        d1 = (b1.max_value - b1.min_value) * step_frac
+                        d2 = (b2.max_value - b2.min_value) * step_frac
+                        for s1, s2 in (
+                            (Decimal("-1"), Decimal("-1")),
+                            (Decimal("-1"), Decimal("1")),
+                            (Decimal("1"), Decimal("-1")),
+                            (Decimal("1"), Decimal("1")),
+                        ):
+                            if evals_used >= search_cap or eval_failed_reason is not None:
+                                break
+                            trial = dict(cur)
+                            trial[b1.factor_name] = trial[b1.factor_name] + s1 * d1
+                            trial[b2.factor_name] = trial[b2.factor_name] + s2 * d2
+                            trial = _clamp_to_bounds(trial, bounds)
+                            prev_d = best_dist
+                            if (
+                                _consider(trial)
+                                and prev_d is not None
+                                and best_dist is not None
+                                and best_dist < prev_d
+                            ):
+                                improved = True
+                                cur = dict(best_point)
                 if not improved:
                     step_frac /= TWO
 
-    if eval_failed_reason is not None:
-        return ReverseStressReport(
-            search_id=contract.search_id,
-            status="inconclusive",
-            distance_metric=contract.distance_metric,
-            binding_limit_id=None,
-            min_distance=None,
-            breaching_point=None,
-            breaching_metrics=None,
-            evaluations_used=evals_used,
-            search_coverage=min(ONE, coverage),
-            assumptions=contract.assumptions,
-            scenario_constraints=contract.scenario_constraints,
-            scenario_evidence=scenario_evidence,
-            detail=eval_failed_reason,
-        )
+        if eval_failed_reason is not None:
+            return _inconclusive(coverage, eval_failed_reason)
 
-    if best_point is None or best_limit is None or best_dist is None or best_metrics is None:
-        final_status: SearchStatus = "no_breach_found" if grid_completed else "inconclusive"
-        return ReverseStressReport(
-            search_id=contract.search_id,
-            status=final_status,
-            distance_metric=contract.distance_metric,
-            binding_limit_id=None,
-            min_distance=None,
-            breaching_point=None,
-            breaching_metrics=None,
-            evaluations_used=evals_used,
-            search_coverage=min(ONE, coverage),
-            assumptions=contract.assumptions,
-            scenario_constraints=contract.scenario_constraints,
-            scenario_evidence=scenario_evidence,
-            detail=(
-                "complete bounded grid found no limit breach"
-                if grid_completed
-                else "search budget exhausted without finding a breach (inconclusive)"
-            ),
-        )
+        if best_point is None or best_limit is None or best_dist is None or best_metrics is None:
+            if grid_completed:
+                return ReverseStressReport(
+                    search_id=contract.search_id,
+                    status="no_breach_found",
+                    distance_metric=contract.distance_metric,
+                    binding_limit_id=None,
+                    min_distance=None,
+                    breaching_point=None,
+                    breaching_metrics=None,
+                    evaluations_used=evals_used,
+                    search_coverage=min(ONE, coverage),
+                    assumptions=contract.assumptions,
+                    scenario_constraints=contract.scenario_constraints,
+                    scenario_evidence=scenario_evidence,
+                    detail="complete bounded grid found no limit breach",
+                )
+            return _inconclusive(
+                coverage,
+                "search budget or constraint attempts exhausted without finding a breach",
+            )
 
-    # 4. Independent verification of the winning point against bounds, constraints, and limits.
-    for b in bounds:
-        val = best_point[b.factor_name]
-        if not (b.min_value <= val <= b.max_value):
-            raise ReverseStressError("verified breaching point escaped declared bounds")
-    verify_metrics = {str(k): v for k, v in evaluator_fn(best_point).items()}
-    verified_limit = _find_breached_limit(verify_metrics, limits)
-    if verified_limit is None:
-        return ReverseStressReport(
-            search_id=contract.search_id,
-            status="inconclusive",
-            distance_metric=contract.distance_metric,
-            binding_limit_id=None,
-            min_distance=None,
-            breaching_point=None,
-            breaching_metrics=None,
-            evaluations_used=evals_used,
-            search_coverage=min(ONE, coverage),
-            assumptions=contract.assumptions,
-            scenario_constraints=contract.scenario_constraints,
-            scenario_evidence=scenario_evidence,
-            detail="independent verification failed to reproduce limit breach",
-        )
+        # 4. Independent verification of bounds, scenario constraints, evaluator, and limits.
+        for b in bounds:
+            val = best_point[b.factor_name]
+            if not (b.min_value <= val <= b.max_value):
+                return _inconclusive(coverage, "verified breaching point escaped declared bounds")
 
-    verified_dist = compute_shock_distance(best_point, bounds, contract.distance_metric)
+        frozen_best = MappingProxyType(dict(best_point))
+        try:
+            if constraint_fn is not None and not constraint_fn(frozen_best):
+                return _inconclusive(
+                    coverage, "independent verification rejected scenario constraint"
+                )
+            evals_used += 1
+            verify_metrics = {str(k): v for k, v in evaluator_fn(frozen_best).items()}
+            verified_limit = _find_breached_limit(verify_metrics, limits)
+        except Exception as exc:
+            return _inconclusive(coverage, f"independent verification failed: {exc}")
+
+        if verified_limit is None:
+            return _inconclusive(
+                coverage, "independent verification failed to reproduce limit breach"
+            )
+
+        verified_dist = compute_shock_distance(best_point, bounds, contract.distance_metric)
+
     return ReverseStressReport(
         search_id=contract.search_id,
         status="breach_found",

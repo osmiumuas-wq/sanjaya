@@ -126,3 +126,88 @@ def test_f64_evaluator_failure_produces_inconclusive_result() -> None:
     assert rep.binding_limit_id is None
     assert rep.breaching_point is None
     assert "solver diverged" in rep.detail
+
+    # Infeasible constraint_fn under random sampling terminates cleanly as inconclusive (no hang).
+    big_contract = ReverseStressContract(
+        search_id="rev-stress-infeasible-constraint",
+        distance_metric="weighted_l2",
+        factor_bounds=(
+            ShockFactorBound(
+                factor_name="f1",
+                category="demand",
+                baseline=Decimal("0"),
+                min_value=Decimal("0"),
+                max_value=Decimal("0.3"),
+            ),
+            ShockFactorBound(
+                factor_name="f2",
+                category="margin",
+                baseline=Decimal("0"),
+                min_value=Decimal("0"),
+                max_value=Decimal("0.3"),
+            ),
+        ),
+        limits=(
+            SignedLimitRule(
+                limit_id="lim-1",
+                metric_name="loss",
+                breach_direction="above_ceiling",
+                threshold=Decimal("0.2"),
+                signed_mandate_ref="mandate-v1",
+            ),
+        ),
+        scenario_constraints=("unsatisfiable constraint",),
+        assumptions=("Test bounded termination",),
+        grid_points_per_factor=19,
+        max_evaluations=50,
+    )
+    inf_rep = run_reverse_stress_search(
+        big_contract,
+        lambda pt: {"loss": pt["f1"] + pt["f2"]},
+        scenario_evidence=evidence,
+        constraint_fn=lambda _pt: False,
+    )
+    assert inf_rep.status == "inconclusive"
+
+    # Slanted boundary x + 2*y >= 1 converges accurately to 1/sqrt(5) ~= 0.44721 via pairwise moves.
+    slanted = ReverseStressContract(
+        search_id="rev-stress-slanted",
+        distance_metric="weighted_l2",
+        factor_bounds=(
+            ShockFactorBound(
+                factor_name="x",
+                category="demand",
+                baseline=Decimal("0"),
+                min_value=Decimal("0"),
+                max_value=Decimal("1"),
+            ),
+            ShockFactorBound(
+                factor_name="y",
+                category="margin",
+                baseline=Decimal("0"),
+                min_value=Decimal("0"),
+                max_value=Decimal("1"),
+            ),
+        ),
+        limits=(
+            SignedLimitRule(
+                limit_id="slanted-lim",
+                metric_name="loss",
+                breach_direction="above_ceiling",
+                threshold=Decimal("1"),
+                signed_mandate_ref="mandate-v1",
+            ),
+        ),
+        scenario_constraints=("x, y in [0, 1]",),
+        assumptions=("Linear slanted boundary",),
+        tolerance=Decimal("0.002"),
+        grid_points_per_factor=19,
+    )
+    slanted_rep = run_reverse_stress_search(
+        slanted,
+        lambda pt: {"loss": pt["x"] + Decimal("2") * pt["y"]},
+        scenario_evidence=evidence,
+    )
+    assert slanted_rep.status == "breach_found"
+    assert slanted_rep.min_distance is not None
+    assert abs(slanted_rep.min_distance - Decimal("0.447213595")) <= Decimal("0.002")

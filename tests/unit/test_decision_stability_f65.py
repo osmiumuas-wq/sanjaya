@@ -9,6 +9,8 @@ import pytest
 
 from sanjaya.execution.decision_stability import (
     DecisionStabilityContract,
+    DecisionStabilityError,
+    DecisionStabilityReport,
     SolverDecisionResult,
     UncertaintyAxis,
     evaluate_decision_stability,
@@ -130,3 +132,72 @@ def test_f65_surfaces_solver_infeasibility_and_independent_constraint_rejection(
     assert inf_rep.solver_failure_counts["infeasible"] > 0
     assert inf_rep.is_stable is False
     assert inf_rep.final_governed_decision == "defer"
+
+    # Diagonal multi-factor switch missed by 1D axis sweeps is caught in Step 3 and triggers defer.
+    diag_contract = DecisionStabilityContract(
+        analysis_id="stab-diag",
+        mandate_ref="mandate-v1",
+        axes=(
+            UncertaintyAxis(
+                input_name="x",
+                category="valuation_input",
+                baseline=Decimal("0"),
+                min_value=Decimal("-1"),
+                max_value=Decimal("1"),
+            ),
+            UncertaintyAxis(
+                input_name="y",
+                category="cost",
+                baseline=Decimal("0"),
+                min_value=Decimal("-1"),
+                max_value=Decimal("1"),
+            ),
+        ),
+        min_boundary_distance=Decimal("0.5"),
+        min_stability_fraction=Decimal("0.85"),
+        grid_points_per_axis=11,
+    )
+
+    def _diagonal_wedge(pt: Mapping[str, Decimal]) -> SolverDecisionResult:
+        if (
+            pt["x"] > Decimal("0")
+            and pt["y"] > Decimal("0")
+            and pt["x"] + pt["y"] <= Decimal("0.6")
+        ):
+            return SolverDecisionResult(solver_status="optimal", decision="paper_exit")
+        return SolverDecisionResult(solver_status="optimal", decision="paper_buy")
+
+    diag_rep = evaluate_decision_stability(diag_contract, _diagonal_wedge, _always_valid)
+    assert diag_rep.nearest_boundary_distance is not None
+    assert diag_rep.nearest_boundary_distance < Decimal("0.5")
+    assert diag_rep.is_stable is False
+    assert diag_rep.final_governed_decision == "defer"
+
+    # Exhausted evaluation budget cannot certify is_stable=True.
+    tiny_budget = diag_contract.model_copy(update={"max_evaluations": 10})
+    budget_rep = evaluate_decision_stability(tiny_budget, _diagonal_wedge, _always_valid)
+    assert budget_rep.is_stable is False
+    assert budget_rep.final_governed_decision == "defer"
+
+    # Non-paper decisions are strictly refused at construction.
+    with pytest.raises(DecisionStabilityError, match="final_governed_decision"):
+        DecisionStabilityReport(
+            analysis_id="bad",
+            mandate_ref="m",
+            baseline_solver_status="optimal",
+            baseline_decision="paper_buy",
+            baseline_constraint_verified=True,
+            final_governed_decision="execute_real_order",  # type: ignore[arg-type]
+            is_stable=True,
+            deferred_due_to_instability=False,
+            missed_baseline_opportunity=False,
+            evaluations_used=1,
+            accepted_evaluations=1,
+            constraint_violation_count=0,
+            solver_failure_counts={"infeasible": 0, "timeout": 0, "inaccurate": 0},
+            decision_regions={"paper_buy": 1},
+            stability_fraction=Decimal("1"),
+            nearest_boundary_distance=None,
+            switches=(),
+            detail="invalid",
+        )

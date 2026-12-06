@@ -14,6 +14,7 @@ from sanjaya.research.causal_dossiers import (
     CausalDossierError,
     CausalGraph,
     CausalObservation,
+    check_backdoor_identification,
     evaluate_causal_dossier,
 )
 
@@ -169,3 +170,54 @@ def test_f62_rejects_cycles_post_hoc_evaluation_and_post_treatment_conditioning(
     med_rep = evaluate_causal_dossier(reg, obs, evaluated_at=T0 + timedelta(seconds=1))
     assert med_rep.primary_estimate.identification_status == "unidentified"
     assert "descendant" in med_rep.primary_estimate.rationale
+
+    # Missing treatment/outcome cannot silently return "identified".
+    status, _, _ = check_backdoor_identification(
+        mediator_dag, treatment="UNKNOWN", outcome="Y", adjustment_set=()
+    )
+    assert status == "unidentified"
+
+    # Frozen CausalObservation.values cannot be mutated in place.
+    with pytest.raises(TypeError):
+        obs[0].values["T"] = Decimal("999")  # type: ignore[index]
+
+    # Mean-centered L2-scaled OLS stays exact on shifted large-scale values (1e14 + i).
+    simple_dag = CausalGraph(
+        graph_id="dag-simple",
+        version=1,
+        description="T -> Y",
+        nodes=("T", "Y"),
+        edges=(("T", "Y"),),
+    )
+    reg_shift = CausalAnalysisRegistration(
+        dossier_id="dossier-shift",
+        version=1,
+        registered_at=T0,
+        treatment="T",
+        outcome="Y",
+        estimand_description="Exact slope under large offset",
+        primary_graph=simple_dag,
+        confounder_assumptions=("No unobserved confounders",),
+        treatment_timing_rule="T precedes Y",
+    )
+    shifted_obs = tuple(
+        CausalObservation(
+            obs_id=f"s-{i}",
+            values={"T": Decimal("100000000000000") + Decimal(i), "Y": Decimal(2 * i)},
+        )
+        for i in range(1, 6)
+    )
+    shift_rep = evaluate_causal_dossier(
+        reg_shift, shifted_obs, evaluated_at=T0 + timedelta(seconds=1)
+    )
+    assert shift_rep.primary_estimate.adjusted_estimate is not None
+    assert abs(shift_rep.primary_estimate.adjusted_estimate - Decimal("2")) < Decimal("1e-20")
+
+    # Unknown alternative graph key in alternative_adjustment_sets raises CausalDossierError.
+    with pytest.raises(CausalDossierError, match="unknown alternative graph"):
+        evaluate_causal_dossier(
+            reg_shift,
+            shifted_obs,
+            evaluated_at=T0 + timedelta(seconds=1),
+            alternative_adjustment_sets={"NON_EXISTENT": ()},
+        )

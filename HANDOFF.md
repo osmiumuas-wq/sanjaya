@@ -1,13 +1,20 @@
 # HANDOFF: where the work stands
 
-Working now: antigravity (6 December 2026, 11:27 IST)
-Last updated: 6 December 2026, by antigravity (M89/M90/M92/M93 + F60/F61 offline cores and full audit hardening pass)
+Working now: nobody
+Last updated: 6 December 2026, by antigravity (Wave B F62–F65 offline cores and full audit hardening pass; 572 tests passing)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- Wave B (`F62`–`F65`) world-class audit hardening pass: resolved every verified Critical/High/Medium finding from parallel read-only `silent-failure-hunter` and `type-design-analyzer` audits across all four new modules:
+  - `causal_dossiers.py` (F62): froze `CausalObservation.values` via Pydantic `MappingProxyType` validator/serializer; validated `treatment`/`outcome` existence and observability in `check_backdoor_identification` and `CausalGraph.descendants`; upgraded OLS to mean-centered, L2-scaled normal equations with scale-invariant rank tolerance (27-digit accuracy on shifted `1e14 + i` series); validated `alternative_adjustment_sets` keys and uniqueness; disclosed adjustment status explicitly in `NegativeControlCheck.detail`; isolated `_sign_of` in `localcontext`; and hardened all report `__post_init__` invariants.
+  - `uncertainty_decomposition.py` (F63): froze `JointInputDraw.inputs` and passed read-only `MappingProxyType` views to `model_fn`; replaced first-order OAT quadrature for `independent_std` with exact/seeded independent-marginal product propagation (eliminating false correlation attribution on nonlinear interactions like `x * y`); and hardened all report/slice `__post_init__` invariants.
+  - `reverse_stress.py` (F64): bounded random-sampling attempts against `constraint_fn` rejections (eliminating infinite loops on unsatisfiable constraints); pinned exact grid endpoints (preventing Decimal rounding from escaping `max_value`); wrapped Steps 1–4 in one isolated `localcontext`; verified `constraint_fn` + caught evaluator failures in Step 4 verification and counted its evaluation; fixed off-by-one grid budget/coverage; validated all metrics before returning first breach; added pairwise pattern descent for slanted failure boundaries (`x + 2y >= 1`); and hardened `ReverseStressReport.__post_init__`.
+  - `decision_stability.py` (F65): separated unbiased joint-sweep `decision_regions`/`stability_fraction` from 1D bisection probes; tracked multi-factor/diagonal switches discovered in Step 3 via ray bisection; blocked budget exhaustion from certifying `is_stable=True`; pinned exact grid endpoints; wrapped Steps 1–3 and detail formatting in one `localcontext`; rejected `proposed_weight` on non-optimal solver outputs; and enforced strict paper-only `PaperDecision` literals and exact evaluation-accounting sums in `DecisionStabilityReport.__post_init__`.
+  - Full repository verification: **572 passed** (`pytest`), `ruff format --check .` (282 files), `ruff check .`, `pyright` (0 errors), `scripts/check_dependencies.py`, and `git diff --check` clean.
 
 - F65 offline decision stability analysis (Chapter 31.3, capability 65): added `src/sanjaya/execution/decision_stability.py` (`UncertaintyAxis`, `SolverDecisionResult`, `DecisionStabilityContract`, `DecisionSwitchRecord`, `DecisionStabilityReport`, `evaluate_decision_stability`) and `tests/unit/test_decision_stability_f65.py` (`2` tests). Maps permitted paper decisions across predeclared uncertainty sets, bisects exact switch boundary distances attributed to the responsible input, transitions unstable decisions into a deterministic mandate-governed `defer` state while tracking missed baseline opportunities, surfaces `infeasible`/`timeout`/`inaccurate` solver statuses explicitly, and runs independent constraint verification on every accepted solution.
 
@@ -197,14 +204,14 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
-No code task is half-written. All six Chapter 35 evaluation contracts (`Q01`–`Q06`), all eight Chapter 33 issuer-economics & validation cores (`M86`–`M93`), and the first five Frontier delivery cores (`F68`, `F58`, `F59`, `F60`, `F61`) plus `L01`–`L05` and Phase 1 v0 offline skeletons (`T1.1`–`T1.5`) have committed, audit-hardened offline implementations and unit tests (`564` tests passing on Windows / Python 3.12.14). Real datasets, external custody/DB wiring, E2/E12 integration, and admission remain open awaiting O1/O2/O3/O5.
+No code task is half-written. All six Chapter 35 evaluation contracts (`Q01`–`Q06`), all eight Chapter 33 issuer-economics & validation cores (`M86`–`M93`), nine of sixteen Frontier delivery cores (`F68`, `F58`–`F65`), five of eighteen Literature checks (`L01`–`L05`), and all Phase 1 v0 offline skeletons (`T1.1`–`T1.5`) have committed, audit-hardened offline implementations and unit tests (`572` tests passing on Windows / Python 3.12.14). Real datasets, external custody/DB wiring, E2/E12 integration, and admission remain open awaiting O1/O2/O3/O5.
 
 ## Next step
 
-The Upstox token remains absent (`UPSTOX_ANALYTICS_TOKEN` not configured in local `.env`). Continue the offline Frontier & Literature queue in exact `TASKS.md` order:
-1. `F62` Causal assumption dossiers (Chapter 31.3, capability 62): versioned causal graph, estimand, identification status, alternative plausible graphs, synthetic common-cause / placebo-treatment / pre-treatment-outcome negative controls, and sensitivity bounds.
-2. `F63` Uncertainty decomposition (Chapter 31.3, capability 63) and `F64` Reverse stress search (Chapter 31.3, capability 64).
-3. `L06`–`L10` Owner economics and valuation contracts (Chapter 34.2).
+The Upstox token remains absent (`UPSTOX_ANALYTICS_TOKEN` not configured in local `.env`). Continue the remaining **32 offline contract cores** in `TASKS.md` order:
+1. Remaining Frontier queue (`7` items): `F66` (Disagreement attribution — completes Wave B), then Wave C (`F67`, `F70`, `F71`, `F72`, `F73`) and Wave D (`F69`).
+2. Remaining Literature checks (`13` items): `L06`–`L18`.
+3. Autonomous operation queue (`12` items): `A74`–`A85`.
 
 When the owner configures `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clears O1 with NSE Data & Analytics / LSEG / TrueData API), run the sample command in `docs/vendor-eod-adapters.md` for one verified NSE or BSE listing and a completed date range, reopen the receipt, and verify adjustment conventions before moving to live T0.10/T0.13/T0.14 gates.
 
