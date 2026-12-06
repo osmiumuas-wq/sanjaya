@@ -1,13 +1,23 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 6 December 2026, by antigravity (implemented Phase 2–4 deterministic engines across `tape`, `features`, `kg`, `models`, `agents`, and `workflow` behind code-evaluated gates; 681 tests passing)
+Last updated: 6 December 2026, by antigravity (completed final package completion & integration wave across `odds`, `docs`, `adapters`, `api`, and `orchestration` — 28/28 packages implemented; 694 tests passing)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- Phase 4 Dagster `doctor_diagnostics_job` orchestration (`f5fe09f`): added `publish_doctor_snapshot` and `doctor_diagnostics_job` alongside `foundation_smoke` in `src/sanjaya/orchestration/definitions.py` and added `tests/unit/test_orchestration_jobs.py` (`2` Dagster orchestration tests total), storing canonical `DoctorReport` JSON snapshots in content-addressed `ObjectStore`.
+
+- Phase 4 framework-agnostic read-only API boundary (`07a11ef`): added `src/sanjaya/api/read_only_service.py` (`APIRequest`, `APIResponse`, `ReadOnlyAPIService`) and `tests/unit/test_api_read_only_service.py` (`3` tests), permitting strictly `GET` requests across `/routes`, `/health`, `/features`, and `/kg/group`, reusing `mcp/registry.py`'s normalised token firewall to block order/broker-auth/advisory paths (`403`/`405`), and returning explicit `400`/`404`/`503` responses with zero external web-framework dependency.
+
+- Phase 3 sandboxed upstream point-in-time adapter (`bbe6f42`): added `src/sanjaya/adapters/pit_bridge.py` (`AdapterRequest`, `UpstreamDataPack`, `build_upstream_pit_pack`) and `tests/unit/test_adapters_pit_bridge.py` (`3` tests), exporting causally bounded `PointInTimeFeatureStore`, `IndiaEconomicKG`, and `ValueCard` packs to upstream challengers with optional deterministic `ANON_<hash>` ticker/neighbour masking and future-`ValueCard` look-ahead rejection.
+
+- Phase 2 Engine E6 citation-anchored chunker & fact grounding (`3683e4e`): added `src/sanjaya/docs/citations.py` (`DocumentRecord`, `CitationChunk`, `FiledFactRecord`, `create_document_record`, `chunk_document`, `verify_citation_span`, `bind_fact_to_citation`) and `tests/unit/test_docs_citations.py` (`3` tests), enforcing `known_at >= published_at`, SHA-256 slice verification, and verbatim excerpt grounding with pure stdlib + `pydantic`.
+
+- Phase 3 Engine E11 OddsCard composer & division gates (`3ad6202`): added `src/sanjaya/odds/odds_card.py` (`AnalogEstimate`, `SimulationEstimate`, `ModelEstimate`, `TrackRecordEstimate`, `OddsCardInput`, `OddsCard`, `build_odds_card`) and `tests/unit/test_odds_card.py` (`3` tests), combining precision-weighted CAGR bounds with track-record reliability scaling, disagreement interval widening, `<30` effective-analog checks, and Plan 1303–1310 division/conviction/margin-of-safety eligibility gates (`is_investment_advice=False`).
 
 - Phase 4 deterministic workflow runner & `nightly-allocation` pipeline (`a82d282`): added `src/sanjaya/workflow/runner.py` (`WorkflowStepSpec`, `WorkflowStepResult`, `WorkflowRunReport`, `NightlyAllocationOutcome`, `WorkflowRunner`, `run_nightly_allocation_pipeline`) and `tests/unit/test_workflow_runner.py` (`3` tests), evaluating every Python gate against typed artefacts (never self-declared skill flags), merging tape circuit/band/volume limits into `TwoKeyRiskKernel`, and hashing every step into `AuditLog`.
 
@@ -294,7 +304,7 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
-No code task is half-written. **Every offline contract queue in `TASKS.md` and the Phase 2–4 deterministic runtime engines (`risk`, `decision`, `standing`, `portfolio`, `tax`, `value`, `tape`, `features`, `kg`, `models`, `agents`, `workflow`, and `doctor` verification) now have committed, tested implementations (`681` tests passing on Windows / Python 3.12.14):**
+No code task is half-written. **Every offline contract queue in `TASKS.md` and every core package across `src/sanjaya/` (`28/28` packages) now have committed, tested implementations (`694` tests passing on Windows / Python 3.12.14):**
 - Chapter 35 Evaluation contracts (`Q01`–`Q06`): `6/6` complete.
 - Chapter 33 Issuer economics & validation (`M86`–`M93`): `8/8` complete.
 - Chapter 31 Frontier delivery (`F58`–`F73`): `16/16` complete.
@@ -306,7 +316,7 @@ Real market/filing datasets, external Postgres/object-store custody wiring, E2/E
 
 ## Next step
 
-All **offline contract cores** (`Q01`–`Q06`, `M86`–`M93`, `F58`–`F73`, `L01`–`L18`, `A74`–`A85`, `T1.1`–`T1.5`) and the **Phase 2–4 deterministic runtime engines** (`risk`, `decision`, `standing`, `portfolio`, `tax`, `value`, `tape`, `features`, `kg`, `models`, `agents`, `workflow`, and `doctor` verification) are complete and committed. Next work moves to external API/DB wiring (`adapters`, `api`, `docs` parsers) and live-data runtime acceptance once owner prerequisites unblock:
+All **offline contract cores** (`Q01`–`Q06`, `M86`–`M93`, `F58`–`F73`, `L01`–`L18`, `A74`–`A85`, `T1.1`–`T1.5`) and all **28/28 deterministic package modules** across `src/sanjaya/` are complete and committed (`694` tests passing). Next work moves to external vendor/broker adapters, PostgreSQL/HTTP runtime hosting, unadmitted dependency disposition, and live acceptance once owner prerequisites unblock:
 1. Configure `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clear O1 with NSE Data & Analytics / LSEG / TrueData API), run the sample fetch in `docs/vendor-eod-adapters.md`, reopen the receipt, and verify adjustment conventions before T0.10/T0.13/T0.14 live gates.
 2. Wire the Phase 3–4 deterministic cores into Dagster / PostgreSQL persistence (`T1.1`–`T1.5`, E2/E12, A84 30-day live A0/A1 campaign), re-run `scripts/check_formal.py` when TLC/Docker is up, and push to the configured remote repository (`O5`).
 
