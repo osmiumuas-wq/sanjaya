@@ -75,6 +75,7 @@ Later phases: add the next phase's tasks from plan Chapter 21 when this list is 
 Schedule these tasks after their Chapter 32.7 prerequisites and before unattended A0/A1 admission. Early synthetic contracts may precede base-system delivery. Required base work from the frontier queue takes precedence over a blocked integration. Keep one active task and the global three-invention work-in-progress limit. O1–O3, configured delegation and budgets are required for external operation.
 
 - [ ] A74 Autonomous obligation planner (Chapter 32, capability 74).
+  - Offline obligation planner added 6 December 2026: `src/sanjaya/autopilot/obligation_planner.py` (`CalendarSessionRule`, `SourceTriggerEvent`, `PlannedObligation`, `AutonomousObligationPlanner`, `compute_business_run_key`) with `2` tests (`tests/unit/test_obligation_planner_a74.py`) deriving stable retry-preserving `business_run_key` SHA-256 identities, deduplicating repeated source events, skipping weekends and holidays, extending changed filing deadlines, superseding older input generations cleanly, and reconciling 3 missed scheduler ticks into explicit escalations. Postgres/Dagster runtime wiring remains open per O1/O2.
 - [ ] A75 Durable workflow supervisor (Chapter 32, capability 75).
 - [ ] A76 Scoped authority leases (Chapter 32, capability 76).
 - [ ] A77 Continuous prerequisite assessment (Chapter 32, capability 77).
