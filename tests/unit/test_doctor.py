@@ -312,3 +312,152 @@ def test_doctor_fails_empty_bars_deep_json_and_sanitizes_terminal_output(tmp_pat
     rendered = render_text(injected)
     assert "\x1b" not in rendered
     assert "\npass        risk-limits" not in rendered
+
+
+def test_doctor_verifies_risk_state_and_standing_book(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    risk_good = tmp_path / "risk_good.json"
+    risk_good.write_text(
+        json.dumps(
+            {
+                "config": {
+                    "mode": "A1_paper",
+                    "cap_value_inr": "100000",
+                    "max_standing_value_inr": "50000",
+                },
+                "state": {
+                    "as_of": "2026-12-04T10:00:00Z",
+                    "mode": "A1_paper",
+                    "cash_inr": "200000",
+                    "positions_inr": {"TCS": "50000"},
+                    "session_active": True,
+                    "killed": False,
+                    "decisions": {},
+                    "standing_active": {},
+                    "standing_values_inr": {},
+                    "frozen_symbols": {},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    standing_good = tmp_path / "standing_good.json"
+    standing_good.write_text(
+        json.dumps(
+            {
+                "as_of": "2026-12-04T10:00:00Z",
+                "mode": "A1_paper",
+                "max_standing_value_inr": "50000",
+                "cap_value_inr": "100000",
+                "positions_inr": {"TCS": "50000"},
+                "entries": [
+                    {
+                        "symbol": "INFY",
+                        "value_inr": "25000",
+                        "buy_below_price_inr": "1400.00",
+                        "placed_at": "2026-12-04T09:30:00Z",
+                        "active": True,
+                        "frozen_awaiting_review": False,
+                    }
+                ],
+                "killed": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    code = main(
+        [
+            "--risk-state",
+            str(risk_good),
+            "--standing-book",
+            str(standing_good),
+            "--as-of",
+            "2026-12-04",
+            "--json",
+        ]
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 1  # Other checks stay unavailable when omitted.
+    by_id = {item["id"]: item for item in payload["checks"]}
+    assert by_id["risk-limits"]["status"] == "pass"
+    assert "all TLA+ invariants passed" in by_id["risk-limits"]["detail"]
+    assert by_id["standing-orders"]["status"] == "pass"
+    assert "active=1" in by_id["standing-orders"]["detail"]
+
+    # TLA+ NoLeverage violation fails risk-limits; standing cap violation fails standing-orders.
+    risk_bad = tmp_path / "risk_bad.json"
+    risk_bad.write_text(
+        json.dumps(
+            {
+                "config": {
+                    "mode": "A1_paper",
+                    "cap_value_inr": "100000",
+                    "max_standing_value_inr": "50000",
+                },
+                "state": {
+                    "as_of": "2026-12-04T10:00:00Z",
+                    "mode": "A1_paper",
+                    "cash_inr": "-1",
+                    "positions_inr": {"TCS": "120000"},
+                    "session_active": True,
+                    "killed": False,
+                    "decisions": {},
+                    "standing_active": {},
+                    "standing_values_inr": {},
+                    "frozen_symbols": {},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    standing_bad = tmp_path / "standing_bad.json"
+    standing_bad.write_text(
+        json.dumps(
+            {
+                "as_of": "2026-12-04T10:00:00Z",
+                "mode": "A1_paper",
+                "max_standing_value_inr": "50000",
+                "cap_value_inr": "100000",
+                "positions_inr": {"TCS": "50000"},
+                "entries": [
+                    {
+                        "symbol": "INFY",
+                        "value_inr": "60000",
+                        "buy_below_price_inr": "1400.00",
+                        "placed_at": "2026-12-04T09:30:00Z",
+                        "active": True,
+                        "frozen_awaiting_review": False,
+                    }
+                ],
+                "killed": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    failed = run_doctor(
+        root=Path.cwd(),
+        as_of=date(2026, 12, 4),
+        risk_state_path=risk_bad,
+        standing_book_path=standing_bad,
+    )
+    assert failed.status == "failed"
+    failed_by_id = {c.id: c for c in failed.checks}
+    assert failed_by_id["risk-limits"].status == "fail"
+    assert any("NoLeverage" in item for item in failed_by_id["risk-limits"].findings)
+    assert failed_by_id["standing-orders"].status == "fail"
+    assert any("StandingCap:INFY" in item for item in failed_by_id["standing-orders"].findings)
+
+    # Cutoff mismatch fails closed rather than silently accepting stale snapshots.
+    stale = run_doctor(
+        root=Path.cwd(),
+        as_of=date(2026, 12, 5),
+        risk_state_path=risk_good,
+        standing_book_path=standing_good,
+    )
+    stale_by_id = {c.id: c for c in stale.checks}
+    assert stale_by_id["risk-limits"].status == "fail"
+    assert "does not match doctor cutoff" in stale_by_id["risk-limits"].detail
+    assert stale_by_id["standing-orders"].status == "fail"
+    assert "does not match doctor cutoff" in stale_by_id["standing-orders"].detail

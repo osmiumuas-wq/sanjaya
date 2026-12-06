@@ -20,12 +20,14 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 from sanjaya.core.settings import SettingsError, load_settings
 from sanjaya.execution.market_structure import load_market_structure
-from sanjaya.ingest.exchange.eod import loads_strict_json
+from sanjaya.ingest.exchange.eod import IST, loads_strict_json
 from sanjaya.ledger.audit import AuditChainError, AuditLog
 from sanjaya.quality import BarQualityReport, check_bars
 from sanjaya.reconciliation import ReconciliationReport
 from sanjaya.restore import RestoreReport
+from sanjaya.risk.models import KernelConfig, OrderStateSnapshot, verify_tla_invariants
 from sanjaya.secmaster import TradingCalendar
+from sanjaya.standing.standing_book import StandingBookSnapshot, verify_standing_book_snapshot
 
 CheckStatus = Literal["pass", "warn", "fail", "unavailable"]
 ReportStatus = Literal["healthy", "degraded", "incomplete", "failed"]
@@ -320,6 +322,121 @@ def _hash_chain(path: Path | None) -> Check:
     )
 
 
+class _RiskStateBundle(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    state: OrderStateSnapshot
+    config: KernelConfig
+
+
+def _risk_limits(path: Path | None, as_of: date) -> Check:
+    if path is None:
+        return Check(
+            id="risk-limits",
+            status="unavailable",
+            detail="no Risk Kernel state bundle supplied",
+        )
+    try:
+        bundle = _RiskStateBundle.model_validate(_load_strict_json_file(path))
+    except (OSError, ValueError, TypeError, ArithmeticError, RecursionError) as error:
+        return Check(
+            id="risk-limits",
+            status="fail",
+            detail=f"risk state bundle could not be read: {error}",
+        )
+    state_day = bundle.state.as_of.astimezone(IST).date()
+    if state_day != as_of:
+        return Check(
+            id="risk-limits",
+            status="fail",
+            detail=(
+                f"risk state date {state_day.isoformat()} does not match doctor cutoff "
+                f"{as_of.isoformat()}"
+            ),
+        )
+    if bundle.state.mode != bundle.config.mode:
+        return Check(
+            id="risk-limits",
+            status="fail",
+            detail=(
+                f"risk state mode {bundle.state.mode} does not match config mode "
+                f"{bundle.config.mode}"
+            ),
+        )
+    report = verify_tla_invariants(bundle.state, bundle.config)
+    if not report.all_passed:
+        findings = report.violated_invariants[:12]
+        if len(report.violated_invariants) > 12:
+            findings += (f"... {len(report.violated_invariants) - 12} more",)
+        return Check(
+            id="risk-limits",
+            status="fail",
+            detail=(
+                f"{len(report.violated_invariants)} TLA+ invariant violation(s); "
+                f"mode={bundle.state.mode}"
+            ),
+            findings=findings,
+        )
+    return Check(
+        id="risk-limits",
+        status="pass",
+        detail=(
+            f"all TLA+ invariants passed; mode={bundle.state.mode}; "
+            f"positions={len(bundle.state.positions_inr)}; "
+            f"decisions={len(bundle.state.decisions)}; killed={bundle.state.killed}"
+        ),
+    )
+
+
+def _standing_orders(path: Path | None, as_of: date) -> Check:
+    if path is None:
+        return Check(
+            id="standing-orders",
+            status="unavailable",
+            detail="no standing-order book snapshot supplied",
+        )
+    try:
+        snapshot = StandingBookSnapshot.model_validate(_load_strict_json_file(path))
+    except (OSError, ValueError, TypeError, ArithmeticError, RecursionError) as error:
+        return Check(
+            id="standing-orders",
+            status="fail",
+            detail=f"standing-order snapshot could not be read: {error}",
+        )
+    snap_day = snapshot.as_of.astimezone(IST).date()
+    if snap_day != as_of:
+        return Check(
+            id="standing-orders",
+            status="fail",
+            detail=(
+                f"standing-order snapshot date {snap_day.isoformat()} does not match "
+                f"doctor cutoff {as_of.isoformat()}"
+            ),
+        )
+    verification = verify_standing_book_snapshot(snapshot)
+    if not verification.all_passed:
+        findings = verification.violations[:12]
+        if len(verification.violations) > 12:
+            findings += (f"... {len(verification.violations) - 12} more",)
+        return Check(
+            id="standing-orders",
+            status="fail",
+            detail=(
+                f"{len(verification.violations)} standing-order violation(s); mode={snapshot.mode}"
+            ),
+            findings=findings,
+        )
+    return Check(
+        id="standing-orders",
+        status="pass",
+        detail=(
+            f"standing book verified; mode={snapshot.mode}; "
+            f"active={verification.active_count}; frozen={verification.frozen_count}; "
+            f"killed={snapshot.killed}"
+        ),
+    )
+
+
 def run_doctor(
     *,
     root: Path = Path("."),
@@ -328,6 +445,8 @@ def run_doctor(
     reconciliation_path: Path | None = None,
     restore_path: Path | None = None,
     audit_log_path: Path | None = None,
+    risk_state_path: Path | None = None,
+    standing_book_path: Path | None = None,
     as_of: date | None = None,
     max_age_days: int = 3,
     env_file: Path | None = None,
@@ -344,16 +463,8 @@ def run_doctor(
         _reconciliation(reconciliation_path, cutoff),
         _restore(restore_path, cutoff),
         _hash_chain(audit_log_path),
-        Check(
-            id="risk-limits",
-            status="unavailable",
-            detail="the Risk Kernel is not implemented",
-        ),
-        Check(
-            id="standing-orders",
-            status="unavailable",
-            detail="the standing-order book is not implemented",
-        ),
+        _risk_limits(risk_state_path, cutoff),
+        _standing_orders(standing_book_path, cutoff),
     ]
     return DoctorReport(
         generated_at=datetime.now(UTC),
@@ -440,6 +551,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--reconciliation", type=Path, help="two-source reconciliation JSON")
     parser.add_argument("--restore", type=Path, help="restore-drill verification JSON")
     parser.add_argument("--audit-log", type=Path, help="hash-chained audit log JSON")
+    parser.add_argument("--risk-state", type=Path, help="Two-Key Risk Kernel state bundle JSON")
+    parser.add_argument("--standing-book", type=Path, help="standing-order book snapshot JSON")
     parser.add_argument("--as-of", type=_parse_day, default=date.today(), help="cutoff date")
     parser.add_argument(
         "--max-age-days", type=_parse_nonnegative, default=3, help="freshness limit"
@@ -455,6 +568,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         reconciliation_path=args.reconciliation,
         restore_path=args.restore,
         audit_log_path=args.audit_log,
+        risk_state_path=args.risk_state,
+        standing_book_path=args.standing_book,
         as_of=args.as_of,
         max_age_days=args.max_age_days,
         env_file=args.env_file,
