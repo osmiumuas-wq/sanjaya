@@ -1,13 +1,19 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 6 December 2026, by antigravity (implemented 12-article Buffett Constitution gate, division limits & Panic Protocol, Autonomy Ladder, and static Owner's Board HTML renderer — 705 tests passing)
+Last updated: 6 December 2026, by antigravity (implemented declarative governance manifests & loader, Postgres Phase 3–4 ledger/outbox schema & store, doctor manifest gate, and Dagster `owner_board_job` — 713 tests passing)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- Phase 4 `sanjaya-doctor` governance-manifest gate & Dagster `owner_board_job` (`106a278`): wired `_governance_manifests` into `src/sanjaya/doctor.py`, added `publish_owner_board_html` and `owner_board_job` in `src/sanjaya/orchestration/definitions.py`, and extended `tests/unit/test_doctor.py` and `tests/unit/test_orchestration_jobs.py` (`24` passing tests across doctor + orchestration suites).
+
+- Phase 3–4 Postgres schema & paper repository (`013a79f`): appended `ledger.paper_journal_entries`, `ledger.paper_tax_lots`, `ledger.decision_outbox`, and `ledger.model_trials` (with append-only `ledger.forbid_mutation()` triggers on `paper_journal_entries` and `model_trials`) to `config/postgres-init.sql`, added `src/sanjaya/portfolio/pg_paper_store.py` (`PaperOutboxEvent`, `verify_phase4_schema_sql`, `persist_paper_journal_entry`, `enqueue_paper_outbox_event`, `persist_model_trial`), and added `tests/unit/test_pg_paper_store.py` (`7` tests passing across `test_pg_store.py` + `test_pg_paper_store.py`).
+
+- Declarative governance manifests & cross-validator (`69a9b9f`): created strict-JSON manifests `constitution/mandate.template.json` (`signed: false`, `max_autonomy_level: A1`), `divisions/charters.v1.json`, `playbooks/library.v1.json`, `workflows/manifests.v1.json`, and `sessions/operating_cycle.v1.json`, added fail-closed `src/sanjaya/core/manifests.py` (`load_repository_manifests`, enforcing `O3` signing for `A2`/`A3` and exact parity with `DIVISION_SPECS`), and added `tests/unit/test_governance_manifests.py` (`51` passing tests across layout + manifests).
 
 - Phase 4 static escaped Owner's Board cockpit (`389b298`): added `src/sanjaya/api/owner_board.py` (`OwnerBoardSnapshot`, `render_owner_board_html`, `write_owner_board_html`) and `tests/unit/test_owner_board.py` (`2` tests), rendering doctor checks, E12 Value Cards, E11 Odds Cards, standing orders, and critical operator alerts with zero JavaScript and strict `html.escape(..., quote=True)` XSS escaping (`is_investment_advice=False`).
 
@@ -312,7 +318,7 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
-No code task is half-written. **Every offline contract queue in `TASKS.md`, every governance/constitutional policy module, and every package across `src/sanjaya/` (`28/28` packages) now have committed, tested implementations (`705` tests passing on Windows / Python 3.12.14):**
+No code task is half-written. **Every offline contract queue in `TASKS.md`, every governance/constitutional policy module, declarative manifest validation, Postgres Phase 3–4 ledger schema/store, and every package across `src/sanjaya/` (`28/28` packages) now have committed, tested implementations (`713` tests passing on Windows / Python 3.12.14):**
 - Chapter 35 Evaluation contracts (`Q01`–`Q06`): `6/6` complete.
 - Chapter 33 Issuer economics & validation (`M86`–`M93`): `8/8` complete.
 - Chapter 31 Frontier delivery (`F58`–`F73`): `16/16` complete.
@@ -324,7 +330,7 @@ Real market/filing datasets, external Postgres/object-store custody wiring, E2/E
 
 ## Next step
 
-All **offline contract cores** (`Q01`–`Q06`, `M86`–`M93`, `F58`–`F73`, `L01`–`L18`, `A74`–`A85`, `T1.1`–`T1.5`), all **28/28 deterministic package modules** across `src/sanjaya/`, and the **governance/decision/UI layer** (`constitution`, `divisions_and_panic`, `autonomy_ladder`, `owner_board`) are complete and committed (`705` tests passing). Remaining work requires external credentials, broker/vendor onboarding, unadmitted dependency disposition, and live acceptance under owner prerequisites `O1`–`O5`:
+All **offline contract cores** (`Q01`–`Q06`, `M86`–`M93`, `F58`–`F73`, `L01`–`L18`, `A74`–`A85`, `T1.1`–`T1.5`), all **28/28 deterministic package modules** across `src/sanjaya/`, declarative governance manifests (`constitution`, `divisions`, `playbooks`, `workflows`, `sessions`), and Postgres Phase 3–4 ledger persistence are complete and committed (`713` tests passing). Remaining work requires external credentials, broker/vendor onboarding, unadmitted dependency disposition, and live acceptance under owner prerequisites `O1`–`O5`:
 1. Configure `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clear O1 with NSE Data & Analytics / LSEG / TrueData API), run the sample fetch in `docs/vendor-eod-adapters.md`, reopen the receipt, and verify adjustment conventions before T0.10/T0.13/T0.14 live gates.
 2. Wire the Phase 3–4 deterministic cores into Dagster / PostgreSQL persistence (`T1.1`–`T1.5`, E2/E12, A84 30-day live A0/A1 campaign), re-run `scripts/check_formal.py` when TLC/Docker is up, and push to the configured remote repository (`O5`).
 
