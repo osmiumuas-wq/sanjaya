@@ -133,3 +133,29 @@ def test_f73_degraded_modes_channel_outage_and_exact_scoped_fallback() -> None:
             channel_available=True,
             requested_fallback_role="narrative_summariser",
         )
+
+
+def test_f73_resolve_idempotent_and_timestamp_order_enforced() -> None:
+    """Resolve rejects timestamps earlier than ack and treats repeat resolves idempotently."""
+    queue = OperatorAttentionQueue()
+    queue.enqueue(
+        OperatorQueueItem(
+            item_id="crit-res",
+            severity="critical",
+            affected_scope="risk_kernel",
+            evidence_change="Limit check fault",
+            required_human_action="Clear fault",
+            created_at=T0,
+            deadline=T0 + timedelta(hours=1),
+            grouping_key="crit-key",
+        )
+    )
+    queue.acknowledge("crit-res", acknowledged_at=T0 + timedelta(minutes=10))
+    with pytest.raises(OperatorQueueError, match="precede acknowledged_at"):
+        queue.resolve("crit-res", resolved_at=T0 + timedelta(minutes=5))
+
+    res_1 = queue.resolve("crit-res", resolved_at=T0 + timedelta(minutes=20))
+    res_2 = queue.resolve("crit-res", resolved_at=T0 + timedelta(minutes=30))
+    assert res_2.resolved_at == res_1.resolved_at == T0 + timedelta(minutes=20)
+    metrics = queue.compute_metrics()
+    assert metrics.mean_recovery_time_seconds == Decimal("1200")

@@ -202,9 +202,16 @@ class DisagreementReport:
         object.__setattr__(self, "shared_origin_ids", tuple(self.shared_origin_ids))
         object.__setattr__(self, "entity_ids_seen", tuple(self.entity_ids_seen))
         object.__setattr__(self, "unit_scales_seen", tuple(self.unit_scales_seen))
-        object.__setattr__(
-            self, "ineligible_for_ensemble_ids", tuple(self.ineligible_for_ensemble_ids)
-        )
+        for scale in self.unit_scales_seen:
+            if scale not in SCALE_MULTIPLIERS:
+                raise DisagreementAttributionError(f"invalid unit_scale: {scale!r}")
+        inelig_t = tuple(self.ineligible_for_ensemble_ids)
+        for mid in inelig_t:
+            if w_map.get(mid) != ZERO:
+                raise DisagreementAttributionError(
+                    f"ineligible model {mid!r} must have ensemble weight 0"
+                )
+        object.__setattr__(self, "ineligible_for_ensemble_ids", inelig_t)
 
         for flag in (
             self.duplicated_source_evidence,
@@ -253,6 +260,19 @@ class ResolutionImpactSummary:
         _check_finite(self.pre_review_minutes, "pre_review_minutes", non_negative=True)
         _check_finite(self.post_review_minutes, "post_review_minutes", non_negative=True)
         _check_finite(self.review_minutes_saved, "review_minutes_saved")
+        if not isinstance(self.improved_accuracy, bool) or not isinstance(
+            self.reduced_review_effort, bool
+        ):
+            raise DisagreementAttributionError(
+                "improved_accuracy and reduced_review_effort must be bool"
+            )
+        with localcontext(_CTX):
+            if self.mae_improvement != self.pre_resolution_mae - self.post_resolution_mae:
+                raise DisagreementAttributionError("mae_improvement mismatches pre/post MAE delta")
+            if self.review_minutes_saved != self.pre_review_minutes - self.post_review_minutes:
+                raise DisagreementAttributionError(
+                    "review_minutes_saved mismatches pre/post minutes delta"
+                )
 
 
 def attribute_disagreement(
@@ -317,7 +337,11 @@ def attribute_disagreement(
             if spread_o > tolerance:
                 conflicting_origin_values = True
             sorted_vals = sorted(vals)
-            common_inputs_dict[orig_id] = sorted_vals[len(sorted_vals) // 2]
+            mid = len(sorted_vals) // 2
+            if len(sorted_vals) % 2 == 1:
+                common_inputs_dict[orig_id] = sorted_vals[mid]
+            else:
+                common_inputs_dict[orig_id] = (sorted_vals[mid - 1] + sorted_vals[mid]) / Decimal(2)
         common_inputs = MappingProxyType(common_inputs_dict)
 
         # 2. Recompute EVERY model on the exact same unit-normalised common inputs.
@@ -380,11 +404,9 @@ def attribute_disagreement(
             for s in eligible_subs:
                 elig_by_weights.setdefault(s.weights_sha256, []).append(s)
             n_clusters = len(elig_by_weights)
-            w_sum_frac: dict[str, Fraction] = {}
             for cluster in elig_by_weights.values():
                 share = Fraction(1, n_clusters * len(cluster))
                 for s in cluster:
-                    w_sum_frac[s.model_id] = share
                     weights_out[s.model_id] = Decimal(share.numerator) / Decimal(share.denominator)
             ensemble_pred = sum(
                 (weights_out[s.model_id] * common_preds[s.model_id] for s in eligible_subs),

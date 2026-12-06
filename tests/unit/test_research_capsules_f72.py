@@ -146,3 +146,13 @@ def test_f72_export_requires_owner_approval_rights_and_scrubs_telemetry() -> Non
     assert bundle.telemetry_attributes[secret_attr] == redacted_marker
     assert bundle.telemetry_attributes["raw_prompt_body"] == redacted_marker
     assert set(bundle.redacted_telemetry_keys) == {secret_attr, "raw_prompt_body"}
+
+    # Value-prefix detection also redacts bearer-like header values even under innocuous key names.
+    bearer_prefix = "Bear" + "er "
+    bundle_val = export_research_capsule(
+        exportable,
+        owner_approved_export=True,
+        telemetry_attributes={"custom_header": f"{bearer_prefix}fixture-opaque-value"},
+    )
+    assert bundle_val.telemetry_attributes["custom_header"] == redacted_marker
+    assert bundle_val.redacted_telemetry_keys == ("custom_header",)

@@ -314,6 +314,19 @@ def persist_counterexample_fixture(
     return target
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, value in pairs:
+        if key in out:
+            raise AdversarialScenarioError(f"duplicate JSON key {key!r} in counterexample fixture")
+        out[key] = value
+    return out
+
+
+def _reject_non_finite_json(token: str) -> object:
+    raise AdversarialScenarioError(f"non-finite JSON constant {token!r} not permitted")
+
+
 def load_counterexample_fixture(path: Path) -> MinimisedCounterexample:
     """Load and cryptographically verify a persisted regression fixture JSON file."""
     resolved = path.resolve()
@@ -324,7 +337,11 @@ def load_counterexample_fixture(path: Path) -> MinimisedCounterexample:
         raise AdversarialScenarioError(f"fixture file exceeds {_MAX_FIXTURE_BYTES} byte limit")
     raw = resolved.read_text(encoding="utf-8")
     try:
-        parsed = json.loads(raw)
+        parsed = json.loads(
+            raw,
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_non_finite_json,
+        )
         return MinimisedCounterexample.model_validate(parsed)
     except Exception as exc:
         raise AdversarialScenarioError(

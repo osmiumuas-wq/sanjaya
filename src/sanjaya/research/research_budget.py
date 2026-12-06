@@ -16,6 +16,7 @@ Implements capability 69 (ADR-070):
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
@@ -63,6 +64,53 @@ _FORBIDDEN_INTERFACE_TOKENS: tuple[str, ...] = (
     "2fa",
     "authenticate_broker",
 )
+_HOMOGLYPH_MAP: dict[int, str] = str.maketrans(
+    {
+        # Cyrillic confusables
+        "\u0430": "a",
+        "\u0435": "e",
+        "\u043e": "o",
+        "\u0440": "p",
+        "\u0441": "c",
+        "\u0445": "x",
+        "\u0456": "i",
+        "\u0443": "y",
+        "\u043a": "k",
+        "\u043c": "m",
+        "\u0442": "t",
+        "\u0432": "b",
+        "\u043d": "h",
+        "\u0410": "a",
+        "\u0415": "e",
+        "\u041e": "o",
+        "\u0420": "p",
+        "\u0421": "c",
+        "\u0425": "x",
+        "\u0406": "i",
+        "\u041a": "k",
+        "\u041c": "m",
+        "\u0422": "t",
+        "\u0412": "b",
+        "\u041d": "h",
+        # Greek confusables
+        "\u03b1": "a",
+        "\u03b5": "e",
+        "\u03bf": "o",
+        "\u03c1": "p",
+        "\u03ba": "k",
+        "\u03c4": "t",
+        "\u03b9": "i",
+        "\u03bd": "v",
+    }
+)
+
+
+def _normalise_interface_identifier(raw: str) -> str:
+    nfkc = unicodedata.normalize("NFKC", raw)
+    stripped = "".join(ch for ch in nfkc if unicodedata.category(ch) not in {"Cf", "Cc", "Mn"})
+    return stripped.translate(_HOMOGLYPH_MAP).lower()
+
+
 ZERO = Decimal("0")
 ONE = Decimal("1")
 _CTX = Context(prec=28, rounding=ROUND_HALF_EVEN)
@@ -117,7 +165,7 @@ class ResearchActionProposal(_Record):
 
     @model_validator(mode="after")
     def _enforce_read_only_interface(self) -> Self:
-        lowered = self.read_only_interface.lower()
+        lowered = _normalise_interface_identifier(self.read_only_interface)
         for tok in _FORBIDDEN_INTERFACE_TOKENS:
             if tok in lowered:
                 raise ValueError(
@@ -185,8 +233,14 @@ class ResearchBudgetReport:
         object.__setattr__(self, "outcomes", out_t)
         if len(exec_t) + len(skip_t) != self.proposed_count:
             raise ResearchBudgetError("executed + skipped count must equal proposed_count")
+        if len(set(exec_t)) != len(exec_t) or len(set(skip_t)) != len(skip_t):
+            raise ResearchBudgetError("duplicate action_id in executed or skipped action lists")
+        if not set(exec_t).isdisjoint(skip_t):
+            raise ResearchBudgetError("action_id cannot appear in both executed and skipped lists")
         if len(out_t) != len(exec_t):
             raise ResearchBudgetError("outcomes length must equal executed_action_ids length")
+        if tuple(o.action_id for o in out_t) != exec_t:
+            raise ResearchBudgetError("outcomes action_id sequence must match executed_action_ids")
 
         for fn in (
             "spent_money_inr",
@@ -301,7 +355,7 @@ def allocate_research_budget(
 
     if saw_budget_block:
         stop_reason: StopReason = "budget_exhausted"
-    elif saw_value_block and not executed_ids:
+    elif saw_value_block:
         stop_reason = "insufficient_marginal_value"
     else:
         stop_reason = "completed_queue"
@@ -332,7 +386,11 @@ def update_action_yield_from_registered_outcomes(
     """Compute mean uncertainty reduction per action kind strictly from registered outcomes."""
     if not proposals or not outcomes:
         raise ResearchBudgetError("proposals and outcomes must both be non-empty")
-    prop_by_id = {p.action_id: ResearchActionProposal.model_validate(p) for p in proposals}
+    val_props = [ResearchActionProposal.model_validate(p) for p in proposals]
+    if len({p.action_id for p in val_props}) != len(val_props):
+        raise ResearchBudgetError("duplicate action_id in proposals")
+    prop_by_id = {p.action_id: p for p in val_props}
+    seen_outcomes: set[str] = set()
     by_kind: dict[ResearchActionKind, list[Decimal]] = {}
     for raw_out in outcomes:
         out = RegisteredActionOutcome.model_validate(raw_out)
@@ -340,6 +398,9 @@ def update_action_yield_from_registered_outcomes(
             raise ResearchBudgetError(
                 f"unregistered outcome for {out.action_id!r} cannot be used for policy learning"
             )
+        if out.action_id in seen_outcomes:
+            raise ResearchBudgetError(f"duplicate action_id {out.action_id!r} in outcomes")
+        seen_outcomes.add(out.action_id)
         if out.action_id not in prop_by_id:
             raise ResearchBudgetError(f"unknown action_id {out.action_id!r} in outcomes")
         kind = prop_by_id[out.action_id].kind

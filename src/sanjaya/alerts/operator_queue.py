@@ -153,8 +153,13 @@ class GroupedAlertSummary:
         if self.severity != "info":
             raise OperatorQueueError("only info alerts may be compressed into groups")
         _check_int(self.alert_count, "alert_count", minimum=1)
+        if self.earliest_deadline.tzinfo is None or self.earliest_deadline.utcoffset() is None:
+            raise OperatorQueueError("earliest_deadline must be timezone-aware")
         object.__setattr__(self, "item_ids", tuple(self.item_ids))
-        object.__setattr__(self, "affected_scopes", tuple(self.affected_scopes))
+        scopes_t = tuple(self.affected_scopes)
+        if not scopes_t or any(not s.strip() for s in scopes_t):
+            raise OperatorQueueError("affected_scopes must be non-empty with no blank entries")
+        object.__setattr__(self, "affected_scopes", scopes_t)
         if len(self.item_ids) != self.alert_count:
             raise OperatorQueueError("item_ids length must equal alert_count")
 
@@ -211,6 +216,16 @@ class DegradedOperationDecision:
                 raise OperatorQueueError(f"{flag_name} must be bool")
         if not self.fallback_reason.strip():
             raise OperatorQueueError("fallback_reason cannot be empty")
+        if self.channel_fallback_escalation_required is self.channel_available:
+            raise OperatorQueueError(
+                "channel_fallback_escalation_required must equal (not channel_available)"
+            )
+        if self.fallback_permitted and not self.fallback_requested:
+            raise OperatorQueueError("fallback_permitted=True requires fallback_requested=True")
+        if self.dependent_decisions_suspended and self.fallback_permitted:
+            raise OperatorQueueError(
+                "fallback cannot be permitted while dependent decisions are suspended"
+            )
 
 
 @dataclass(frozen=True)
@@ -308,6 +323,10 @@ class OperatorAttentionQueue:
         res_utc = resolved_at.astimezone(UTC)
         if res_utc < item.created_at:
             raise OperatorQueueError("resolved_at cannot precede created_at")
+        if item.acknowledgement_state == "resolved":
+            return item
+        if item.acknowledged_at is not None and res_utc < item.acknowledged_at:
+            raise OperatorQueueError("resolved_at cannot precede acknowledged_at")
         ack_utc = item.acknowledged_at if item.acknowledged_at is not None else res_utc
         updated = OperatorQueueItem.model_validate(
             {
@@ -381,14 +400,18 @@ class OperatorAttentionQueue:
         with localcontext(_CTX):
             false_burden = (Decimal(false_count) / Decimal(total)) if total > 0 else ZERO
             ack_deltas = [
-                Decimal(str((i.acknowledged_at - i.created_at).total_seconds()))
+                Decimal((d.days * 86_400 + d.seconds) * 1_000_000 + d.microseconds)
+                / Decimal("1000000")
                 for i in items
                 if i.acknowledged_at is not None
+                for d in (i.acknowledged_at - i.created_at,)
             ]
             res_deltas = [
-                Decimal(str((i.resolved_at - i.created_at).total_seconds()))
+                Decimal((d.days * 86_400 + d.seconds) * 1_000_000 + d.microseconds)
+                / Decimal("1000000")
                 for i in items
                 if i.resolved_at is not None
+                for d in (i.resolved_at - i.created_at,)
             ]
             mean_ack = sum(ack_deltas, ZERO) / Decimal(len(ack_deltas)) if ack_deltas else None
             mean_rec = sum(res_deltas, ZERO) / Decimal(len(res_deltas)) if res_deltas else None

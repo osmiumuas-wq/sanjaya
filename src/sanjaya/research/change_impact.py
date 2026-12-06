@@ -173,6 +173,23 @@ class ChangeImpactReport:
     def __post_init__(self) -> None:
         if not self.experiment_id.strip() or not self.cohort_id.strip():
             raise ChangeImpactError("experiment_id and cohort_id cannot be empty")
+        if len(self.challenger_digest) != 64 or any(
+            ch not in "0123456789abcdef" for ch in self.challenger_digest
+        ):
+            raise ChangeImpactError(
+                "challenger_digest must be a 64-character lowercase hex SHA-256 digest"
+            )
+        for gate_name in (
+            "admitted",
+            "target_improvement_passed",
+            "non_inferiority_passed",
+            "cost_gate_passed",
+            "timeout_gate_passed",
+            "no_unexplained_diffs",
+            "rollback_ready",
+        ):
+            if not isinstance(getattr(self, gate_name), bool):
+                raise ChangeImpactError(f"{gate_name} must be bool")
         if self.changed_component not in _VALID_COMPONENTS:
             raise ChangeImpactError(f"invalid changed_component: {self.changed_component!r}")
         if self.evaluation_mode not in _VALID_MODES:
@@ -249,6 +266,14 @@ class ChangeImpactRegistry:
         if any(e.experiment_id == experiment.experiment_id for e in self._trials):
             raise ChangeImpactError(f"duplicate experiment_id {experiment.experiment_id!r}")
 
+        grouped: dict[str, list[PairedReplayRow]] = {}
+        for r in val_rows:
+            grouped.setdefault(r.slice_name, []).append(r)
+        if experiment.target_slice not in grouped:
+            raise ChangeImpactError(
+                f"target_slice {experiment.target_slice!r} absent from replay cohort"
+            )
+
         row_hash = _rows_digest(val_rows)
         if experiment.cohort_id in self._revealed_cohorts:
             if not allow_exploratory:
@@ -260,14 +285,6 @@ class ChangeImpactRegistry:
         else:
             eval_mode = "confirmatory"
             self._revealed_cohorts[experiment.cohort_id] = (experiment.challenger_digest, row_hash)
-
-        grouped: dict[str, list[PairedReplayRow]] = {}
-        for r in val_rows:
-            grouped.setdefault(r.slice_name, []).append(r)
-        if experiment.target_slice not in grouped:
-            raise ChangeImpactError(
-                f"target_slice {experiment.target_slice!r} absent from replay cohort"
-            )
 
         slice_summaries: dict[str, SliceImpactSummary] = {}
         unexplained_ids: list[str] = []

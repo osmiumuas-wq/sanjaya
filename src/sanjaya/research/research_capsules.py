@@ -67,6 +67,13 @@ _SENSITIVE_KEY_TOKENS: tuple[str, ...] = (
     "payload",
     "authorization",
 )
+_SENSITIVE_VALUE_PREFIXES: tuple[str, ...] = ("bearer ", "sk-", "ghp_")
+
+
+def _is_hex64(value: str) -> bool:
+    return len(value) == 64 and all(ch in "0123456789abcdef" for ch in value)
+
+
 ZERO = Decimal("0")
 _CTX = Context(prec=28, rounding=ROUND_HALF_EVEN)
 
@@ -177,6 +184,10 @@ class CapsuleReplayReport:
     def __post_init__(self) -> None:
         if not self.capsule_id.strip() or not self.detail.strip():
             raise ResearchCapsuleError("capsule_id and detail cannot be empty")
+        if not _is_hex64(self.manifest_sha256):
+            raise ResearchCapsuleError(
+                "manifest_sha256 must be a 64-character lowercase hex digest"
+            )
         if self.status not in _VALID_REPLAY_STATUSES:
             raise ResearchCapsuleError(f"invalid status: {self.status!r}")
         if not isinstance(self.requires_new_trial_for_fresh_inference, bool):
@@ -221,6 +232,10 @@ class CapsuleExportBundle:
     def __post_init__(self) -> None:
         if not self.capsule_id.strip() or not self.manifest_json.strip():
             raise ResearchCapsuleError("capsule_id and manifest_json cannot be empty")
+        if not _is_hex64(self.manifest_sha256):
+            raise ResearchCapsuleError(
+                "manifest_sha256 must be a 64-character lowercase hex digest"
+            )
         object.__setattr__(
             self,
             "telemetry_attributes",
@@ -279,7 +294,12 @@ def verify_and_replay_capsule(
         )
 
     with localcontext(_CTX):
-        raw_out = replay_fn(manifest)
+        try:
+            raw_out = replay_fn(manifest)
+        except ResearchCapsuleError:
+            raise
+        except Exception as exc:
+            raise ResearchCapsuleError(f"replay_fn raised an unexpected error: {exc}") from exc
         replayed = {str(k): v for k, v in raw_out.items()}
         for k, v in replayed.items():
             _check_finite(v, f"replayed_results[{k!r}]")
@@ -330,12 +350,16 @@ def export_research_capsule(
     scrubbed: dict[str, str] = {}
     redacted_keys: list[str] = []
     for k, v in sorted(telemetry_attributes.items()):
-        lowered = k.lower()
-        if any(tok in lowered for tok in _SENSITIVE_KEY_TOKENS):
+        lowered_key = k.lower()
+        val_str = str(v)
+        lowered_val = val_str.strip().lower()
+        if any(tok in lowered_key for tok in _SENSITIVE_KEY_TOKENS) or lowered_val.startswith(
+            _SENSITIVE_VALUE_PREFIXES
+        ):
             scrubbed[k] = "[REDACTED]"
             redacted_keys.append(k)
         else:
-            scrubbed[k] = str(v)
+            scrubbed[k] = val_str
 
     manifest_json = json.dumps(manifest.model_dump(mode="json"), sort_keys=True, indent=2)
     return CapsuleExportBundle(

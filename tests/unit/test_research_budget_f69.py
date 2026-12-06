@@ -175,3 +175,45 @@ def test_f69_refuses_order_verbs_insufficient_marginal_value_and_unregistered_le
     )
     with pytest.raises(ResearchBudgetError, match="unregistered outcome"):
         update_action_yield_from_registered_outcomes((low_val,), (unreg,))
+
+
+def test_f69_blocks_homoglyph_zero_width_bypass_and_duplicate_outcomes() -> None:
+    """Normalises confusables/zero-width chars before blocking forbidden verbs & duplicates."""
+    # Cyrillic confusables (U+0440, U+0430, U+043E, U+0435) + zero-width space injected!
+    cyrillic_bypass = "broker_\u0440l\u0430ce\u200b_\u043erd\u0435r"
+    with pytest.raises(ValidationError, match="non-read-only verb"):
+        ResearchActionProposal(
+            action_id="bad-homoglyph",
+            question_id="q1",
+            kind="obtain_missing_fact",
+            read_only_interface=cyrillic_bypass,
+            estimated_money_inr=Decimal("1"),
+            estimated_wall_seconds=Decimal("1"),
+            estimated_attention_minutes=Decimal("1"),
+            expected_uncertainty_reduction=Decimal("0.5"),
+        )
+
+    prop = ResearchActionProposal(
+        action_id="ok-act",
+        question_id="q1",
+        kind="obtain_missing_fact",
+        read_only_interface="filings_ro",
+        estimated_money_inr=Decimal("10"),
+        estimated_wall_seconds=Decimal("5"),
+        estimated_attention_minutes=Decimal("1"),
+        expected_uncertainty_reduction=Decimal("0.5"),
+    )
+    out = RegisteredActionOutcome(
+        action_id="ok-act",
+        question_id="q1",
+        outcome_registered=True,
+        status="completed",
+        actual_money_inr=Decimal("10"),
+        actual_wall_seconds=Decimal("5"),
+        actual_attention_minutes=Decimal("1"),
+        realised_uncertainty_reduction=Decimal("0.5"),
+        question_resolved=True,
+        claim_supported=True,
+    )
+    with pytest.raises(ResearchBudgetError, match="duplicate action_id"):
+        update_action_yield_from_registered_outcomes((prop,), (out, out))

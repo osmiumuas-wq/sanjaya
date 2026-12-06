@@ -217,3 +217,47 @@ def test_f70_post_disclosure_cohort_reuse_and_unexplained_diff_attribution() -> 
     assert fresh_rep.no_unexplained_diffs is False
     assert fresh_rep.unexplained_diff_row_ids == ("u-1",)
     assert fresh_rep.admitted is False
+
+
+def test_f70_target_slice_typo_does_not_burn_sealed_cohort() -> None:
+    """A failing target_slice lookup must raise before sealing the cohort digest."""
+    reg = ChangeImpactRegistry()
+    bad_slice_exp = ChangeImpactExperiment(
+        experiment_id="exp-typo",
+        cohort_id="cohort-preserved",
+        changed_component="parser",
+        incumbent_version="v1",
+        challenger_version="v2",
+        challenger_digest=DIG_1,
+        target_slice="missing_slice",
+        min_target_improvement=Decimal("0.01"),
+        critical_non_inferiority_margin=Decimal("0.01"),
+        max_cost_increase_inr=Decimal("5"),
+        max_timeout_rate_increase=Decimal("0.01"),
+        rollback_plan_ref="rollback-v1",
+        rollback_verified=True,
+    )
+    rows = (
+        PairedReplayRow(
+            row_id="p-1",
+            slice_name="core",
+            incumbent_score=Decimal("0.80"),
+            challenger_score=Decimal("0.85"),
+            incumbent_critical_metric=Decimal("0.95"),
+            challenger_critical_metric=Decimal("0.96"),
+            incumbent_cost_inr=Decimal("2"),
+            challenger_cost_inr=Decimal("2"),
+            incumbent_timed_out=False,
+            challenger_timed_out=False,
+            component_touched=True,
+        ),
+    )
+    with pytest.raises(ChangeImpactError, match="absent from replay cohort"):
+        reg.evaluate_paired_replay(bad_slice_exp, rows)
+
+    valid_exp = bad_slice_exp.model_copy(
+        update={"experiment_id": "exp-valid", "target_slice": "core"}
+    )
+    rep = reg.evaluate_paired_replay(valid_exp, rows)
+    assert rep.evaluation_mode == "confirmatory"
+    assert rep.admitted is True

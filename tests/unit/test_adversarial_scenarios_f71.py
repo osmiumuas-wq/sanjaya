@@ -101,3 +101,16 @@ def test_f71_minimises_counterexample_and_persists_tamper_checked_fixture(
     )
     with pytest.raises(AdversarialScenarioError, match="unsafe counterexample_id"):
         persist_counterexample_fixture(bad_cx, tmp_path)
+
+
+def test_f71_rejects_duplicate_json_keys_and_non_finite_constants(tmp_path: Path) -> None:
+    """Fixture loader refuses duplicate keys and non-standard NaN/Infinity JSON constants."""
+    dup_path = tmp_path / "dup.json"
+    dup_path.write_text('{"a": 1, "a": 2}', encoding="utf-8")
+    with pytest.raises(AdversarialScenarioError, match="duplicate JSON key"):
+        load_counterexample_fixture(dup_path)
+
+    nan_path = tmp_path / "nan.json"
+    nan_path.write_text('{"seed": NaN}', encoding="utf-8")
+    with pytest.raises(AdversarialScenarioError, match="non-finite JSON constant"):
+        load_counterexample_fixture(nan_path)

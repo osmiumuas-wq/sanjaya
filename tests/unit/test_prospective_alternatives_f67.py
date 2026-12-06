@@ -178,3 +178,39 @@ def test_f67_blocks_retrospective_alternative_and_computes_opportunity_cost() ->
     assert rep.best_eligible_policy_id == "pol-defer"
     assert rep.selected_regret == Decimal("0.055")
     assert all(r.is_model_dependent_estimate is True for r in rep.rows)
+
+
+def test_f67_invalid_symbol_leaves_ledger_cash_unchanged() -> None:
+    """Validation failure on symbol must happen BEFORE mutating ledger cash or holdings."""
+    from pydantic import ValidationError
+
+    pol_a = PolicyCandidate(
+        policy_id="pol-a1",
+        mode="A1_paper",
+        action="paper_buy",
+        symbol="RELIANCE",
+        target_notional_inr=Decimal("50000"),
+        cost_bps=Decimal("10"),
+        execution_rule="close_auction",
+    )
+    frozen = freeze_prospective_alternatives(
+        decision_id="dec-atomic",
+        snapshot_id="snap-atomic",
+        frozen_at=T0,
+        initial_cash_inr=Decimal("100000"),
+        candidates=(pol_a,),
+        selected_policy_id="pol-a1",
+        sparse_set_reason="Single eligible candidate for atomic ledger test",
+    )
+    ledger = build_isolated_ledgers(frozen)["pol-a1"]
+    with pytest.raises(ValidationError):
+        ledger.execute_buy(
+            traded_at=T0 + timedelta(minutes=1),
+            symbol="   ",
+            quantity=1,
+            price_inr=Decimal("1000"),
+            cost_bps=Decimal("10"),
+        )
+    assert ledger.cash_inr == Decimal("100000")
+    assert ledger.total_costs_paid_inr == Decimal("0")
+    assert ledger.positions == {}

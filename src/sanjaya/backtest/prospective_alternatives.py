@@ -344,6 +344,7 @@ class SimulatedPaperLedger:
         if price_inr <= ZERO:
             raise ProspectiveAlternativeError("price_inr must be strictly positive")
 
+        clean_sym = symbol.strip()
         with localcontext(_CTX):
             gross = Decimal(quantity) * price_inr
             fee = gross * (cost_bps / _TEN_THOUSAND)
@@ -353,13 +354,7 @@ class SimulatedPaperLedger:
                     f"insufficient isolated cash in ledger {self.policy_id!r}: "
                     f"required {total_outflow} > available {self._cash_inr}"
                 )
-            self._cash_inr -= total_outflow
-            self._costs_paid_inr += fee
-
-        clean_sym = symbol.strip()
-        self._positions[clean_sym] = self._positions.get(clean_sym, 0) + quantity
-        self._entries.append(
-            LedgerTradeEntry(
+            entry = LedgerTradeEntry(
                 traded_at=trade_utc,
                 side="buy",
                 symbol=clean_sym,
@@ -368,7 +363,11 @@ class SimulatedPaperLedger:
                 cost_bps=cost_bps,
                 cash_delta_inr=-total_outflow,
             )
-        )
+            self._cash_inr -= total_outflow
+            self._costs_paid_inr += fee
+
+        self._positions[clean_sym] = self._positions.get(clean_sym, 0) + quantity
+        self._entries.append(entry)
 
     def execute_sell(
         self,
@@ -404,15 +403,7 @@ class SimulatedPaperLedger:
             net_inflow = gross - fee
             if net_inflow < ZERO and self._cash_inr + net_inflow < ZERO:
                 raise ProspectiveAlternativeError("sell fee exceeds available cash")
-            self._cash_inr += net_inflow
-            self._costs_paid_inr += fee
-        new_qty = held - quantity
-        if new_qty == 0:
-            self._positions.pop(clean_sym, None)
-        else:
-            self._positions[clean_sym] = new_qty
-        self._entries.append(
-            LedgerTradeEntry(
+            entry = LedgerTradeEntry(
                 traded_at=trade_utc,
                 side="sell",
                 symbol=clean_sym,
@@ -421,7 +412,14 @@ class SimulatedPaperLedger:
                 cost_bps=cost_bps,
                 cash_delta_inr=net_inflow,
             )
-        )
+            self._cash_inr += net_inflow
+            self._costs_paid_inr += fee
+        new_qty = held - quantity
+        if new_qty == 0:
+            self._positions.pop(clean_sym, None)
+        else:
+            self._positions[clean_sym] = new_qty
+        self._entries.append(entry)
 
 
 def build_isolated_ledgers(
@@ -501,6 +499,21 @@ class ProspectiveComparisonReport:
     def __post_init__(self) -> None:
         if not self.decision_id.strip():
             raise ProspectiveAlternativeError("decision_id cannot be empty")
+        if len(self.candidate_set_sha256) != 64 or any(
+            ch not in "0123456789abcdef" for ch in self.candidate_set_sha256
+        ):
+            raise ProspectiveAlternativeError(
+                "candidate_set_sha256 must be a 64-character lowercase hex digest"
+            )
+        rows_t = tuple(self.rows)
+        object.__setattr__(self, "rows", rows_t)
+        selected_rows = [r.policy_id for r in rows_t if r.is_selected_policy]
+        if len(selected_rows) > 1:
+            raise ProspectiveAlternativeError("at most one row may have is_selected_policy=True")
+        if selected_rows and selected_rows[0] != self.selected_policy_id:
+            raise ProspectiveAlternativeError(
+                "selected_policy_id mismatches row is_selected_policy"
+            )
         if self.selected_regret is not None:
             _check_finite(self.selected_regret, "selected_regret", non_negative=True)
 

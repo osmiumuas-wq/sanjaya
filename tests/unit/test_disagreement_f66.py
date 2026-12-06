@@ -177,3 +177,65 @@ def test_f66_entity_mismatch_and_resolution_impact_summary() -> None:
     assert impact.reduced_review_effort is True
     assert impact.mae_improvement == Decimal("0.10")
     assert impact.review_minutes_saved == Decimal("30")
+
+
+def test_f66_even_length_origin_median_and_ineligible_weight_invariant() -> None:
+    """Even-length common-input observations average the two middle values without bias."""
+    from sanjaya.odds.disagreement import DisagreementAttributionError, DisagreementReport
+
+    seen_common: dict[str, Decimal] = {}
+
+    def _capture_recomputer(sub: ModelSubmission, common_inputs: Mapping[str, Decimal]) -> Decimal:
+        seen_common[sub.model_id] = common_inputs["rev-fy26"]
+        return common_inputs["rev-fy26"]
+
+    subs = [
+        ModelSubmission(
+            model_id="m-low",
+            weights_sha256=W_ALPHA,
+            objective_id="obj-1",
+            parameter_signature="p1",
+            entity_id="INE002A01018",
+            sources=(_src("s1", "rev-fy26", Decimal("100"), unit_scale="units"),),
+            reported_prediction=Decimal("100"),
+            matured_sample_count=25,
+            coverage=Decimal("0.9"),
+        ),
+        ModelSubmission(
+            model_id="m-high",
+            weights_sha256=W_BETA,
+            objective_id="obj-1",
+            parameter_signature="p1",
+            entity_id="INE002A01018",
+            sources=(_src("s2", "rev-fy26", Decimal("200"), unit_scale="units"),),
+            reported_prediction=Decimal("200"),
+            matured_sample_count=25,
+            coverage=Decimal("0.9"),
+        ),
+    ]
+    rep = attribute_disagreement(subs, common_input_recomputer=_capture_recomputer)
+    assert seen_common["m-low"] == Decimal("150")
+    assert seen_common["m-high"] == Decimal("150")
+    assert rep.resolved_after_common_inputs is True
+
+    with pytest.raises(DisagreementAttributionError, match="weight 0"):
+        DisagreementReport(
+            submission_count=2,
+            entity_ids_seen=("INE002A01018",),
+            unit_scales_seen=("units",),
+            reported_spread=Decimal("0"),
+            common_input_spread=Decimal("0"),
+            reported_predictions={"m1": Decimal("1"), "m2": Decimal("1")},
+            common_input_predictions={"m1": Decimal("1"), "m2": Decimal("1")},
+            origins=(),
+            shared_weights_groups=(),
+            shared_origin_ids=(),
+            duplicated_source_evidence=False,
+            resolved_after_common_inputs=True,
+            genuine_judgement_disagreement=False,
+            ensemble_eligible=True,
+            ensemble_prediction=Decimal("1"),
+            ensemble_weights={"m1": Decimal("0.5"), "m2": Decimal("0.5")},
+            ineligible_for_ensemble_ids=("m1",),
+            detail="bad report",
+        )
