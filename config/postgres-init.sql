@@ -230,3 +230,64 @@ DROP TRIGGER IF EXISTS trg_ledger_audit_log_immutable ON ledger.audit_log;
 CREATE TRIGGER trg_ledger_audit_log_immutable
     BEFORE UPDATE OR DELETE ON ledger.audit_log
     FOR EACH ROW EXECUTE FUNCTION ledger.forbid_mutation();
+
+CREATE TABLE IF NOT EXISTS ledger.paper_journal_entries (
+    seq bigint PRIMARY KEY CHECK (seq >= 1),
+    entry_id text NOT NULL UNIQUE CHECK (length(trim(entry_id)) > 0),
+    idempotency_key text NOT NULL UNIQUE CHECK (length(trim(idempotency_key)) > 0),
+    mode text NOT NULL CHECK (mode IN ('A0_shadow', 'A1_paper')),
+    posted_at timestamptz NOT NULL,
+    description text NOT NULL CHECK (length(trim(description)) > 0),
+    total_debits_inr numeric(24, 4) NOT NULL CHECK (total_debits_inr >= 0),
+    total_credits_inr numeric(24, 4) NOT NULL CHECK (total_credits_inr = total_debits_inr),
+    payload_sha256 text NOT NULL CHECK (payload_sha256 ~ '^[0-9a-f]{64}$'),
+    prev_sha256 text NOT NULL UNIQUE CHECK (prev_sha256 ~ '^[0-9a-f]{64}$'),
+    entry_sha256 text NOT NULL UNIQUE CHECK (entry_sha256 ~ '^[0-9a-f]{64}$'),
+    lines_json jsonb NOT NULL,
+    CHECK (seq > 1 OR prev_sha256 = repeat('0', 64)),
+    CHECK (prev_sha256 <> entry_sha256)
+);
+
+CREATE TABLE IF NOT EXISTS ledger.paper_tax_lots (
+    lot_id text PRIMARY KEY CHECK (length(trim(lot_id)) > 0),
+    division text NOT NULL CHECK (length(trim(division)) > 0),
+    symbol text NOT NULL CHECK (length(trim(symbol)) > 0),
+    acquired_on date NOT NULL,
+    quantity bigint NOT NULL CHECK (quantity > 0),
+    remaining_quantity bigint NOT NULL CHECK (remaining_quantity >= 0 AND remaining_quantity <= quantity),
+    cost_basis_per_share_inr numeric(24, 6) NOT NULL CHECK (cost_basis_per_share_inr > 0),
+    updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ledger.decision_outbox (
+    idempotency_key text PRIMARY KEY CHECK (length(trim(idempotency_key)) > 0),
+    decision_id text NOT NULL CHECK (length(trim(decision_id)) > 0),
+    symbol text NOT NULL CHECK (length(trim(symbol)) > 0),
+    mode text NOT NULL CHECK (mode IN ('A0_shadow', 'A1_paper')),
+    action text NOT NULL CHECK (length(trim(action)) > 0),
+    status text NOT NULL CHECK (
+        status IN ('pending', 'delivered', 'vetoed', 'executed_paper', 'cancelled')
+    ),
+    payload jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ledger.model_trials (
+    trial_id text PRIMARY KEY CHECK (length(trim(trial_id)) > 0),
+    model_family text NOT NULL CHECK (length(trim(model_family)) > 0),
+    version text NOT NULL CHECK (length(trim(version)) > 0),
+    feature_manifest_digest text NOT NULL CHECK (feature_manifest_digest ~ '^[0-9a-f]{64}$'),
+    training_cutoff_at timestamptz NOT NULL,
+    registered_at timestamptz NOT NULL,
+    hypothesis_ref text NOT NULL CHECK (length(trim(hypothesis_ref)) > 0)
+);
+
+DROP TRIGGER IF EXISTS trg_ledger_paper_journal_immutable ON ledger.paper_journal_entries;
+CREATE TRIGGER trg_ledger_paper_journal_immutable
+    BEFORE UPDATE OR DELETE ON ledger.paper_journal_entries
+    FOR EACH ROW EXECUTE FUNCTION ledger.forbid_mutation();
+
+DROP TRIGGER IF EXISTS trg_ledger_model_trials_immutable ON ledger.model_trials;
+CREATE TRIGGER trg_ledger_model_trials_immutable
+    BEFORE UPDATE OR DELETE ON ledger.model_trials
+    FOR EACH ROW EXECUTE FUNCTION ledger.forbid_mutation();
