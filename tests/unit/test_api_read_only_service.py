@@ -6,6 +6,8 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from sanjaya.api.read_only_service import APIRequest, ReadOnlyAPIService
 from sanjaya.features.pit_store import (
     FeatureDefinition,
@@ -13,6 +15,7 @@ from sanjaya.features.pit_store import (
     PointInTimeFeatureStore,
 )
 from sanjaya.kg.economic_graph import IndiaEconomicKG, KGEdge, KGNode
+from sanjaya.mcp.registry import ForbiddenToolError, ReadOnlyMcpRegistry
 
 DIGEST = "b" * 64
 
@@ -165,3 +168,36 @@ def test_invalid_params_unknown_routes_and_unattached_backends() -> None:
         ).status_code
         == 400
     )
+
+
+def test_obfuscated_short_and_zero_width_forbidden_tokens_blocked() -> None:
+    """Blocks compact and separator-split 3-char order/auth tokens without blocking footprint."""
+    svc = _service()
+    for path in (
+        "/buyshares",
+        "/autobuy",
+        "/getotp",
+        "/2fabypass",
+        "/mfaauth",
+        "/b.u.y",
+        "/o.t.p",
+        "/b\u200buy",
+    ):
+        assert svc.handle(APIRequest(method="GET", path=path)).status_code == 403
+
+    reg = ReadOnlyMcpRegistry()
+    for bad_name, bad_desc in (
+        ("reader_getotp", "sneaky tool"),
+        ("helper_reader", "sneaky b\u200buy reader"),
+        ("auth_2fabypass", "sneaky tool"),
+        ("login_mfaauth", "sneaky tool"),
+    ):
+        with pytest.raises(ForbiddenToolError):
+            reg.register(bad_name, description=bad_desc, handler=lambda: None)
+
+    reg.register(
+        "esg_footprint",
+        description="Read-only carbon footprint disclosure lookup",
+        handler=lambda: None,
+    )
+    assert "esg_footprint" in reg.tools

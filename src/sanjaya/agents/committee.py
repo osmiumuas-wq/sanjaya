@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import (
     AfterValidator,
@@ -27,8 +28,10 @@ _TWO = Decimal("2")
 _Q4 = Decimal("0.0001")
 
 _TOOL_NAME_PATTERN = r"^[a-z][a-z0-9_]{1,63}$"
-_CONTROL_EXCEPT_NEWLINE_TAB_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-_DOC_TAG_RE = re.compile(r"</?\s*UNTRUSTED_DOCUMENT_DATA\b[^>]*>?", re.IGNORECASE)
+_CONTROL_EXCEPT_NEWLINE_TAB_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+_DOC_TAG_RE = re.compile(
+    r"<\s*(?:/\s*)?untrusted[\s_-]*document[\s_-]*data\b[^>]*>?", re.IGNORECASE
+)
 
 Clock = Annotated[AwareDatetime, AfterValidator(lambda stamp: stamp.astimezone(UTC))]
 Digest64 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -76,6 +79,13 @@ CommitteeLens = Literal[
     "chair",
 ]
 
+_VALID_LENSES: frozenset[str] = frozenset(get_args(CommitteeLens))
+
+
+def _strip_format_chars(text: str) -> str:
+    nfkc = unicodedata.normalize("NFKC", text)
+    return "".join(ch for ch in nfkc if unicodedata.category(ch) != "Cf")
+
 
 class CommitteeSynthesisError(ValueError):
     """Raised when committee inputs fail snapshot, citation, or consensus invariants."""
@@ -117,14 +127,14 @@ def validate_agent_toolset(tools: Sequence[AgentToolBinding]) -> tuple[AgentTool
 
 
 def wrap_untrusted_document(doc_ref: str, raw_text: str) -> str:
-    """Sanitise control bytes and neutralise delimiter breakout attempts (Plan 12.7)."""
-    clean_ref = re.sub(r"[\x00-\x1f\x7f<>\"']", "", doc_ref).strip()
+    """Sanitise control/format bytes and neutralise delimiter breakout attempts (Plan 12.7)."""
+    clean_ref = re.sub(r"[\x00-\x1f\x7f-\x9f<>\"']", "", _strip_format_chars(doc_ref)).strip()
     if not clean_ref:
         raise AgentFirewallError("doc_ref must contain non-empty printable characters")
     if len(clean_ref) > 300:
         raise AgentFirewallError("doc_ref exceeds 300 characters")
 
-    normalised = raw_text.replace("\r\n", "\n").replace("\r", "\n")
+    normalised = _strip_format_chars(raw_text).replace("\r\n", "\n").replace("\r", "\n")
     stripped = _CONTROL_EXCEPT_NEWLINE_TAB_RE.sub("", normalised)
     neutralised = _DOC_TAG_RE.sub("[NEUTRALISED_DELIMITER]", stripped)
     header = (
@@ -231,12 +241,22 @@ def synthesise_thesis_card(
         seen_lenses.add(sub.lens)
         validated.append(sub)
 
+    if lens_weights is not None:
+        for raw_lens, raw_w in lens_weights.items():
+            if raw_lens not in _VALID_LENSES:
+                raise CommitteeSynthesisError(f"unknown lens in lens_weights: {raw_lens!r}")
+            if not isinstance(raw_w, Decimal) or not raw_w.is_finite() or raw_w < _ZERO:
+                raise CommitteeSynthesisError(f"invalid weight {raw_w!r} for lens {raw_lens!r}")
+        missing_weights = [sub.lens for sub in validated if sub.lens not in lens_weights]
+        if missing_weights:
+            raise CommitteeSynthesisError(
+                f"missing lens_weights for participating lenses: {missing_weights}"
+            )
+
     weights_by_lens: dict[CommitteeLens, Decimal] = {}
     total_weight = _ZERO
     for sub in validated:
-        w = _ONE if lens_weights is None else lens_weights.get(sub.lens, _ZERO)
-        if not w.is_finite() or w < _ZERO:
-            raise CommitteeSynthesisError(f"invalid weight {w!r} for lens {sub.lens!r}")
+        w = _ONE if lens_weights is None else lens_weights[sub.lens]
         weights_by_lens[sub.lens] = w
         total_weight += w
     if total_weight <= _ZERO:

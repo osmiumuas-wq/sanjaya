@@ -24,16 +24,20 @@ from sanjaya.tax.india_equity_tax import IndiaEquityTaxLedger, indian_financial_
 from sanjaya.value.value_card import ValueCard
 
 
-def _parse_aware_dt(raw: datetime | str | None, fallback: datetime) -> datetime:
+def _parse_aware_dt(raw: datetime | str | None, ceiling: datetime) -> datetime:
+    ceiling_utc = ceiling.astimezone(UTC)
     if raw is None:
-        dt = fallback
+        dt = ceiling_utc
     elif isinstance(raw, datetime):
         dt = raw
     else:
         dt = datetime.fromisoformat(raw.strip())
     if dt.tzinfo is None or dt.utcoffset() is None:
         raise ValueError("as_of must be timezone-aware")
-    return dt.astimezone(UTC)
+    dt_utc = dt.astimezone(UTC)
+    if dt_utc > ceiling_utc:
+        raise ValueError("requested as_of cannot exceed context.as_of")
+    return dt_utc
 
 
 def _parse_day(raw: date | str) -> date:
@@ -120,7 +124,11 @@ def register_sanjaya_mcp_tools(
                 "is_investment_advice": False,
             }
         dt = _parse_aware_dt(as_of, context.as_of)
+        if isinstance(initial_shock, (bool, float)):
+            raise ValueError("initial_shock must be a Decimal or string, never bool or float")
         shock_dec = initial_shock if isinstance(initial_shock, Decimal) else Decimal(initial_shock)
+        if not shock_dec.is_finite():
+            raise ValueError("initial_shock must be a finite Decimal")
         report = context.kg.propagate_shock(
             origin_node_id,
             shock_dec,
@@ -202,6 +210,7 @@ def register_sanjaya_mcp_tools(
             else None
         )
         return {
+            "status": "available" if context.journal is not None else "unavailable",
             "autonomy_level": context.autonomy_level,
             "financial_year": fy,
             "cash_inr": cash_str,

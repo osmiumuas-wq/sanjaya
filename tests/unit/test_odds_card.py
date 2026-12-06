@@ -179,3 +179,70 @@ def test_disagreement_widening_coin_flip_and_unfavourable_blocking() -> None:
     # Invalid reserve yield exceeding hurdle is rejected at input validation
     with pytest.raises(ValidationError):
         _base_input(reserve_yield_cagr=Decimal("0.15"), hurdle_rate_cagr=Decimal("0.12"))
+
+
+def test_unfavourable_precedes_insufficient_evidence_and_uses_quantized_verdict() -> None:
+    """Negative excess return over reserve blocks even sparse grade-A compounders."""
+    sparse_unfavourable = build_odds_card(
+        _base_input(
+            division="compounders",
+            conviction_grade="A",
+            margin_of_safety=Decimal("0.45"),
+            analogs=AnalogEstimate(
+                total_observations=25,
+                effective_sample_size=10,
+                expected_return_cagr=Decimal("0.04"),
+                lower_80_cagr=Decimal("-0.02"),
+                upper_80_cagr=Decimal("0.09"),
+                prob_loss=Decimal("0.35"),
+            ),
+            simulation=SimulationEstimate(
+                path_count=10000,
+                expected_return_cagr=Decimal("0.05"),
+                lower_80_cagr=Decimal("-0.01"),
+                upper_80_cagr=Decimal("0.09"),
+            ),
+            model_view=ModelEstimate(
+                prob_beats_benchmark=Decimal("0.30"),
+                expected_return_cagr=Decimal("0.05"),
+                lower_80_cagr=Decimal("0.00"),
+                upper_80_cagr=Decimal("0.09"),
+            ),
+        )
+    )
+    assert sparse_unfavourable.verdict == "unfavourable"
+    assert sparse_unfavourable.eligible_for_risk_kernel is False
+
+    # Boundary where raw mean (~0.1199999) rounds to 0.120000 at 6 decimals:
+    # quantized verdict matches stored combined_expected_cagr == 0.120000 -> favourable.
+    boundary = build_odds_card(
+        _base_input(
+            track_record=TrackRecordEstimate(
+                scored_card_count=0,
+                trailing_brier=Decimal("0.25"),
+                baseline_brier=Decimal("0.25"),
+            ),
+            analogs=AnalogEstimate(
+                total_observations=100,
+                effective_sample_size=60,
+                expected_return_cagr=Decimal("0.12"),
+                lower_80_cagr=Decimal("0.08"),
+                upper_80_cagr=Decimal("0.16"),
+                prob_loss=Decimal("0.10"),
+            ),
+            simulation=SimulationEstimate(
+                path_count=10000,
+                expected_return_cagr=Decimal("0.1199999"),
+                lower_80_cagr=Decimal("0.08"),
+                upper_80_cagr=Decimal("0.16"),
+            ),
+            model_view=ModelEstimate(
+                prob_beats_benchmark=Decimal("0.55"),
+                expected_return_cagr=Decimal("0.12"),
+                lower_80_cagr=Decimal("0.08"),
+                upper_80_cagr=Decimal("0.16"),
+            ),
+        )
+    )
+    assert boundary.combined_expected_cagr == Decimal("0.120000")
+    assert boundary.verdict == "favourable"

@@ -19,6 +19,7 @@ from sanjaya.agents.committee import (
 )
 from sanjaya.engines.accounting import OwnerEarningsEstimate
 from sanjaya.engines.scenario_intangibles import ScenarioSeparationReport
+from sanjaya.ingest.exchange.eod import IST
 from sanjaya.ledger.audit import AuditLog
 from sanjaya.risk.models import KernelConfig, OrderStateSnapshot, ProposedOrderTransition
 from sanjaya.risk.two_key import TwoKeyDecision, TwoKeyRiskKernel
@@ -303,6 +304,8 @@ def run_nightly_allocation_pipeline(
     audit_log: AuditLog | None = None,
 ) -> NightlyAllocationOutcome:
     """Compose valuation, committee, tape, and Two-Key Risk Kernel behind code gates."""
+    if as_of.tzinfo is None or as_of.utcoffset() is None:
+        raise WorkflowError("as_of must be timezone-aware")
     if (
         not min_conviction.is_finite()
         or min_conviction < Decimal("0")
@@ -310,7 +313,31 @@ def run_nightly_allocation_pipeline(
     ):
         raise WorkflowError("min_conviction must lie in [0, 1]")
 
-    as_of_utc = as_of.astimezone(UTC) if as_of.tzinfo is not None else as_of
+    as_of_utc = as_of.astimezone(UTC)
+    max_as_of_date = max(as_of_utc.date(), as_of_utc.astimezone(IST).date())
+    clean_symbol = value_card_input.symbol.strip()
+    if not clean_symbol:
+        raise WorkflowError("value_card_input.symbol must not be blank")
+    if value_card_input.as_of > max_as_of_date:
+        raise WorkflowError("value_card_input.as_of cannot exceed pipeline as_of date")
+    if tape_snapshot.symbol != clean_symbol:
+        raise WorkflowError(f"tape_snapshot symbol {tape_snapshot.symbol!r} != {clean_symbol!r}")
+    if tape_snapshot.as_of > as_of_utc:
+        raise WorkflowError("tape_snapshot.as_of cannot exceed pipeline as_of")
+    if risk_state.as_of > as_of_utc:
+        raise WorkflowError("risk_state.as_of cannot exceed pipeline as_of")
+    if proposal.symbol is not None and proposal.symbol != clean_symbol:
+        raise WorkflowError(f"proposal symbol {proposal.symbol!r} != {clean_symbol!r}")
+    if (
+        proposal.decision_id is not None
+        and proposal.decision_id in risk_state.decisions
+        and risk_state.decisions[proposal.decision_id].symbol != clean_symbol
+    ):
+        dec_sym = risk_state.decisions[proposal.decision_id].symbol
+        raise WorkflowError(
+            f"decision {proposal.decision_id!r} symbol {dec_sym!r} != {clean_symbol!r}"
+        )
+
     log = audit_log if audit_log is not None else AuditLog()
     active_kernel = kernel if kernel is not None else TwoKeyRiskKernel()
 
@@ -368,10 +395,12 @@ def run_nightly_allocation_pipeline(
             gate=lambda card: (
                 isinstance(card, ThesisCard)
                 and card.has_red_team_and_inversion
+                and not card.red_flags
                 and card.weighted_conviction >= min_conviction
             ),
             gate_description=(
-                "ThesisCard requires red_team + inversion_munger and minimum conviction"
+                "ThesisCard requires red_team + inversion_munger, no red flags, "
+                "and minimum conviction"
             ),
         ),
         WorkflowStepSpec(

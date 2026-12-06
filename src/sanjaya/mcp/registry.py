@@ -93,20 +93,41 @@ def _clean_text(name: str, value: str) -> str:
     return cleaned
 
 
+def _fold_security_text(value: str) -> str:
+    stripped = "".join(
+        ch for ch in unicodedata.normalize("NFKC", value) if unicodedata.category(ch) != "Cf"
+    )
+    return stripped.casefold().translate(_CONFUSABLES_MAP)
+
+
 def _normalize_security_text(value: str) -> tuple[str, str]:
     """Return both whitespace-tokenized lowercase and separator-stripped lowercase forms."""
-    nfkc = unicodedata.normalize("NFKC", value).casefold().translate(_CONFUSABLES_MAP)
-    collapsed_spaces = re.sub(r"[^a-z0-9]+", " ", nfkc).strip()
-    compact = re.sub(r"[^a-z0-9]+", "", nfkc)
+    folded = _fold_security_text(value)
+    collapsed_spaces = re.sub(r"[^a-z0-9]+", " ", folded).strip()
+    compact = re.sub(r"[^a-z0-9]+", "", folded)
     return collapsed_spaces, compact
 
 
+_SPLIT_SHORT_RE = re.compile(
+    r"(?<![a-z0-9])(?:b[\W_]+u[\W_]+y|o[\W_]+t[\W_]+p|2[\W_]+f[\W_]+a|m[\W_]+f[\W_]+a)(?![a-z0-9])"
+)
+_OTP_COMPOUND_RE = re.compile(
+    r"(?:^otp|otp$|(?:get|fetch|read|send|enter|submit|verify|auth|sms|email|bypass|login|code|token)otp|"
+    r"otp(?:code|token|auth|verify|bypass|login))"
+)
+
+
 def _check_forbidden_tokens(label: str, text: str) -> None:
+    folded = _fold_security_text(text)
     spaced, compact = _normalize_security_text(text)
     words = set(spaced.split())
     for token in _FORBIDDEN_TOOL_TOKENS:
-        if token in words or (len(token) >= 4 and token in compact):
+        if token in words or (
+            (len(token) >= 4 or token in {"buy", "2fa", "mfa"}) and token in compact
+        ):
             raise ForbiddenToolError(f"forbidden {label} token {token!r}")
+    if _SPLIT_SHORT_RE.search(folded) or _OTP_COMPOUND_RE.search(compact):
+        raise ForbiddenToolError(f"forbidden {label} obfuscated token")
 
 
 def _canonical_json(value: object) -> str:

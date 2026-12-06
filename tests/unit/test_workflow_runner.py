@@ -7,6 +7,8 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
+import pytest
+
 from sanjaya.agents.committee import LensClaim, LensSubmission
 from sanjaya.ledger.audit import AuditLog
 from sanjaya.risk.models import (
@@ -18,6 +20,7 @@ from sanjaya.risk.models import (
 from sanjaya.tape.microstructure import DepthLevel, TapeSnapshot
 from sanjaya.value.value_card import ValueCardInput
 from sanjaya.workflow.runner import (
+    WorkflowError,
     WorkflowRunner,
     WorkflowStepSpec,
     run_nightly_allocation_pipeline,
@@ -231,3 +234,63 @@ def test_skill_step_cannot_self_certify_code_evaluated_gate() -> None:
     assert report.steps_skipped == ("downstream",)
     assert after_ran is False
     assert log.verify(require_nonempty=True) == 1
+
+
+def test_nightly_allocation_rejects_mismatched_symbols_future_inputs_and_red_flags() -> None:
+    """Enforces cross-step symbol binding, no look-ahead timestamps, and red-flag blocking."""
+    as_of, vc_in, submissions, tape, risk_state, config, proposal = _base_inputs()
+
+    with pytest.raises(WorkflowError, match="tape_snapshot symbol"):
+        run_nightly_allocation_pipeline(
+            as_of=as_of,
+            value_card_input=vc_in,
+            submissions=submissions,
+            snapshot_digest=SNAP,
+            tape_snapshot=tape.model_copy(update={"symbol": "INFY"}),
+            risk_state=risk_state,
+            kernel_config=config,
+            proposal=proposal,
+        )
+
+    with pytest.raises(WorkflowError, match="proposal symbol"):
+        run_nightly_allocation_pipeline(
+            as_of=as_of,
+            value_card_input=vc_in,
+            submissions=submissions,
+            snapshot_digest=SNAP,
+            tape_snapshot=tape,
+            risk_state=risk_state,
+            kernel_config=config,
+            proposal=proposal.model_copy(update={"symbol": "INFY"}),
+        )
+
+    with pytest.raises(WorkflowError, match=r"tape_snapshot\.as_of"):
+        run_nightly_allocation_pipeline(
+            as_of=as_of,
+            value_card_input=vc_in,
+            submissions=submissions,
+            snapshot_digest=SNAP,
+            tape_snapshot=tape.model_copy(update={"as_of": as_of + timedelta(minutes=5)}),
+            risk_state=risk_state,
+            kernel_config=config,
+            proposal=proposal,
+        )
+
+    flagged = (
+        submissions[0],
+        submissions[1],
+        submissions[2].model_copy(update={"red_flags": ("Promoter pledge jump",)}),
+    )
+    halted = run_nightly_allocation_pipeline(
+        as_of=as_of,
+        value_card_input=vc_in,
+        submissions=flagged,
+        snapshot_digest=SNAP,
+        tape_snapshot=tape,
+        risk_state=risk_state,
+        kernel_config=config,
+        proposal=proposal,
+    )
+    assert halted.report.status == "stopped_at_gate"
+    assert halted.report.halted_at_step == "committee"
+    assert halted.report.steps_skipped == ("tape", "risk")

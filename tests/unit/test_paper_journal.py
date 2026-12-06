@@ -8,8 +8,11 @@ from decimal import Decimal
 import pytest
 
 from sanjaya.portfolio.paper_journal import (
+    JournalLine,
+    PaperJournalEntry,
     PaperJournalError,
     PaperPortfolioJournal,
+    _compute_entry_sha256,
     verify_journal_entries,
 )
 
@@ -106,3 +109,80 @@ def test_paper_journal_idempotency_no_leverage_no_short_and_tamper_detection() -
     audit_tampered = verify_journal_entries((tampered,))
     assert audit_tampered.verified is False
     assert any("entry_sha256" in f or "broken_chain" in f for f in audit_tampered.failure_reasons)
+
+
+def test_paper_journal_hashes_description_rejects_floats_and_mid_chain_leverage() -> None:
+    """Covers description hash binding, strict Decimal args, and per-entry cash/short checks."""
+    j = PaperPortfolioJournal()
+    d1 = j.deposit_capital(amount_inr=Decimal("10000"), posted_at=T0, idempotency_key="dep")
+
+    with pytest.raises(PaperJournalError, match="price_inr"):
+        j.record_paper_buy(
+            symbol="TCS",
+            quantity=1,
+            price_inr=100.0,  # type: ignore[arg-type]
+            charges_inr=Decimal("0"),
+            posted_at=T0,
+            idempotency_key="bad-float",
+        )
+
+    tampered_desc = d1.model_copy(update={"description": "tampered description"})
+    res_desc = verify_journal_entries((tampered_desc,))
+    assert res_desc.verified is False
+    assert any("entry_sha256" in f for f in res_desc.failure_reasons)
+
+    # Synthetic chained entry where seq 1 spends cash negative even though seq 2 restores it.
+    genesis = "0" * 64
+    lines1 = (
+        JournalLine(account="equity_holdings", symbol="TCS", debit_inr=Decimal("5000")),
+        JournalLine(account="cash", credit_inr=Decimal("5000")),
+    )
+    h1 = _compute_entry_sha256(
+        seq=1,
+        entry_id="j1",
+        idempotency_key="k1",
+        payload_sha256="1" * 64,
+        prev_sha256=genesis,
+        posted_at=T0,
+        description="short cash step",
+        lines=lines1,
+    )
+    e1 = PaperJournalEntry(
+        seq=1,
+        entry_id="j1",
+        idempotency_key="k1",
+        payload_sha256="1" * 64,
+        prev_sha256=genesis,
+        entry_sha256=h1,
+        posted_at=T0,
+        description="short cash step",
+        lines=lines1,
+    )
+    lines2 = (
+        JournalLine(account="cash", debit_inr=Decimal("5000")),
+        JournalLine(account="contributed_capital", credit_inr=Decimal("5000")),
+    )
+    h2 = _compute_entry_sha256(
+        seq=2,
+        entry_id="j2",
+        idempotency_key="k2",
+        payload_sha256="2" * 64,
+        prev_sha256=h1,
+        posted_at=T0 + timedelta(minutes=1),
+        description="late deposit",
+        lines=lines2,
+    )
+    e2 = PaperJournalEntry(
+        seq=2,
+        entry_id="j2",
+        idempotency_key="k2",
+        payload_sha256="2" * 64,
+        prev_sha256=h1,
+        entry_sha256=h2,
+        posted_at=T0 + timedelta(minutes=1),
+        description="late deposit",
+        lines=lines2,
+    )
+    audit = verify_journal_entries((e1, e2))
+    assert audit.verified is False
+    assert any("NoLeverage:negative_cash_at_seq_1" in f for f in audit.failure_reasons)

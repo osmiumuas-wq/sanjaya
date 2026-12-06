@@ -87,6 +87,7 @@ def _compute_entry_sha256(
     payload_sha256: str,
     prev_sha256: str,
     posted_at: datetime,
+    description: str,
     lines: Sequence[JournalLine],
 ) -> str:
     canonical = {
@@ -96,6 +97,7 @@ def _compute_entry_sha256(
         "payload_sha256": payload_sha256,
         "prev_sha256": prev_sha256,
         "posted_at": posted_at.astimezone(UTC).isoformat(),
+        "description": description,
         "lines": [line.model_dump(mode="json") for line in lines],
     }
     raw = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -129,6 +131,7 @@ class PaperJournalEntry(_Record):
             payload_sha256=self.payload_sha256,
             prev_sha256=self.prev_sha256,
             posted_at=self.posted_at,
+            description=self.description,
             lines=self.lines,
         )
         if self.entry_sha256 != expected_hash:
@@ -170,6 +173,7 @@ def verify_journal_entries(entries: Sequence[PaperJournalEntry]) -> TrialBalance
         "contributed_capital": ZERO,
         "realised_pnl": ZERO,
     }
+    symbol_equity_balances: dict[str, Decimal] = {}
     failures: list[str] = []
 
     with localcontext(_CTX):
@@ -188,11 +192,30 @@ def verify_journal_entries(entries: Sequence[PaperJournalEntry]) -> TrialBalance
                 tot_dr += line.debit_inr
                 tot_cr += line.credit_inr
                 net_balances[line.account] += line.debit_inr - line.credit_inr
+                if line.account == "equity_holdings" and line.symbol is not None:
+                    symbol_equity_balances[line.symbol] = (
+                        symbol_equity_balances.get(line.symbol, ZERO)
+                        + line.debit_inr
+                        - line.credit_inr
+                    )
+            if net_balances["cash"] < ZERO:
+                failures.append(
+                    f"NoLeverage:negative_cash_at_seq_{expected_seq}:{net_balances['cash']}"
+                )
+            if net_balances["equity_holdings"] < ZERO:
+                failures.append(
+                    f"NoShortPosition:negative_total_equity_at_seq_{expected_seq}:"
+                    f"{net_balances['equity_holdings']}"
+                )
+            for sym_name, sym_bal in sorted(symbol_equity_balances.items()):
+                if sym_bal < ZERO:
+                    failures.append(
+                        f"NoShortPosition:negative_equity_at_seq_{expected_seq}:"
+                        f"{sym_name}:{sym_bal}"
+                    )
 
-    if tot_dr != tot_cr:
-        failures.append(f"trial_balance_mismatch:{tot_dr}!={tot_cr}")
-    if net_balances["cash"] < ZERO:
-        failures.append(f"NoLeverage:negative_cash_balance:{net_balances['cash']}")
+        if tot_dr != tot_cr:
+            failures.append(f"trial_balance_mismatch:{tot_dr}!={tot_cr}")
 
     return TrialBalanceVerification(
         verified=(len(failures) == 0),
@@ -250,6 +273,7 @@ class PaperPortfolioJournal:
     ) -> PaperJournalEntry:
         seq = len(self._entries) + 1
         prev_hash = self._entries[-1].entry_sha256 if self._entries else _GENESIS_HASH
+        clean_desc = description.strip()
         entry_hash = _compute_entry_sha256(
             seq=seq,
             entry_id=entry_id.strip(),
@@ -257,6 +281,7 @@ class PaperPortfolioJournal:
             payload_sha256=payload_digest,
             prev_sha256=prev_hash,
             posted_at=posted_at,
+            description=clean_desc,
             lines=lines,
         )
         entry = PaperJournalEntry(
@@ -267,7 +292,7 @@ class PaperPortfolioJournal:
             prev_sha256=prev_hash,
             entry_sha256=entry_hash,
             posted_at=posted_at,
-            description=description.strip(),
+            description=clean_desc,
             lines=lines,
         )
         self._entries.append(entry)
@@ -321,7 +346,8 @@ class PaperPortfolioJournal:
             description=note,
             lines=lines,
         )
-        self._cash_inr += amount_inr
+        with localcontext(_CTX):
+            self._cash_inr += amount_inr
         return entry
 
     def record_paper_buy(
@@ -339,9 +365,13 @@ class PaperPortfolioJournal:
             raise PaperJournalError("symbol cannot be empty")
         if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
             raise PaperJournalError("quantity must be integer >= 1")
-        if not price_inr.is_finite() or price_inr <= ZERO:
+        if not isinstance(price_inr, Decimal) or not price_inr.is_finite() or price_inr <= ZERO:
             raise PaperJournalError("price_inr must be strictly positive Decimal")
-        if not charges_inr.is_finite() or charges_inr < ZERO:
+        if (
+            not isinstance(charges_inr, Decimal)
+            or not charges_inr.is_finite()
+            or charges_inr < ZERO
+        ):
             raise PaperJournalError("charges_inr must be non-negative Decimal")
         if posted_at.tzinfo is None or posted_at.utcoffset() is None:
             raise PaperJournalError("posted_at must be timezone-aware")
@@ -384,7 +414,8 @@ class PaperPortfolioJournal:
             description=f"A1 paper buy {quantity} {clean_sym} @ {price_inr}",
             lines=tuple(lines_list),
         )
-        self._cash_inr -= total_out
+        with localcontext(_CTX):
+            self._cash_inr -= total_out
         self._lots.setdefault(clean_sym, []).append((quantity, price_inr))
         return entry
 
@@ -403,9 +434,13 @@ class PaperPortfolioJournal:
             raise PaperJournalError("symbol cannot be empty")
         if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
             raise PaperJournalError("quantity must be integer >= 1")
-        if not price_inr.is_finite() or price_inr <= ZERO:
+        if not isinstance(price_inr, Decimal) or not price_inr.is_finite() or price_inr <= ZERO:
             raise PaperJournalError("price_inr must be strictly positive Decimal")
-        if not charges_inr.is_finite() or charges_inr < ZERO:
+        if (
+            not isinstance(charges_inr, Decimal)
+            or not charges_inr.is_finite()
+            or charges_inr < ZERO
+        ):
             raise PaperJournalError("charges_inr must be non-negative Decimal")
         if posted_at.tzinfo is None or posted_at.utcoffset() is None:
             raise PaperJournalError("posted_at must be timezone-aware")
@@ -481,7 +516,8 @@ class PaperPortfolioJournal:
             description=f"A1 paper sell {quantity} {clean_sym} @ {price_inr}",
             lines=tuple(lines_list),
         )
-        self._cash_inr += net_cash_in
+        with localcontext(_CTX):
+            self._cash_inr += net_cash_in
         self._lots[clean_sym] = updated_lots
         return entry
 

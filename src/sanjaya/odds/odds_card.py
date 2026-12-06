@@ -222,7 +222,8 @@ def build_odds_card(inputs: OddsCardInput) -> OddsCard:
             inputs.model_view.expected_return_cagr,
         )
         dispersion = max(expectations) - min(expectations)
-        widened = dispersion > inputs.disagreement_threshold
+        dispersion_q = _q6(dispersion)
+        widened = dispersion_q > inputs.disagreement_threshold
         if widened:
             half_pad = dispersion / _TWO
             combined_lower -= half_pad
@@ -231,18 +232,17 @@ def build_odds_card(inputs: OddsCardInput) -> OddsCard:
         combined_expected_q = _q6(combined_expected)
         combined_lower_q = _q6(combined_lower)
         combined_upper_q = _q6(combined_upper)
-        dispersion_q = _q6(dispersion)
 
-        if (
-            inputs.analogs.effective_sample_size < _MIN_EFFECTIVE_ANALOGS
-            or dispersion > inputs.disagreement_threshold * _TWO
-        ):
-            verdict: OddsVerdict = "insufficient_evidence"
-        elif combined_expected < inputs.reserve_yield_cagr:
-            verdict = "unfavourable"
+        if combined_expected_q < inputs.reserve_yield_cagr:
+            verdict: OddsVerdict = "unfavourable"
         elif (
-            combined_expected >= inputs.hurdle_rate_cagr
-            and combined_lower > inputs.reserve_yield_cagr
+            inputs.analogs.effective_sample_size < _MIN_EFFECTIVE_ANALOGS
+            or dispersion_q > inputs.disagreement_threshold * _TWO
+        ):
+            verdict = "insufficient_evidence"
+        elif (
+            combined_expected_q >= inputs.hurdle_rate_cagr
+            and combined_lower_q > inputs.reserve_yield_cagr
             and not widened
         ):
             verdict = "favourable"

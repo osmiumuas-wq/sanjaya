@@ -244,3 +244,27 @@ def test_forbidden_order_or_auth_tool_blocked_in_registry() -> None:
             handler=lambda: None,
             read_only=True,
         )
+
+
+def test_mcp_tools_block_future_as_of_and_float_shock_and_report_unavailable_portfolio() -> None:
+    """Blocks look-ahead as_of parameters, float shocks, and missing journal silence."""
+    registry = ReadOnlyMcpRegistry()
+    register_sanjaya_mcp_tools(registry, _full_context())
+    future_iso = "2026-12-04T12:00:01+00:00"
+
+    with pytest.raises(ValueError, match=r"exceed context\.as_of"):
+        registry.call("explain_move", symbol="TCS", as_of=future_iso)
+    with pytest.raises(ValueError, match=r"exceed context\.as_of"):
+        registry.call(
+            "event_impact", origin_node_id="AI_DEMAND", initial_shock="5", as_of=future_iso
+        )
+    with pytest.raises(ValueError, match=r"exceed context\.as_of"):
+        registry.call("screen", symbols=["TCS"], feature_names=["roce_pct"], as_of=future_iso)
+    with pytest.raises(ValueError, match="never bool or float"):
+        registry.call("event_impact", origin_node_id="AI_DEMAND", initial_shock=1.5)
+
+    bare_registry = ReadOnlyMcpRegistry()
+    register_sanjaya_mcp_tools(bare_registry, McpContext(as_of=_ts()))
+    state = bare_registry.call("portfolio_state")
+    assert state["status"] == "unavailable"
+    assert state["cash_inr"] is None
