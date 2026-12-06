@@ -173,6 +173,7 @@ def apply_demerger_cost_split(
             Decimal("0.01"), rounding=ROUND_HALF_EVEN
         )
         demerged_cost = original_lot.total_cost_basis_inr - parent_cost
+        total_split = parent_cost + demerged_cost
 
     parent_new = EquityTaxLot(
         lot_id=parent_lot_id.strip(),
@@ -193,7 +194,7 @@ def apply_demerger_cost_split(
         demerged_lot=demerged_new,
         preserved_original_acquired_on=original_lot.acquired_on,
         total_original_cost_basis_inr=original_lot.total_cost_basis_inr,
-        total_split_cost_basis_inr=parent_cost + demerged_cost,
+        total_split_cost_basis_inr=total_split,
     )
 
 
@@ -209,8 +210,11 @@ class IndiaEquityTaxLedger:
         return tuple(self._lots_by_symbol.get(symbol.strip(), ()))
 
     def remaining_exemption_for_fy(self, fy: str) -> Decimal:
+        clean_fy = fy.strip()
+        if not clean_fy:
+            raise IndiaEquityTaxError("fy must not be empty")
         with localcontext(_CTX):
-            used = self._exemption_used_by_fy.get(fy, ZERO)
+            used = self._exemption_used_by_fy.get(clean_fy, ZERO)
             return max(ZERO, self.policy.ltcg_annual_exemption_inr - used)
 
     def add_lot(self, lot: EquityTaxLot) -> None:
@@ -244,6 +248,10 @@ class IndiaEquityTaxLedger:
             or (sale_price_inr <= ZERO)
         ):
             raise IndiaEquityTaxError("sale_price_inr must be strictly positive Decimal")
+        if sold_on < self.policy.effective_from:
+            raise IndiaEquityTaxError(
+                f"sold_on {sold_on} precedes policy effective_from {self.policy.effective_from}"
+            )
 
         lots = self._lots_by_symbol.get(clean_sym, [])
         held = sum(lot.quantity for lot in lots)
@@ -394,13 +402,15 @@ class IndiaEquityTaxLedger:
     ) -> LtcgExemptionHarvestVerdict:
         """Evaluate year-end LTCG exemption harvest vs exact round-trip market charges."""
         if (
-            not eligible_unrealised_ltcg_inr.is_finite()
+            not isinstance(eligible_unrealised_ltcg_inr, Decimal)
+            or not isinstance(round_trip_charges_inr, Decimal)
+            or not eligible_unrealised_ltcg_inr.is_finite()
             or eligible_unrealised_ltcg_inr < ZERO
             or not round_trip_charges_inr.is_finite()
             or round_trip_charges_inr < ZERO
         ):
             raise IndiaEquityTaxError(
-                "harvest gain and round_trip_charges_inr must be non-negative"
+                "harvest gain and round_trip_charges_inr must be non-negative Decimals"
             )
         fy = indian_financial_year(as_of)
         rem_exempt = self.remaining_exemption_for_fy(fy)

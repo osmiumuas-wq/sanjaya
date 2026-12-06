@@ -179,3 +179,24 @@ def test_bitemporal_filtering_business_groups_and_endpoint_validation() -> None:
                 source_doc_ref="bad:ref",
             )
         )
+
+    with pytest.raises(KnowledgeGraphError, match="initial_shock"):
+        kg.propagate_shock(
+            "GRP_T",
+            1.5,  # type: ignore[arg-type]
+            as_of=_ts(2026, 5, 15),
+        )
+    with pytest.raises(KnowledgeGraphError, match="damping"):
+        kg.propagate_shock(
+            "GRP_T",
+            Decimal("10"),
+            as_of=_ts(2026, 5, 15),
+            damping=0.7,  # type: ignore[arg-type]
+        )
+    with pytest.raises(KnowledgeGraphError, match="max_hops"):
+        kg.propagate_shock(
+            "GRP_T",
+            Decimal("10"),
+            as_of=_ts(2026, 5, 15),
+            max_hops=True,
+        )

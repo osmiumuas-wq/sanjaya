@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from sanjaya.research.crown_scorecard import (
     CrownMetricsInput,
     evaluate_crown_scorecard,
@@ -104,3 +106,18 @@ def test_owner_letter_renders_candour_sections_and_citations() -> None:
     assert "Missed Stage 1 tranche" in letter
     assert "Criterion 8 (Temperament)" in letter
     assert "tm:snapshot:2027-06-30" in letter
+
+    with pytest.raises(ValueError, match="single-line text"):
+        render_owner_letter_markdown(
+            scorecard,
+            mistakes_of_commission=("bad\n# Injected Heading",),
+            mistakes_of_omission=(),
+            citation_refs=("ledger:audit:tip:abcd",),
+        )
+    with pytest.raises(ValueError, match="single-line text"):
+        render_owner_letter_markdown(
+            scorecard,
+            mistakes_of_commission=(),
+            mistakes_of_omission=(),
+            citation_refs=("   ",),
+        )

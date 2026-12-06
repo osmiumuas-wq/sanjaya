@@ -5,8 +5,11 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from sanjaya.tax.india_equity_tax import (
     EquityTaxLot,
+    IndiaEquityTaxError,
     IndiaEquityTaxLedger,
     IndiaEquityTaxPolicy,
     apply_demerger_cost_split,
@@ -125,3 +128,31 @@ def test_india_equity_tax_exemption_harvest_and_demerger_cost_split() -> None:
     assert split.demerged_lot.total_cost_basis_inr == Decimal("72000.00")
     assert split.demerged_lot.acquired_on == date(2023, 7, 19)
     assert split.total_split_cost_basis_inr == orig.total_cost_basis_inr
+
+
+def test_tax_ledger_rejects_floats_blank_fy_and_pre_policy_sale() -> None:
+    ledger = IndiaEquityTaxLedger(_policy())
+    ledger.add_lot(
+        EquityTaxLot(
+            lot_id="l1",
+            symbol="TCS",
+            acquired_on=date(2025, 6, 1),
+            quantity=10,
+            total_cost_basis_inr=Decimal("30000"),
+        )
+    )
+    with pytest.raises(IndiaEquityTaxError, match="non-negative Decimals"):
+        ledger.evaluate_ltcg_exemption_harvest(
+            as_of=date(2026, 3, 20),
+            eligible_unrealised_ltcg_inr=10000.0,  # type: ignore[arg-type]
+            round_trip_charges_inr=Decimal("100"),
+        )
+    with pytest.raises(IndiaEquityTaxError, match="fy must not be empty"):
+        ledger.remaining_exemption_for_fy("   ")
+    with pytest.raises(IndiaEquityTaxError, match="precedes policy effective_from"):
+        ledger.estimate_pre_sale_tax(
+            symbol="TCS",
+            quantity=1,
+            sale_price_inr=Decimal("3500"),
+            sold_on=date(2025, 3, 1),
+        )

@@ -13,6 +13,7 @@ from sanjaya.decision.order_state_machine import (
     PaperStateMachineError,
 )
 from sanjaya.risk.models import DecisionRecord, KernelConfig, verify_tla_invariants
+from sanjaya.standing.standing_book import StandingBookError, StandingOrderBook
 
 T0 = datetime(2026, 12, 6, 9, 15, tzinfo=UTC)
 
@@ -168,3 +169,22 @@ def test_500_step_randomised_trace_preserves_all_tla_safety_invariants() -> None
         except PaperStateMachineError:
             pass
         assert verify_tla_invariants(sm.snapshot(), sm.config).all_passed is True
+
+
+def test_backwards_session_clock_and_float_standing_order_rejected() -> None:
+    sm = _machine()
+    with pytest.raises(PaperStateMachineError, match="cannot precede"):
+        sm.record_manual_session_login(at=T0 - timedelta(minutes=1))
+
+    sm.record_manual_session_login(at=T0 + timedelta(minutes=1))
+    with pytest.raises(PaperStateMachineError, match="cannot precede"):
+        sm.record_session_logout(at=T0)
+
+    book = StandingOrderBook(max_standing_value_inr=Decimal("25000"))
+    with pytest.raises(StandingBookError, match="must be Decimal"):
+        book.place_standing(
+            symbol="TCS",
+            value_inr=10000.0,  # type: ignore[arg-type]
+            buy_below_price_inr=Decimal("3200"),
+            placed_at=T0,
+        )

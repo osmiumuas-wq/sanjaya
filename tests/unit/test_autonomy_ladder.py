@@ -111,3 +111,14 @@ def test_automatic_demotions_override_promotion_readiness() -> None:
     )
     assert a0_data_fail.action == "demote"
     assert a0_data_fail.recommended_level == "R"
+
+    a2_data_fail = evaluate_autonomy_transition(
+        _clean(
+            current_level="A2",
+            clean_days_at_current_level=100,
+            repeated_data_failures=True,
+            owner_signature_ref="sig:owner:ready",
+        )
+    )
+    assert a2_data_fail.action == "demote"
+    assert a2_data_fail.recommended_level == "A1"

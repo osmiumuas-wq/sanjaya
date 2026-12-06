@@ -217,14 +217,28 @@ class IndiaEconomicKG:
         clean_origin = origin_node_id.strip()
         if clean_origin not in self._nodes:
             raise KnowledgeGraphError(f"unknown origin node {origin_node_id!r}")
-        if not initial_shock.is_finite():
-            raise KnowledgeGraphError("initial_shock must be finite")
-        if max_hops < 1 or max_hops > 10:
+        if not isinstance(initial_shock, Decimal) or not initial_shock.is_finite():
+            raise KnowledgeGraphError("initial_shock must be a finite Decimal")
+        if (
+            isinstance(max_hops, bool)
+            or not isinstance(max_hops, int)
+            or max_hops < 1
+            or max_hops > 10
+        ):
             raise KnowledgeGraphError("max_hops must lie in [1, 10]")
-        if not damping.is_finite() or damping <= _ZERO or damping > _ONE:
+        if (
+            not isinstance(damping, Decimal)
+            or not damping.is_finite()
+            or damping <= _ZERO
+            or damping > _ONE
+        ):
             raise KnowledgeGraphError("damping must lie in (0, 1]")
-        if not min_abs_impact.is_finite() or min_abs_impact < _ZERO:
-            raise KnowledgeGraphError("min_abs_impact must be finite and >= 0")
+        if (
+            not isinstance(min_abs_impact, Decimal)
+            or not min_abs_impact.is_finite()
+            or min_abs_impact < _ZERO
+        ):
+            raise KnowledgeGraphError("min_abs_impact must be a finite non-negative Decimal")
 
         as_of_utc, _ = _normalise_as_of(as_of)
         active = self.active_edges_as_of(as_of_utc)

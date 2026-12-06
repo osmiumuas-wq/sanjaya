@@ -152,3 +152,16 @@ def test_verify_tla_invariants_detects_all_six_safety_violations() -> None:
     assert "NoExecutableAfterKill:pending_decision:d-still-cleared" in rep.violated_invariants
     assert "NoExecutableAfterKill:standing_active:WIPRO" in rep.violated_invariants
     assert "StandingCap:WIPRO" in rep.violated_invariants
+
+    conflict_state = OrderStateSnapshot(
+        as_of=T0,
+        mode="A1_paper",
+        cash_inr=Decimal("100000"),
+        standing_active=MappingProxyType({"TCS": True, "INFY": True}),
+        standing_values_inr=MappingProxyType({"INFY": Decimal("10000")}),
+        frozen_symbols=MappingProxyType({"INFY": True}),
+    )
+    conflict_rep = verify_tla_invariants(conflict_state, cfg)
+    assert conflict_rep.all_passed is False
+    assert "StandingValueInvalid:TCS" in conflict_rep.violated_invariants
+    assert "FrozenAndActiveConflict:INFY" in conflict_rep.violated_invariants

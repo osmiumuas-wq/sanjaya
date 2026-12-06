@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
 from types import MappingProxyType
 
 from sanjaya.risk.models import (
@@ -23,6 +23,9 @@ from sanjaya.standing.standing_book import StandingBookSnapshot, StandingOrderBo
 
 class PaperStateMachineError(RiskKernelError):
     """Transition rejected by TwoKeyRiskKernel or invalid A0/A1 operational precondition."""
+
+
+_CTX = Context(prec=28, rounding=ROUND_HALF_EVEN)
 
 
 class PaperOrderStateMachine:
@@ -126,7 +129,10 @@ class PaperOrderStateMachine:
             raise PaperStateMachineError("at must be timezone-aware")
         if self._session_active:
             raise PaperStateMachineError("broker session already active")
-        self._as_of = at.astimezone(UTC)
+        at_utc = at.astimezone(UTC)
+        if at_utc < self._as_of:
+            raise PaperStateMachineError("session timestamp cannot precede current state as_of")
+        self._as_of = at_utc
         self._session_active = True
         self._assert_kernel_and_invariants_after()
 
@@ -136,7 +142,10 @@ class PaperOrderStateMachine:
             raise PaperStateMachineError("at must be timezone-aware")
         if not self._session_active:
             raise PaperStateMachineError("no active broker session")
-        self._as_of = at.astimezone(UTC)
+        at_utc = at.astimezone(UTC)
+        if at_utc < self._as_of:
+            raise PaperStateMachineError("session timestamp cannot precede current state as_of")
+        self._as_of = at_utc
         self._session_active = False
         self._assert_kernel_and_invariants_after()
 
@@ -203,8 +212,11 @@ class PaperOrderStateMachine:
             )
         )
         dec = self._decisions[decision_id]
-        self._cash_inr -= dec.value_inr
-        self._positions_inr[dec.symbol] = self._positions_inr.get(dec.symbol, ZERO) + dec.value_inr
+        with localcontext(_CTX):
+            self._cash_inr -= dec.value_inr
+            self._positions_inr[dec.symbol] = (
+                self._positions_inr.get(dec.symbol, ZERO) + dec.value_inr
+            )
         updated = dec.model_copy(update={"status": "filled"})
         self._decisions[decision_id] = updated
         self._assert_kernel_and_invariants_after()
@@ -228,8 +240,11 @@ class PaperOrderStateMachine:
             )
         )
         dec = self._decisions[decision_id]
-        self._cash_inr -= dec.value_inr
-        self._positions_inr[dec.symbol] = self._positions_inr.get(dec.symbol, ZERO) + dec.value_inr
+        with localcontext(_CTX):
+            self._cash_inr -= dec.value_inr
+            self._positions_inr[dec.symbol] = (
+                self._positions_inr.get(dec.symbol, ZERO) + dec.value_inr
+            )
         updated = dec.model_copy(update={"status": "filled"})
         self._decisions[decision_id] = updated
         self._assert_kernel_and_invariants_after()
@@ -262,10 +277,11 @@ class PaperOrderStateMachine:
         """Fill a resting standing order (allowed across logged-out session) and freeze symbol."""
         self._check_kernel(ProposedOrderTransition(action="fill_standing", symbol=symbol))
         entry = self._standing.mark_filled_and_freeze(symbol)
-        self._cash_inr -= entry.value_inr
-        self._positions_inr[entry.symbol] = (
-            self._positions_inr.get(entry.symbol, ZERO) + entry.value_inr
-        )
+        with localcontext(_CTX):
+            self._cash_inr -= entry.value_inr
+            self._positions_inr[entry.symbol] = (
+                self._positions_inr.get(entry.symbol, ZERO) + entry.value_inr
+            )
         self._assert_kernel_and_invariants_after()
 
     def review_standing_fill(self, symbol: str, *, reason: str) -> None:

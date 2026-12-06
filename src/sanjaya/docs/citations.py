@@ -132,9 +132,14 @@ def chunk_document(
 ) -> tuple[CitationChunk, ...]:
     """Deterministically slice ``doc.raw_text`` into overlapping citation-anchored chunks."""
     doc = DocumentRecord.model_validate(doc)
-    if max_chars < 1:
-        raise CitationError("max_chars must be >= 1")
-    if overlap_chars < 0 or overlap_chars >= max_chars:
+    if isinstance(max_chars, bool) or not isinstance(max_chars, int) or max_chars < 1:
+        raise CitationError("max_chars must be integer >= 1")
+    if (
+        isinstance(overlap_chars, bool)
+        or not isinstance(overlap_chars, int)
+        or overlap_chars < 0
+        or overlap_chars >= max_chars
+    ):
         raise CitationError("overlap_chars must satisfy 0 <= overlap_chars < max_chars")
 
     step = max_chars - overlap_chars
@@ -197,6 +202,8 @@ def bind_fact_to_citation(
     """Bind a numeric metric strictly to a verified citation span and verbatim excerpt."""
     if not verify_citation_span(doc, chunk):
         raise CitationError("chunk failed citation span verification against DocumentRecord")
+    if not isinstance(value, Decimal) or not value.is_finite():
+        raise CitationError("fact value must be a finite Decimal, never float or bool")
     if not quote_excerpt.strip() or quote_excerpt not in chunk.text:
         raise CitationError("quote_excerpt must appear verbatim inside verified chunk text")
 

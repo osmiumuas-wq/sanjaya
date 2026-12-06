@@ -122,13 +122,18 @@ def evaluate_autonomy_transition(metrics: AutonomyMetrics) -> AutonomyTransition
                 requires_owner_signature=False,
                 reasons=("demote_A2_to_A0:system_fault",),
             )
-        if integrity_fault or metrics.operational_errors > 0 or metrics.risk_brake_tripped:
+        if (
+            integrity_fault
+            or metrics.operational_errors > 0
+            or metrics.risk_brake_tripped
+            or metrics.repeated_data_failures
+        ):
             return AutonomyTransitionVerdict(
                 current_level=lvl,
                 recommended_level="A1",
                 action="demote",
                 requires_owner_signature=False,
-                reasons=("demote_A2_to_A1:kernel_reconciliation_order_or_brake_fault",),
+                reasons=("demote_A2_to_A1:kernel_reconciliation_order_data_or_brake_fault",),
             )
     elif lvl == "A1" and any_operational_fault:
         return AutonomyTransitionVerdict(

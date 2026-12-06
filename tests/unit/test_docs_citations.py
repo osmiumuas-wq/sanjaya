@@ -112,3 +112,18 @@ def test_tamper_ungrounded_excerpt_and_pre_publication_known_at_rejected() -> No
         raw_text="Operating cash flow was INR 11,000 crore in FY2026.",
     )
     assert verify_citation_span(other_doc, chunk) is False
+
+    with pytest.raises(CitationError, match="max_chars"):
+        chunk_document(doc, max_chars=True)
+
+    with pytest.raises(CitationError, match="never float or bool"):
+        bind_fact_to_citation(
+            doc,
+            chunk,
+            fact_id="F_FLOAT",
+            metric_name="ocf_inr_cr",
+            value=12340.5,  # type: ignore[arg-type]
+            unit="inr_cr",
+            period_label="FY2026",
+            quote_excerpt="INR 12,340 crore",
+        )

@@ -126,3 +126,47 @@ def test_two_consecutive_negative_quarters_demote_trial_from_voting() -> None:
     assert by_id["ALPHA"].weight == Decimal("0.750000")
     assert by_id["GAMMA"].weight == Decimal("0.250000")
     assert sum((w.weight for w in weights), Decimal("0")) == Decimal("1.000000")
+
+
+def test_law4_blocks_pre_registration_predictions_bad_bins_and_float_bss() -> None:
+    registry = ModelTrialRegistry()
+    registry.register_trial(_spec("ALPHA"))
+
+    # Prediction after training_cutoff_at (2025-12-31) but before registered_at (2026-01-02).
+    with pytest.raises(ModelRegistryError, match="registered_at"):
+        registry.record_prediction(
+            ScoredPrediction(
+                prediction_id="P_EARLY",
+                trial_id="ALPHA",
+                predicted_prob=Decimal("0.7"),
+                realised_outcome=1,
+                predicted_at=_ts(2026, 1, 1),
+                resolved_at=_ts(2026, 4, 1),
+            )
+        )
+
+    registry.record_prediction(
+        ScoredPrediction(
+            prediction_id="P_OK",
+            trial_id="ALPHA",
+            predicted_prob=Decimal("0.7"),
+            realised_outcome=1,
+            predicted_at=_ts(2026, 1, 10),
+            resolved_at=_ts(2026, 4, 1),
+        )
+    )
+    with pytest.raises(ModelRegistryError, match="num_bins"):
+        registry.evaluate_calibration("ALPHA", num_bins=True)
+
+    with pytest.raises(ModelRegistryError, match="duplicate trial_id"):
+        registry.compute_brier_skill_weights(
+            {
+                "ALPHA": (Decimal("0.1"), Decimal("0.1")),
+                " ALPHA ": (Decimal("0.2"), Decimal("0.2")),
+            }
+        )
+
+    with pytest.raises(ModelRegistryError, match="non-finite BSS Decimal"):
+        registry.compute_brier_skill_weights(
+            {"ALPHA": (0.1, Decimal("0.1"))}  # type: ignore[dict-item]
+        )

@@ -139,8 +139,12 @@ class StandingOrderBook:
             or max_standing_value_inr < ZERO
         ):
             raise StandingBookError("max_standing_value_inr must be finite non-negative Decimal")
-        self.max_standing_value_inr = max_standing_value_inr
+        self._max_standing_value_inr = max_standing_value_inr
         self._entries: dict[str, StandingOrderEntry] = {}
+
+    @property
+    def max_standing_value_inr(self) -> Decimal:
+        return self._max_standing_value_inr
 
     @property
     def entries(self) -> Mapping[str, StandingOrderEntry]:
@@ -155,6 +159,8 @@ class StandingOrderBook:
         placed_at: datetime,
     ) -> StandingOrderEntry:
         """Rest one new standing order if not already active or frozen for review."""
+        if not isinstance(value_inr, Decimal) or not isinstance(buy_below_price_inr, Decimal):
+            raise StandingBookError("value_inr and buy_below_price_inr must be Decimal")
         clean_sym = symbol.strip()
         existing = self._entries.get(clean_sym)
         if existing is not None:

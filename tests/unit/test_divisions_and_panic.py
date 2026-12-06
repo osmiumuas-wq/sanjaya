@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+import pytest
+
 from sanjaya.decision.divisions_and_panic import (
     AllocationOpportunity,
+    DivisionAllocationError,
     PanicCandidate,
     PanicMarketState,
     allocate_evening_capital,
@@ -183,3 +186,46 @@ def test_workout_gate_and_ranges_are_targets_not_obligations() -> None:
     assert plan.rejected["LOW_CAGR_ARB"] == "workout_cagr_below_15pct"
     # Remaining cash stays safely idle in reserve
     assert plan.remaining_cash_inr == Decimal("360000.00")
+
+
+def test_allocator_rejects_unknown_divisions_duplicate_symbols_and_floats() -> None:
+    with pytest.raises(DivisionAllocationError, match="unknown division"):
+        allocate_evening_capital(
+            total_capital_inr=Decimal("1000000"),
+            available_cash_inr=Decimal("300000"),
+            current_division_exposure_inr={"rogue_div": Decimal("1000")},  # type: ignore[dict-item]
+            opportunities=(),
+        )
+
+    with pytest.raises(DivisionAllocationError, match="duplicate opportunity"):
+        allocate_evening_capital(
+            total_capital_inr=Decimal("1000000"),
+            available_cash_inr=Decimal("300000"),
+            current_division_exposure_inr={},
+            opportunities=(
+                AllocationOpportunity(
+                    symbol="TCS",
+                    division="compounders",
+                    expected_after_tax_cagr=Decimal("0.18"),
+                    certainty_weight=Decimal("0.9"),
+                    requested_inr=Decimal("20000"),
+                    odds_eligible=True,
+                ),
+                AllocationOpportunity(
+                    symbol="TCS",
+                    division="value",
+                    expected_after_tax_cagr=Decimal("0.19"),
+                    certainty_weight=Decimal("0.8"),
+                    requested_inr=Decimal("20000"),
+                    odds_eligible=True,
+                ),
+            ),
+        )
+
+    with pytest.raises(DivisionAllocationError, match="total_capital_inr"):
+        allocate_evening_capital(
+            total_capital_inr=1000000.0,  # type: ignore[arg-type]
+            available_cash_inr=Decimal("300000"),
+            current_division_exposure_inr={},
+            opportunities=(),
+        )

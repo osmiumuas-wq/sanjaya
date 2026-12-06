@@ -151,6 +151,11 @@ class ModelTrialRegistry:
                 f"Law 4 violation: prediction {pred.prediction_id!r} precedes "
                 f"training_cutoff_at for trial {pred.trial_id!r}"
             )
+        if pred.predicted_at < spec.registered_at:
+            raise ModelRegistryError(
+                f"Law 4 violation: prediction {pred.prediction_id!r} precedes "
+                f"registered_at for trial {pred.trial_id!r}"
+            )
         self._predictions[pred.prediction_id] = pred
         self._predictions_by_trial[pred.trial_id].append(pred)
 
@@ -164,8 +169,8 @@ class ModelTrialRegistry:
         clean_id = trial_id.strip()
         if clean_id not in self._trials:
             raise ModelRegistryError(f"unregistered trial_id {trial_id!r}")
-        if num_bins < 1:
-            raise ModelRegistryError("num_bins must be >= 1")
+        if isinstance(num_bins, bool) or not isinstance(num_bins, int) or num_bins < 1:
+            raise ModelRegistryError("num_bins must be integer >= 1")
         preds = self._predictions_by_trial.get(clean_id, [])
         if not preds:
             raise ModelRegistryError(f"trial {clean_id!r} has no resolved predictions")
@@ -219,31 +224,38 @@ class ModelTrialRegistry:
 
         parsed: dict[str, tuple[Decimal, Decimal, bool, Decimal, str]] = {}
         total_positive = _ZERO
-        for raw_id in sorted(trailing_quarters):
-            clean_id = raw_id.strip()
-            if clean_id not in self._trials:
-                raise ModelRegistryError(f"unregistered trial_id {raw_id!r}")
-            q1, q2 = trailing_quarters[raw_id]
-            if not q1.is_finite() or not q2.is_finite():
-                raise ModelRegistryError(f"non-finite BSS for trial {clean_id!r}")
+        with localcontext(_DEC_CTX):
+            for raw_id in sorted(trailing_quarters):
+                clean_id = raw_id.strip()
+                if clean_id not in self._trials:
+                    raise ModelRegistryError(f"unregistered trial_id {raw_id!r}")
+                if clean_id in parsed:
+                    raise ModelRegistryError(f"duplicate trial_id {clean_id!r}")
+                q1, q2 = trailing_quarters[raw_id]
+                if (
+                    not isinstance(q1, Decimal)
+                    or not isinstance(q2, Decimal)
+                    or not q1.is_finite()
+                    or not q2.is_finite()
+                ):
+                    raise ModelRegistryError(f"non-finite BSS Decimal for trial {clean_id!r}")
 
-            if q1 < _ZERO and q2 < _ZERO:
-                eligible = False
-                score = _ZERO
-                reason = "demoted: negative Brier skill for two consecutive quarters"
-            else:
-                eligible = True
-                with localcontext(_DEC_CTX):
-                    avg = (q1 + q2) / _TWO
-                if avg > _ZERO:
-                    score = avg
-                    total_positive += score
-                    reason = "active positive trailing Brier skill"
-                else:
+                if q1 < _ZERO and q2 < _ZERO:
+                    eligible = False
                     score = _ZERO
-                    reason = "eligible but non-positive trailing average Brier skill"
+                    reason = "demoted: negative Brier skill for two consecutive quarters"
+                else:
+                    eligible = True
+                    avg = (q1 + q2) / _TWO
+                    if avg > _ZERO:
+                        score = avg
+                        total_positive += score
+                        reason = "active positive trailing Brier skill"
+                    else:
+                        score = _ZERO
+                        reason = "eligible but non-positive trailing average Brier skill"
 
-            parsed[clean_id] = (q1, q2, eligible, score, reason)
+                parsed[clean_id] = (q1, q2, eligible, score, reason)
 
         weights_map: dict[str, Decimal] = {}
         with localcontext(_DEC_CTX):
@@ -259,7 +271,9 @@ class ModelTrialRegistry:
                     allocated += w
                 residual = _ONE.quantize(_Q6) - allocated
                 if residual != _ZERO:
-                    weights_map[best_id] = _q6(weights_map[best_id] + residual)
+                    weights_map[best_id] = max(
+                        _ZERO.quantize(_Q6), _q6(weights_map[best_id] + residual)
+                    )
             else:
                 for tid in parsed:
                     weights_map[tid] = _ZERO.quantize(_Q6)

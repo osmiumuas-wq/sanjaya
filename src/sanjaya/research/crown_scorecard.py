@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
@@ -25,6 +26,7 @@ CriterionStatus = Literal["pass", "fail", "provisional_on_track", "not_yet"]
 CrownAwardStatus = Literal["crown_earned", "provisional_crown", "contender"]
 
 _ONE = Decimal("1")
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
 _FILING_MIN = Decimal("0.999")
 _SPEED_MAX_SEC = Decimal("60")
 _ACCURACY_95 = Decimal("0.95")
@@ -299,6 +301,16 @@ def render_owner_letter_markdown(
 ) -> str:
     """Render an Article 12 candid quarterly Owner's Letter grounded in ledger metrics."""
     scorecard = CrownScorecardReport.model_validate(scorecard)
+    for label, entries in (
+        ("mistakes_of_commission", mistakes_of_commission),
+        ("mistakes_of_omission", mistakes_of_omission),
+        ("citation_refs", citation_refs),
+    ):
+        for entry in entries:
+            if not entry.strip() or _CONTROL_CHAR_RE.search(entry):
+                raise ValueError(
+                    f"{label} entries must be non-empty single-line text without control bytes"
+                )
     lines = [
         f"# SANJAYA Quarterly Owner's Letter - {scorecard.quarter_label}",
         "",

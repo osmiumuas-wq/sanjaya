@@ -38,8 +38,8 @@ def _q4(value: Decimal) -> Decimal:
 def _require_finite(name: str, value: Decimal | None) -> Decimal | None:
     if value is None:
         return None
-    if not value.is_finite():
-        raise ValueCardError(f"{name} must be finite, got {value!r}")
+    if not isinstance(value, Decimal) or not value.is_finite():
+        raise ValueCardError(f"{name} must be finite Decimal, got {value!r}")
     return value
 
 
@@ -178,6 +178,13 @@ class ValueCard(BaseModel):
             raise ValueCardError(
                 "ADR-046 violation: conservative cap exceeds reported statutory basis"
             )
+        if (
+            self.adr046_adjusted_value_inr is not None
+            and self.adr046_conservative_cap_inr > self.adr046_adjusted_value_inr
+        ):
+            raise ValueCardError(
+                "ADR-046 violation: conservative cap exceeds adjusted analytical basis"
+            )
         return self
 
 
@@ -188,6 +195,11 @@ def _resolve_owner_earnings(
     if owner_earnings is None:
         return inputs.owner_earnings_low_inr, inputs.owner_earnings_high_inr, None
 
+    if owner_earnings.scope.issuer_id != inputs.symbol:
+        raise ValueCardError(
+            f"entity mismatch: ValueCardInput={inputs.symbol!r}, "
+            f"owner_earnings={owner_earnings.scope.issuer_id!r}"
+        )
     if owner_earnings.scope.sector != inputs.sector:
         raise ValueCardError(
             f"sector mismatch: ValueCardInput={inputs.sector!r}, "
@@ -211,6 +223,12 @@ def _resolve_adr046_values(
 ) -> tuple[Decimal | None, Decimal | None]:
     if scenario_report is None:
         return inputs.adr046_reported_value_inr, inputs.adr046_adjusted_value_inr
+
+    if scenario_report.entity_id != inputs.symbol:
+        raise ValueCardError(
+            f"entity mismatch: ValueCardInput={inputs.symbol!r}, "
+            f"scenario_report={scenario_report.entity_id!r}"
+        )
 
     if inputs.adr046_reported_value_inr is not None or inputs.adr046_adjusted_value_inr is not None:
         raise ValueCardError("pass adr046_*_value_inr on inputs OR scenario_report, not both")

@@ -186,8 +186,14 @@ def verify_tla_invariants(
                 violations.append(f"NoExecutableAfterKill:pending_decision:{dec_id}")
 
     for sym, is_rest in sorted(state.standing_active.items()):
-        if is_rest and state.standing_values_inr.get(sym, ZERO) > config.max_standing_value_inr:
-            violations.append(f"StandingCap:{sym}")
+        if is_rest:
+            val = state.standing_values_inr.get(sym, ZERO)
+            if val <= ZERO:
+                violations.append(f"StandingValueInvalid:{sym}")
+            elif val > config.max_standing_value_inr:
+                violations.append(f"StandingCap:{sym}")
+            if state.frozen_symbols.get(sym, False):
+                violations.append(f"FrozenAndActiveConflict:{sym}")
 
     return InvariantCheckReport(
         all_passed=(len(violations) == 0),

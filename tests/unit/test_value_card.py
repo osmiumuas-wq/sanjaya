@@ -15,9 +15,9 @@ from sanjaya.engines.scenario_intangibles import (
 from sanjaya.value.value_card import ValueCardError, ValueCardInput, build_value_card
 
 
-def _scope(sector: str = "industrial") -> AccountingScopeMeta:
+def _scope(sector: str = "industrial", issuer_id: str = "HINDUNILVR") -> AccountingScopeMeta:
     return AccountingScopeMeta(
-        issuer_id="HINDUNILVR",
+        issuer_id=issuer_id,
         basis="consolidated",
         sector=sector,  # type: ignore[arg-type]
         currency="INR",
@@ -131,7 +131,7 @@ def test_value_card_computes_buy_below_and_never_lifts_with_intangibles() -> Non
 
 def test_value_card_handles_insufficient_evidence_and_inapplicable_sectors() -> None:
     missing_oe = compute_owner_earnings(
-        _scope("industrial"),
+        _scope("industrial", issuer_id="TATASTEEL"),
         reported_earnings=Decimal("500000000"),
         eligible_noncash_addbacks=Decimal("0"),
         maintenance_capex_low=None,
@@ -208,3 +208,56 @@ def test_value_card_handles_insufficient_evidence_and_inapplicable_sectors() -> 
             ),
             owner_earnings=missing_oe,
         )
+
+
+def test_value_card_rejects_entity_mismatch_on_owner_earnings_or_scenario() -> None:
+    oe_hul = compute_owner_earnings(
+        _scope("industrial", issuer_id="HINDUNILVR"),
+        reported_earnings=Decimal("500000000"),
+        eligible_noncash_addbacks=Decimal("0"),
+        maintenance_capex_low=Decimal("50000000"),
+        maintenance_capex_high=Decimal("60000000"),
+        required_working_capital_change=Decimal("0"),
+    )
+    infy_input = ValueCardInput(
+        symbol="INFY",
+        as_of=date(2026, 5, 15),
+        sector="industrial",
+        diluted_shares=Decimal("10000000"),
+        current_price_inr=Decimal("1500.00"),
+        multiple_low=Decimal("10"),
+        multiple_high=Decimal("12"),
+        required_margin_of_safety=Decimal("0.25"),
+        adr046_reported_value_inr=Decimal("5000000000"),
+    )
+    with pytest.raises(ValueCardError, match="entity mismatch"):
+        build_value_card(infy_input, owner_earnings=oe_hul)
+
+    scen_hul = evaluate_scenario_intangibles(
+        StatutoryAccountsInput(
+            entity_id="HINDUNILVR",
+            period="FY2025-26",
+            reported_ebit_inr_cr=Decimal("1000"),
+            reported_net_income_inr_cr=Decimal("800"),
+            reported_operating_cash_flow_inr_cr=Decimal("900"),
+            reported_ending_cash_inr_cr=Decimal("300"),
+            reported_equity_book_value_inr_cr=Decimal("4000"),
+            reported_going_concern_value_inr_cr=Decimal("1200"),
+            liquidation_recovery_value_inr_cr=Decimal("2500"),
+            research_spend_disclosed=False,
+        )
+    )
+    infy_no_adr = ValueCardInput(
+        symbol="INFY",
+        as_of=date(2026, 5, 15),
+        sector="industrial",
+        diluted_shares=Decimal("10000000"),
+        current_price_inr=Decimal("1500.00"),
+        multiple_low=Decimal("10"),
+        multiple_high=Decimal("12"),
+        required_margin_of_safety=Decimal("0.25"),
+        owner_earnings_low_inr=Decimal("400000000"),
+        owner_earnings_high_inr=Decimal("450000000"),
+    )
+    with pytest.raises(ValueCardError, match="entity mismatch"):
+        build_value_card(infy_no_adr, scenario_report=scen_hul)

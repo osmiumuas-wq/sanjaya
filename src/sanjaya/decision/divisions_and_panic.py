@@ -265,33 +265,50 @@ def allocate_evening_capital(
     reserve_floor_pct: Decimal = Decimal("0.05"),
 ) -> CapitalAllocationPlan:
     """Rank opportunities by certainty-adjusted after-tax return inside division caps."""
-    if not total_capital_inr.is_finite() or total_capital_inr <= _ZERO:
-        raise DivisionAllocationError("total_capital_inr must be finite and > 0")
     if (
-        not available_cash_inr.is_finite()
+        not isinstance(total_capital_inr, Decimal)
+        or not total_capital_inr.is_finite()
+        or total_capital_inr <= _ZERO
+    ):
+        raise DivisionAllocationError("total_capital_inr must be finite Decimal > 0")
+    if (
+        not isinstance(available_cash_inr, Decimal)
+        or not available_cash_inr.is_finite()
         or available_cash_inr < _ZERO
         or available_cash_inr > total_capital_inr
     ):
-        raise DivisionAllocationError("available_cash_inr must lie in [0, total_capital_inr]")
+        raise DivisionAllocationError(
+            "available_cash_inr must be Decimal in [0, total_capital_inr]"
+        )
     if (
-        not reserve_floor_pct.is_finite()
+        not isinstance(reserve_floor_pct, Decimal)
+        or not reserve_floor_pct.is_finite()
         or reserve_floor_pct < _ZERO
         or reserve_floor_pct > Decimal("0.40")
     ):
-        raise DivisionAllocationError("reserve_floor_pct must lie in [0, 0.40]")
+        raise DivisionAllocationError("reserve_floor_pct must be Decimal in [0, 0.40]")
+
+    valid_divisions: frozenset[str] = frozenset(
+        {"compounders", "value", "workouts", "buffett_factor"}
+    )
+    unknown_divs = [div for div in current_division_exposure_inr if div not in valid_divisions]
+    if unknown_divs:
+        raise DivisionAllocationError(f"unknown division exposure keys: {unknown_divs!r}")
 
     div_exposure: dict[ActiveDivision, Decimal] = {}
     exposure_sum = _ZERO
-    for div_name in ("compounders", "value", "workouts", "buffett_factor"):
-        val = current_division_exposure_inr.get(div_name, _ZERO)
-        if not val.is_finite() or val < _ZERO:
-            raise DivisionAllocationError(f"negative or non-finite exposure for {div_name}")
-        div_exposure[div_name] = val
-        exposure_sum += val
-    if exposure_sum > total_capital_inr:
-        raise DivisionAllocationError("total current division exposure exceeds total_capital_inr")
-
     with localcontext(_DEC_CTX):
+        for div_name in ("compounders", "value", "workouts", "buffett_factor"):
+            val = current_division_exposure_inr.get(div_name, _ZERO)
+            if not isinstance(val, Decimal) or not val.is_finite() or val < _ZERO:
+                raise DivisionAllocationError(f"negative or non-finite exposure for {div_name}")
+            div_exposure[div_name] = val
+            exposure_sum += val
+        if exposure_sum > total_capital_inr:
+            raise DivisionAllocationError(
+                "total current division exposure exceeds total_capital_inr"
+            )
+
         reserve_floor_inr = (total_capital_inr * reserve_floor_pct).quantize(_PAISA)
         cash_budget = max(_ZERO, available_cash_inr - reserve_floor_inr)
         exposure_headroom = max(_ZERO, total_capital_inr - exposure_sum)
@@ -299,8 +316,12 @@ def allocate_evening_capital(
 
     scored: list[tuple[Decimal, AllocationOpportunity]] = []
     rejected: dict[str, str] = {}
+    seen_symbols: set[str] = set()
     for raw_opp in opportunities:
         opp = AllocationOpportunity.model_validate(raw_opp)
+        if opp.symbol in seen_symbols:
+            raise DivisionAllocationError(f"duplicate opportunity symbol {opp.symbol!r}")
+        seen_symbols.add(opp.symbol)
         if not opp.odds_eligible:
             rejected[opp.symbol] = "odds_ineligible"
             continue
@@ -329,9 +350,9 @@ def allocate_evening_capital(
 
     allocations: list[AllocatedTranche] = []
     total_allocated = _ZERO
-    for score, opp in scored:
-        spec = DIVISION_SPECS[opp.division]
-        with localcontext(_DEC_CTX):
+    with localcontext(_DEC_CTX):
+        for score, opp in scored:
+            spec = DIVISION_SPECS[opp.division]
             sleeve_room = max(
                 _ZERO, total_capital_inr * spec.max_sleeve_fraction - div_exposure[opp.division]
             )
@@ -339,37 +360,40 @@ def allocate_evening_capital(
             raw_alloc = min(opp.requested_inr, pos_cap, sleeve_room, global_remaining)
             alloc = _q2_floor(raw_alloc)
 
-        if alloc <= _ZERO:
-            rejected[opp.symbol] = "division_or_reserve_cap_exhausted"
-            continue
+            if alloc <= _ZERO:
+                rejected[opp.symbol] = "division_or_reserve_cap_exhausted"
+                continue
 
-        limit_note: str | None = None
-        if alloc < opp.requested_inr:
-            if alloc == pos_cap:
-                limit_note = "capped_by_division_position_limit"
-            elif alloc == _q2_floor(sleeve_room):
-                limit_note = "capped_by_division_sleeve_ceiling"
-            else:
-                limit_note = "capped_by_reserve_floor_or_cash"
+            limit_note: str | None = None
+            if alloc < opp.requested_inr:
+                if alloc == pos_cap:
+                    limit_note = "capped_by_division_position_limit"
+                elif alloc == _q2_floor(sleeve_room):
+                    limit_note = "capped_by_division_sleeve_ceiling"
+                elif cash_budget < exposure_headroom:
+                    limit_note = "capped_by_reserve_floor_or_cash"
+                else:
+                    limit_note = "capped_by_portfolio_capital_ceiling"
 
-        div_exposure[opp.division] += alloc
-        global_remaining -= alloc
-        total_allocated += alloc
-        allocations.append(
-            AllocatedTranche(
-                symbol=opp.symbol,
-                division=opp.division,
-                allocated_inr=alloc,
-                score=score,
-                limiting_constraint=limit_note,
+            div_exposure[opp.division] += alloc
+            global_remaining -= alloc
+            total_allocated += alloc
+            allocations.append(
+                AllocatedTranche(
+                    symbol=opp.symbol,
+                    division=opp.division,
+                    allocated_inr=alloc,
+                    score=score,
+                    limiting_constraint=limit_note,
+                )
             )
-        )
+        remaining_cash = available_cash_inr - total_allocated
 
     return CapitalAllocationPlan(
         total_capital_inr=total_capital_inr,
         reserve_floor_inr=reserve_floor_inr,
         total_allocated_inr=total_allocated,
-        remaining_cash_inr=available_cash_inr - total_allocated,
+        remaining_cash_inr=remaining_cash,
         allocations=tuple(allocations),
         rejected=MappingProxyType(rejected),
     )
