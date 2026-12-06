@@ -122,6 +122,7 @@ Use the prerequisite order in Chapter 33.6. Independent labels and the minimal s
 - [ ] M87 Consolidation and ownership attribution (Chapter 33, capability 87).
   - 6 December 2026: added the [offline group-income and equity-method bridges](docs/superpowers/plans/2026-12-06-m87-consolidation.md) with independently declared perimeter windows, sourced eliminations and reconciliation of direct member and associate contributions. Nested ownership, acquisition/disposal accounting, real inputs and admission remain open.
 - [ ] M88 Per-share earnings reconstruction (Chapter 33, capability 88).
+  - 6 December 2026: added the [offline EPS ledger](docs/superpowers/plans/2026-12-06-m88-per-share.md) with sourced day weights, treasury shares, separate split and bonus vintages and sequential dilution. Filing and corporate-action ingestion, E12 integration and validation against real disclosures remain open.
 - [ ] M91 Independent outcome adjudication (Chapter 33, capability 91).
 - [ ] M92 Blinded synthetic issuer histories (Chapter 33, capability 92).
 - [ ] M89 Frozen reference classes (Chapter 33, capability 89).
