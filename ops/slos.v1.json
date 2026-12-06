@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "rpo_minutes": 15,
+  "rto_minutes": 60,
+  "slos": [
+    {
+      "slo_id": "SLO-01",
+      "dimension": "EOD Ingestion Completeness",
+      "metric_name": "filings_and_eod_ingested_share",
+      "comparator": ">=",
+      "target_value": "0.999",
+      "unit": "ratio",
+      "window": "quarterly",
+      "escalation_severity": "SEV2",
+      "description": "Exchange EOD bhavcopy and official filing receipts archived and hash-verified"
+    },
+    {
+      "slo_id": "SLO-02",
+      "dimension": "Red-Flag Cancellation Latency",
+      "metric_name": "red_flag_cancel_p95_seconds",
+      "comparator": "<=",
+      "target_value": "60",
+      "unit": "seconds",
+      "window": "monthly",
+      "escalation_severity": "SEV1",
+      "description": "95th percentile time from exchange red-flag detection to standing cancellation"
+    },
+    {
+      "slo_id": "SLO-03",
+      "dimension": "Standing Book & Cash Reconciliation",
+      "metric_name": "standing_book_reconciliations_passed_share",
+      "comparator": "==",
+      "target_value": "1.0",
+      "unit": "ratio",
+      "window": "daily",
+      "escalation_severity": "SEV1",
+      "description": "Every resting standing order and cash balance must match broker state 100%"
+    },
+    {
+      "slo_id": "SLO-04",
+      "dimension": "On-Time Trading Day Readiness",
+      "metric_name": "on_time_trading_days_share",
+      "comparator": ">=",
+      "target_value": "0.99",
+      "unit": "ratio",
+      "window": "quarterly",
+      "escalation_severity": "SEV2",
+      "description": "Pre-market brief and EOD allocation jobs completed within scheduled IST windows"
+    },
+    {
+      "slo_id": "SLO-05",
+      "dimension": "Zero Look-Ahead & Full Citation Grounding",
+      "metric_name": "cited_facts_and_zero_lookahead_share",
+      "comparator": "==",
+      "target_value": "1.0",
+      "unit": "ratio",
+      "window": "continuous",
+      "escalation_severity": "SEV1",
+      "description": "Every analytical claim cites primary filing chunks with zero lookahead incidents"
+    },
+    {
+      "slo_id": "SLO-06",
+      "dimension": "Monthly Kill-Switch & Restore Drill",
+      "metric_name": "monthly_drills_passed_share",
+      "comparator": "==",
+      "target_value": "1.0",
+      "unit": "ratio",
+      "window": "monthly",
+      "escalation_severity": "SEV2",
+      "description": "Monthly kill-switch verification and RPO<=15m/RTO<=60m restore rehearsal passed"
+    }
+  ]
+}

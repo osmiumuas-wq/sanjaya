@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "rpo_minutes": 15,
+  "rto_minutes": 60,
+  "severities": [
+    {
+      "level": "SEV1",
+      "ack_sla_minutes": 5,
+      "mitigation_action": "engage_kill_switch_and_demote_autonomy",
+      "description": "Critical safety, kernel breach, unnotified order, or data look-ahead incident requiring immediate halt"
+    },
+    {
+      "level": "SEV2",
+      "ack_sla_minutes": 30,
+      "mitigation_action": "freeze_new_entries_and_notify_owner",
+      "description": "Degraded EOD feed completeness, broker recon variance, or missed manual session window"
+    },
+    {
+      "level": "SEV3",
+      "ack_sla_minutes": 240,
+      "mitigation_action": "log_incident_and_schedule_review",
+      "description": "Non-blocking research pipeline warning or offline backtest job retry"
+    }
+  ],
+  "runbooks": [
+    {
+      "runbook_id": "RB-01",
+      "title": "Emergency Kill Switch and Standing Cancellation",
+      "severity": "SEV1",
+      "trigger": "Two-key kernel disagreement, unexpected broker state, or owner kill command",
+      "steps": [
+        "Engage kill switch atomically via PaperOrderStateMachine / TwoKeyRiskKernel",
+        "Verify all resting standing orders cancelled and pending decisions transitioned to cancelled",
+        "Demote autonomy level toward R/A0 and capture signed post-mortem before reset"
+      ],
+      "verification": "verify_tla_invariants reports NoExecutableAfterKill clean",
+      "automated_broker_login_allowed": false,
+      "auto_places_real_orders": false
+    },
+    {
+      "runbook_id": "RB-02",
+      "title": "Broker Positions and Standing Book Reconciliation Break",
+      "severity": "SEV1",
+      "trigger": "Cash, FIFO lots, or resting standing book diverges from broker statement",
+      "steps": [
+        "Block new buy entries and halt automated standing order placement immediately",
+        "Replay hash-chained paper journal and audit sequence to isolate first diverging sequence",
+        "Reconcile holdings manually with owner sign-off before unfreezing symbol"
+      ],
+      "verification": "verify_journal_entries trial balance residual equals 0.00 INR",
+      "automated_broker_login_allowed": false,
+      "auto_places_real_orders": false
+    },
+    {
+      "runbook_id": "RB-03",
+      "title": "Market Feed Corruption or Bi-Temporal Look-Ahead Incident",
+      "severity": "SEV1",
+      "trigger": "known_at timestamp violation, checksum mismatch, or missing NSE/BSE EOD batch",
+      "steps": [
+        "Quarantine corrupted source receipt and mark snapshot tainted in Time Machine",
+        "Keep affected companies blocked from valuation cards and committee synthesis",
+        "Re-ingest official exchange bhavcopy/filings and re-verify PIT queries"
+      ],
+      "verification": "Time Machine lookup confirms lookahead_incidents == 0 and hash receipts verified",
+      "automated_broker_login_allowed": false,
+      "auto_places_real_orders": false
+    },
+    {
+      "runbook_id": "RB-04",
+      "title": "Missed Owner Manual 2FA Login Session Window",
+      "severity": "SEV2",
+      "trigger": "Owner absent or delayed past 08:30 IST manual broker authentication window",
+      "steps": [
+        "Leave session_active=false; never store passwords, TOTP seeds, or automate 2FA login",
+        "Allow existing resting standing orders and research pipelines to evaluate read-only safely",
+        "Send owner reminder on Telegram/board and wait for manual session login confirmation"
+      ],
+      "verification": "No automated login calls and operating_cycle automated_login_allowed == false",
+      "automated_broker_login_allowed": false,
+      "auto_places_real_orders": false
+    },
+    {
+      "runbook_id": "RB-05",
+      "title": "PostgreSQL and Object-Store Point-in-Time Restore Drill",
+      "severity": "SEV2",
+      "trigger": "Scheduled monthly DR rehearsal or primary database storage fault",
+      "steps": [
+        "Restore encrypted pgBackRest snapshot and raw object store to isolated scratch target",
+        "Verify object SHA-256 checksums, ledger hash-chain continuity, and row counts",
+        "Record measured RPO loss and RTO elapsed seconds in ledger.restore_reports"
+      ],
+      "verification": "Measured RPO <= 15 minutes and RTO <= 60 minutes with full ledger reconciliation",
+      "automated_broker_login_allowed": false,
+      "auto_places_real_orders": false
+    },
+    {
+      "runbook_id": "RB-06",
+      "title": "Panic Protocol Stages 1-3 Market Drawdown Execution",
+      "severity": "SEV2",
+      "trigger": "Nifty 500 TRI drawdown hits 10%, 20% (or cheapest valuation quintile), or 30%",
+      "steps": [
+        "Compute stage deployable dry powder fraction and enforce strict 5% daily total capital cap",
+        "Filter watchlist candidates with pre-fall thesis, price <= buy_below, drop <= 10% excess, clean 5d filings",
+        "Route each approved tranche through Constitution, Two-Key Risk Kernel, and mandatory veto notice"
+      ],
+      "verification": "Daily deployed notional <= 5% of total_capital_inr and notice delivered prior to fill",
+      "automated_broker_login_allowed": false,
+      "auto_places_real_orders": false
+    }
+  ]
+}

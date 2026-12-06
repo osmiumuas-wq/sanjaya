@@ -454,7 +454,9 @@ def _governance_manifests(root: Path) -> Check:
             f"mandate signed={bundle.mandate.signed}; max={bundle.mandate.max_autonomy_level}; "
             f"{len(bundle.divisions.divisions)} divisions, "
             f"{len(bundle.playbooks.playbooks)} playbooks, "
-            f"{len(bundle.workflows.workflows)} workflows"
+            f"{len(bundle.workflows.workflows)} workflows, "
+            f"{len(bundle.ops_runbooks.runbooks)} runbooks, "
+            f"{len(bundle.ops_slos.slos)} SLOs"
         ),
     )
 

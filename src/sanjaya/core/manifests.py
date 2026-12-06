@@ -21,6 +21,9 @@ from sanjaya.decision.constitution import InstrumentClass
 from sanjaya.decision.divisions_and_panic import DIVISION_SPECS, AllDivision
 from sanjaya.ingest.exchange.eod import loads_strict_json
 
+SeverityLevel = Literal["SEV1", "SEV2", "SEV3"]
+_REQUIRED_SEVERITIES = frozenset({"SEV1", "SEV2", "SEV3"})
+
 CleanStr = Annotated[
     str,
     StringConstraints(
@@ -86,15 +89,24 @@ class MandateDocument(BaseModel):
 
     @model_validator(mode="after")
     def _validate_mandate(self) -> Self:
+        if self.signed and self.owner_signature_ref is None:
+            raise ManifestError("signed mandate requires owner_signature_ref")
+        if not self.signed and self.owner_signature_ref is not None:
+            raise ManifestError("unsigned mandate must keep owner_signature_ref=None")
         if self.max_autonomy_level in {"A2", "A3"} and (
             not self.signed or self.owner_signature_ref is None
         ):
             raise ManifestError("O3 violation: live autonomy A2/A3 requires signed owner mandate")
-        if {a.number for a in self.articles} != set(range(1, 13)):
-            raise ManifestError("mandate must reference all 12 Buffett Constitution articles")
-        if set(self.prohibited_instruments) != _REQUIRED_PROHIBITED:
+        if len(self.articles) != 12 or {a.number for a in self.articles} != set(range(1, 13)):
             raise ManifestError(
-                "mandate must prohibit all leverage/derivative/intraday instruments"
+                "mandate must reference all 12 Buffett Constitution articles without duplicates"
+            )
+        if (
+            len(self.prohibited_instruments) != len(_REQUIRED_PROHIBITED)
+            or set(self.prohibited_instruments) != _REQUIRED_PROHIBITED
+        ):
+            raise ManifestError(
+                "mandate must prohibit all leverage/derivative/intraday instruments cleanly"
             )
         return self
 
@@ -257,13 +269,126 @@ class OperatingCycleManifest(BaseModel):
     def _validate_cycle(self) -> Self:
         if self.automated_login_allowed is not False:
             raise ManifestError("automated_login_allowed must remain False (human 2FA required)")
-        if {item.stage for item in self.panic_stages} != {1, 2, 3}:
-            raise ManifestError("operating cycle must declare Panic Protocol stages 1, 2, and 3")
+        if len(self.panic_stages) != 3 or {item.stage for item in self.panic_stages} != {1, 2, 3}:
+            raise ManifestError(
+                "operating cycle must declare Panic Protocol stages 1, 2, and 3 without duplicates"
+            )
+        ordered = sorted(self.panic_stages, key=lambda item: item.stage)
+        if not (
+            ordered[0].drawdown_threshold_pct
+            < ordered[1].drawdown_threshold_pct
+            < ordered[2].drawdown_threshold_pct
+        ):
+            raise ManifestError("panic stage drawdown_threshold_pct must increase strictly")
+        if not (
+            ordered[0].dry_powder_deploy_fraction
+            < ordered[1].dry_powder_deploy_fraction
+            < ordered[2].dry_powder_deploy_fraction
+        ):
+            raise ManifestError("panic stage dry_powder_deploy_fraction must increase strictly")
+        return self
+
+
+class SeveritySpec(BaseModel):
+    """Incident severity acknowledgement and mitigation contract (Plan 20.2)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    level: SeverityLevel
+    ack_sla_minutes: StrictInt = Field(ge=1)
+    mitigation_action: CleanStr
+    description: LongText
+
+
+class OpsRunbookEntry(BaseModel):
+    """Operational runbook contract enforcing zero automated login or real order dispatch."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    runbook_id: CleanStr
+    title: CleanStr
+    severity: SeverityLevel
+    trigger: LongText
+    steps: tuple[LongText, ...] = Field(min_length=1)
+    verification: LongText
+    automated_broker_login_allowed: StrictBool
+    auto_places_real_orders: StrictBool
+
+    @model_validator(mode="after")
+    def _enforce_hard_ops_rules(self) -> Self:
+        if self.automated_broker_login_allowed is not False:
+            raise ManifestError(
+                f"runbook {self.runbook_id!r} must enforce automated_broker_login_allowed=false"
+            )
+        if self.auto_places_real_orders is not False:
+            raise ManifestError(
+                f"runbook {self.runbook_id!r} must enforce auto_places_real_orders=false"
+            )
+        return self
+
+
+class OpsRunbookManifest(BaseModel):
+    """Declarative Chapter 20 incident runbook and RPO/RTO recovery manifest."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1]
+    rpo_minutes: StrictInt = Field(ge=1, le=15)
+    rto_minutes: StrictInt = Field(ge=1, le=60)
+    severities: tuple[SeveritySpec, ...]
+    runbooks: tuple[OpsRunbookEntry, ...] = Field(min_length=6)
+
+    @model_validator(mode="after")
+    def _validate_runbooks(self) -> Self:
+        sev_levels = [s.level for s in self.severities]
+        if len(set(sev_levels)) != len(sev_levels) or set(sev_levels) != _REQUIRED_SEVERITIES:
+            raise ManifestError("severities must define SEV1, SEV2, SEV3 without duplicates")
+        ids = [rb.runbook_id for rb in self.runbooks]
+        if len(set(ids)) != len(ids):
+            raise ManifestError("duplicate runbook_id in ops runbooks manifest")
+        if not any(rb.severity == "SEV1" for rb in self.runbooks):
+            raise ManifestError("ops runbooks must include at least one SEV1 emergency runbook")
+        return self
+
+
+class OpsSloEntry(BaseModel):
+    """Declarative Chapter 20 SLO metric threshold and escalation rule."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    slo_id: CleanStr
+    dimension: CleanStr
+    metric_name: CleanStr
+    comparator: Literal[">=", "<=", "=="]
+    target_value: Decimal = Field(allow_inf_nan=False)
+    unit: CleanStr
+    window: CleanStr
+    escalation_severity: SeverityLevel
+    description: LongText
+
+
+class OpsSloManifest(BaseModel):
+    """Declarative Chapter 20 service-level objectives and recovery bounds."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1]
+    rpo_minutes: StrictInt = Field(ge=1, le=15)
+    rto_minutes: StrictInt = Field(ge=1, le=60)
+    slos: tuple[OpsSloEntry, ...] = Field(min_length=6)
+
+    @model_validator(mode="after")
+    def _validate_slos(self) -> Self:
+        ids = [slo.slo_id for slo in self.slos]
+        if len(set(ids)) != len(ids):
+            raise ManifestError("duplicate slo_id in ops SLO manifest")
+        if not any(slo.escalation_severity == "SEV1" for slo in self.slos):
+            raise ManifestError("ops SLO manifest must define at least one SEV1 SLO")
         return self
 
 
 class RepositoryManifestBundle(BaseModel):
-    """Typed cross-validated bundle of all repository governance JSON manifests."""
+    """Typed cross-validated bundle of all repository governance & ops JSON manifests."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -272,6 +397,27 @@ class RepositoryManifestBundle(BaseModel):
     playbooks: PlaybookLibraryManifest
     workflows: WorkflowCatalogueManifest
     operating_cycle: OperatingCycleManifest
+    ops_runbooks: OpsRunbookManifest
+    ops_slos: OpsSloManifest
+
+    @model_validator(mode="after")
+    def _cross_validate_bundle(self) -> Self:
+        if self.mandate.max_autonomy_level in {"R", "A0", "A1"}:
+            bad_stages = [
+                card.playbook_id
+                for card in self.playbooks.playbooks
+                if card.stage in {"pilot", "live"}
+            ]
+            if bad_stages:
+                raise ManifestError(
+                    f"playbooks {bad_stages!r} cannot hold stage 'pilot'/'live' while "
+                    f"mandate max_autonomy_level={self.mandate.max_autonomy_level}"
+                )
+        if self.ops_runbooks.rpo_minutes != self.ops_slos.rpo_minutes:
+            raise ManifestError("ops_runbooks.rpo_minutes must match ops_slos.rpo_minutes")
+        if self.ops_runbooks.rto_minutes != self.ops_slos.rto_minutes:
+            raise ManifestError("ops_runbooks.rto_minutes must match ops_slos.rto_minutes")
+        return self
 
 
 def _load_json_object(path: Path) -> object:
@@ -281,7 +427,7 @@ def _load_json_object(path: Path) -> object:
 
 
 def load_repository_manifests(root: Path = Path(".")) -> RepositoryManifestBundle:
-    """Load and cross-validate all five declarative governance manifests under ``root``."""
+    """Load and cross-validate all seven declarative governance & ops manifests."""
     mandate = MandateDocument.model_validate(
         _load_json_object(root / "constitution" / "mandate.template.json")
     )
@@ -297,10 +443,16 @@ def load_repository_manifests(root: Path = Path(".")) -> RepositoryManifestBundl
     operating_cycle = OperatingCycleManifest.model_validate(
         _load_json_object(root / "sessions" / "operating_cycle.v1.json")
     )
+    ops_runbooks = OpsRunbookManifest.model_validate(
+        _load_json_object(root / "ops" / "runbooks.v1.json")
+    )
+    ops_slos = OpsSloManifest.model_validate(_load_json_object(root / "ops" / "slos.v1.json"))
     return RepositoryManifestBundle(
         mandate=mandate,
         divisions=divisions,
         playbooks=playbooks,
         workflows=workflows,
         operating_cycle=operating_cycle,
+        ops_runbooks=ops_runbooks,
+        ops_slos=ops_slos,
     )
