@@ -124,6 +124,7 @@ Use the prerequisite order in Chapter 33.6. Independent labels and the minimal s
 - [ ] M88 Per-share earnings reconstruction (Chapter 33, capability 88).
   - 6 December 2026: added the [offline EPS ledger](docs/superpowers/plans/2026-12-06-m88-per-share.md) with sourced day weights, treasury shares, separate split and bonus vintages and sequential dilution. Filing and corporate-action ingestion, E12 integration and validation against real disclosures remain open.
 - [ ] M91 Independent outcome adjudication (Chapter 33, capability 91).
+  - 6 December 2026: added the [offline reference-freeze and comparison contract](docs/superpowers/plans/2026-12-06-m91-independent-labels.md). Records the blinded reference declarations and source lineage, blocks shared processing and keeps disputed or missing endpoints in the denominator. The licensed gold set, external custody, registry integration and admission remain open.
 - [ ] M92 Blinded synthetic issuer histories (Chapter 33, capability 92).
 - [ ] M89 Frozen reference classes (Chapter 33, capability 89).
 - [ ] M90 Competing outcomes and missing-outcome sensitivity (Chapter 33, capability 90).

@@ -1,13 +1,15 @@
 # HANDOFF: where the work stands
 
-Working now: chatgpt (6 December 2026, 08:15 IST; L04 valuation basis)
-Last updated: 6 December 2026, by chatgpt (L04 offline valuation basis)
+Working now: nobody
+Last updated: 6 December 2026, by chatgpt (M91 offline independent reference labels)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- M91 offline: `research/independent_labels.py` registers expected accounting endpoints, binds initial blinded labels and rules in a content-checked freeze receipt, and only scores a later candidate batch. Shared processing, wrong claim basis and disagreements are explicit outcomes against the registered denominator. Review fixes added independent identity/output exposure flags, cross-role lineage overlap, audit overlap on disputed rows and strict registration order. Ten focused tests and all 537 tests passed. Ruff lint/format, Pyright, dependency evidence and diff checks are clean.
 
 - L04 offline: `engines/valuation_basis.py` validates dated annual cash flows against their discount-rate basis, keeps discount rates separate from mandate hurdles, and reports tax assumptions and the optional enterprise-to-equity bridge explicitly. The 110/10% oracle and signed bridge reconcile. Review fixes preserve both inflation conversion source clocks and near-boundary rate precision. An independent two-year reverse-Fisher calculation matched. Eleven focused tests and all 527 tests passed with Ruff, Pyright and dependency evidence clean.
 
@@ -162,6 +164,8 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
+No code from the six offline steps is half-written. F59, M87–M88, L03–L04 and M91 have synthetic cores and committed tests. Real evidence, integrations and admission remain open. M91 still requires the evaluation registry, independently reviewed source declarations, licensed gold labels and controlled reference storage.
+
 No F58 code is half-written. The offline contract is ready. F58 still needs verified source mappings for E1 and the People Graph, explicit resolver merge/split events, a registered comparison against labelled Indian entities and admission.
 
 The alternative-source code is complete for this step. It awaits an entitled Upstox sample and a dated equity identity. Angel One and FYERS still need account access, permitted-use checks and live sample validation. Existing Postgres volumes need a versioned migration for the new provider and series constraints.
@@ -170,11 +174,11 @@ No code task is actively in progress. T0.12 is complete. T0.14's source-independ
 
 ## Next step
 
-The Upstox token remains absent. Continue with M91 in §33.1. Begin with the registered synthetic comparison that catches shared unit, header and scope mistakes without exposing reference labels to candidates.
+The Upstox token remains absent. The next issuer-economics offline step is M92 in §33.1. Begin with a minimal deterministic fictional cash and shares fixture plus a caller-supplied salted commitment contract. Keep candidate-visible input separate from truth. Production execution requires the qualified M91 registry and access-controlled evaluation storage.
 
 When the owner configures `UPSTOX_ANALYTICS_TOKEN` in local `.env`, run the sample command in `docs/vendor-eod-adapters.md` for one verified NSE or BSE listing and a completed date range. Reopen the receipt and check its adjustment conventions before comparing it. If the token remains unavailable, continue the offline queue below.
 
-The offline queue now continues with **`M91`** after the F58, F59, M87, M88, L03 and L04 synthetic steps. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
+T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
 
 ## Waiting on the owner
 
@@ -212,6 +216,8 @@ The offline queue now continues with **`M91`** after the F58, F59, M87, M88, L03
 - Deferred minor from review: the .env prerequisite paragraph in docs/development.md follows the initial command block; setup is documented, but ordering can be improved.
 
 ## How to run the tests
+
+Current synthetic queue checks: `uv run --no-sync pytest tests/unit/test_evidence_origins_f59.py tests/unit/test_consolidation_m87.py tests/unit/test_per_share_m88.py tests/unit/test_growth_funding_l03.py tests/unit/test_valuation_basis_l04.py tests/unit/test_independent_labels_m91.py`.
 
 Evidence origin checks: `uv run --no-sync pytest tests/unit/test_evidence_origins_f59.py`.
 
