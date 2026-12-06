@@ -291,3 +291,27 @@ def test_later_dilution_review_cannot_certify_older_filing() -> None:
     result = earnings_per_share((vintage(dilution_review_at=RESTATED),), as_of=RESTATED)
     assert result.basic_eps == 2
     assert result.diluted_eps is None and result.known_at == FIRST_FILING
+
+
+def test_duplicate_bonus_across_distinct_sources_and_naive_vintage_are_rejected() -> None:
+    b1 = CapitalChange(
+        change_id="b1",
+        kind="bonus",
+        effective_on=date(2025, 1, 20),
+        post_shares=2,
+        pre_shares=1,
+        source_ref="nse-notice",
+        known_at=FIRST_FILING,
+    )
+    b2 = b1.model_copy(update={"change_id": "b2", "source_ref": "annual-report"})
+    assert (
+        earnings_per_share((vintage(capital_changes=(b1, b2)),), as_of=FIRST_FILING).basic_eps
+        is None
+    )
+
+    # Naive scope.known_at on an unchecked copy fails validation instead of using host timezone.
+    base = vintage()
+    naive_scope = base.scope.model_copy(update={"known_at": datetime(2025, 3, 1, 10, 0)})
+    bad_vintage = base.model_copy(update={"scope": naive_scope})
+    with pytest.raises(ValueError):
+        earnings_per_share((bad_vintage,), as_of=FIRST_FILING)

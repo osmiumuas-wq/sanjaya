@@ -3,11 +3,20 @@
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
+from fractions import Fraction
 from itertools import pairwise
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from sanjaya.engines.accounting import AccountingScopeMeta
 from sanjaya.ingest.exchange.eod import IST
@@ -45,6 +54,12 @@ class MemberFlow(_Input):
     perimeter_ref: Ref | None
     control_known_at: Clock
 
+    @model_validator(mode="after")
+    def _valid_control_window(self) -> Self:
+        if self.control_end is not None and self.control_end < self.control_start:
+            raise ValueError("control_end cannot precede control_start")
+        return self
+
 
 class GroupElimination(_Input):
     """One reviewed transaction elimination and its supplied profit allocation effects."""
@@ -80,6 +95,12 @@ class ExpectedSlice(_Input):
     start: date
     end: date
     effective_interest: Interest
+
+    @model_validator(mode="after")
+    def _valid_window(self) -> Self:
+        if self.start > self.end:
+            raise ValueError("expected slice start cannot exceed end")
+        return self
 
 
 class ConsolidationCase(_Input):
@@ -135,6 +156,11 @@ class ConsolidationResult:
     issues: tuple[str, ...] = ()
 
 
+def _decimal(value: Fraction) -> Decimal:
+    with localcontext(Context(prec=28, rounding=ROUND_HALF_EVEN)):
+        return Decimal(value.numerator) / Decimal(value.denominator)
+
+
 def _utc(at: datetime) -> datetime:
     if at.tzinfo is None or at.utcoffset() is None:
         raise ValueError("consolidation cut-off must be timezone-aware")
@@ -151,15 +177,18 @@ def _equity_method(position: EquityMethodPosition, cutoff: datetime) -> EquityMe
     ):
         return EquityMethodBridge("unresolved")
     expected = (
-        position.opening + position.profit_share - position.distributions + position.other_changes
+        Fraction(position.opening)
+        + Fraction(position.profit_share)
+        - Fraction(position.distributions)
+        + Fraction(position.other_changes)
     )
-    residual = position.reported_closing - expected
+    residual = Fraction(position.reported_closing) - expected
     state = (
         "reconciled"
-        if expected >= 0 and abs(residual) <= position.scope.rounding_tolerance
+        if expected >= 0 and abs(residual) <= Fraction(position.scope.rounding_tolerance)
         else "unexplained_residual"
     )
-    return EquityMethodBridge(state, expected, residual)
+    return EquityMethodBridge(state, _decimal(expected), _decimal(residual))
 
 
 def reconcile_equity_method(
@@ -203,15 +232,16 @@ def _member_attribution(
         ):
             issues.append("subsidiary flow or dated control evidence is incompatible")
             continue
-        nci = member.income.profit * (1 - member.effective_interest)
+        profit_frac = Fraction(member.income.profit)
+        nci_frac = profit_frac * (Fraction(1) - Fraction(member.effective_interest))
         terms.append(
             MemberAttribution(
                 scope.issuer_id,
                 start,
                 end,
                 member.effective_interest,
-                nci,
-                member.income.profit - nci,
+                _decimal(nci_frac),
+                _decimal(profit_frac - nci_frac),
                 member.perimeter_ref,
                 scope.source_vintage,
             )
@@ -230,9 +260,9 @@ def _equity_method_profit(
     case: ConsolidationCase,
     flows: dict[str, list[ReportedIncome]],
     cutoff: datetime,
-) -> tuple[Decimal, list[str]]:
+) -> tuple[Fraction, list[str]]:
     parent = case.parent.scope
-    profit = ZERO
+    profit = Fraction(0)
     issues: list[str] = []
     seen = set(flows)
     for associate in case.associates:
@@ -246,7 +276,7 @@ def _equity_method_profit(
             issues.append("associate roll-forward or period is incompatible")
             continue
         seen.add(scope.issuer_id)
-        profit += associate.profit_share
+        profit += Fraction(associate.profit_share)
     return profit, issues
 
 
@@ -268,7 +298,7 @@ def _elimination_issues(
 
     issues: list[str] = []
     seen: set[str] = set()
-    used: dict[tuple[str, date], Decimal] = defaultdict(lambda: ZERO)
+    used: dict[tuple[str, date], Fraction] = defaultdict(lambda: Fraction(0))
     for item in eliminations:
         selling_flow = active_flow(item.seller, item.on)
         if (
@@ -297,8 +327,8 @@ def _elimination_issues(
                 "non-controlling interest adjustment requires an affected minority interest"
             )
         key = (item.seller, selling_flow.scope.period_start)
-        used[key] += item.turnover
-        if used[key] > selling_flow.turnover:
+        used[key] += Fraction(item.turnover)
+        if used[key] > Fraction(selling_flow.turnover):
             issues.append("intragroup turnover exceeds the reported selling flow")
     return issues
 
@@ -322,16 +352,18 @@ def reconcile_consolidation(case: ConsolidationCase, *, as_of: datetime) -> Cons
             case.reported_nci is None
             or len(included) != len(case.reported_included)
             or parent.scope.issuer_id in included
+            or (case.reported_nci != ZERO and not case.reported_included)
         ):
             return ConsolidationResult(
                 "unresolved", issues=("reported consolidation basis is inconsistent",)
             )
+        parent_profit_frac = Fraction(parent.profit) - Fraction(case.reported_nci)
         return ConsolidationResult(
             "reported",
             parent.turnover,
             parent.profit,
             case.reported_nci,
-            parent.profit - case.reported_nci,
+            _decimal(parent_profit_frac),
             reported_included=case.reported_included,
             evidence_refs=(parent.scope.source_vintage, case.perimeter_ref),
         )
@@ -361,23 +393,33 @@ def reconcile_consolidation(case: ConsolidationCase, *, as_of: datetime) -> Cons
     issues.extend(_elimination_issues(case.eliminations, flows, terms, cutoff))
     if issues:
         return ConsolidationResult("unresolved", issues=tuple(dict.fromkeys(issues)))
-    eliminated = sum((item.turnover for item in case.eliminations), ZERO)
-    turnover = sum((part.turnover for group in flows.values() for part in group), ZERO) - eliminated
-    profit = (
-        sum((part.profit for group in flows.values() for part in group), ZERO) + associate_profit
+    eliminated = sum((Fraction(item.turnover) for item in case.eliminations), Fraction(0))
+    turnover = (
+        sum((Fraction(part.turnover) for group in flows.values() for part in group), Fraction(0))
+        - eliminated
     )
-    profit += sum((item.profit_effect for item in case.eliminations), ZERO)
-    profit += case.parent_profit_adjustment
-    nci = sum((term.nci_profit for term in terms), ZERO)
-    nci += sum((item.nci_effect for item in case.eliminations), ZERO)
+    profit = (
+        sum((Fraction(part.profit) for group in flows.values() for part in group), Fraction(0))
+        + associate_profit
+    )
+    profit += sum((Fraction(item.profit_effect) for item in case.eliminations), Fraction(0))
+    profit += Fraction(case.parent_profit_adjustment)
+    nci = sum(
+        (
+            Fraction(member.income.profit) * (Fraction(1) - Fraction(member.effective_interest))
+            for member in case.members
+        ),
+        Fraction(0),
+    )
+    nci += sum((Fraction(item.nci_effect) for item in case.eliminations), Fraction(0))
     return ConsolidationResult(
         "reconstructed",
-        turnover,
-        profit,
-        nci,
-        profit - nci,
-        associate_profit,
-        eliminated,
+        _decimal(turnover),
+        _decimal(profit),
+        _decimal(nci),
+        _decimal(profit - nci),
+        _decimal(associate_profit),
+        _decimal(eliminated),
         members=tuple(terms),
         applied_eliminations=case.eliminations,
         associate_positions=case.associates,

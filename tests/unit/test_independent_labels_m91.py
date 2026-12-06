@@ -231,3 +231,9 @@ def test_disagreement_still_reports_common_sources_and_processing() -> None:
 def test_registration_must_precede_adjudication() -> None:
     with pytest.raises(ValueError, match="registered endpoint"):
         freeze_reference(trial(), (label(labelled_at=START),), frozen_at=FREEZE)
+
+
+def test_naive_labelled_at_fails_before_cutoff_filter() -> None:
+    bad_label = label().model_copy(update={"labelled_at": datetime(2026, 12, 6, 10, 0)})
+    with pytest.raises(ValueError):
+        freeze_reference(trial(), (bad_label,), frozen_at=FREEZE)

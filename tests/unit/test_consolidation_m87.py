@@ -312,3 +312,39 @@ def test_missing_or_incompatible_inputs_cannot_publish_a_total(problem: str) -> 
         changes["members"] = (member(), member())
     result = reconcile_consolidation(case(**changes), as_of=cut)
     assert result.status == "unresolved" and result.turnover is None and result.issues
+
+
+def test_consolidation_resists_low_precision_ambient_decimal_and_empty_nci() -> None:
+    from decimal import Inexact, localcontext
+
+    from sanjaya.engines.consolidation import EquityMethodPosition, reconcile_equity_method
+
+    pos = EquityMethodPosition(
+        scope=income("assoc", turnover=0, profit=0).scope.model_copy(
+            update={"rounding_tolerance": Decimal(0)}
+        ),
+        opening=Decimal(10000),
+        profit_share=Decimal(1),
+        distributions=Decimal(0),
+        other_changes=Decimal(0),
+        reported_closing=Decimal(10000),
+        basis_ref="b1",
+        basis_known_at=KNOWN,
+    )
+    with localcontext() as ctx:
+        ctx.prec = 4
+        ctx.traps[Inexact] = True
+        bridge = reconcile_equity_method(pos, as_of=KNOWN)
+    assert bridge.status == "unexplained_residual"
+    assert bridge.unexplained_residual == Decimal(-1)
+
+    # Reported consolidated basis with non-zero NCI and empty reported_included is unresolved.
+    cons_parent = income("parent", turnover=100, profit=50, basis="consolidated")
+    bad_reported = ConsolidationCase(
+        parent=cons_parent,
+        perimeter_ref="perim-1",
+        basis_known_at=KNOWN,
+        reported_nci=Decimal(10),
+        reported_included=(),
+    )
+    assert reconcile_consolidation(bad_reported, as_of=KNOWN).status == "unresolved"

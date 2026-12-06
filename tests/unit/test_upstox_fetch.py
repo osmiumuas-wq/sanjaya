@@ -127,3 +127,18 @@ def test_same_day_history_stops_before_connecting(tmp_path: Path, connection: Ma
     with pytest.raises(upstox_fetch.FetchError, match="completed historical dates"):
         upstox_fetch.fetch_receipt(ObjectStore(tmp_path), open_window, SecretStr("synthetic-token"))
     connection.assert_not_called()
+
+
+def test_tls_context_ignores_sslkeylogfile_and_rejects_ambiguous_framing(
+    tmp_path: Path, connection: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SSLKEYLOGFILE", str(tmp_path / "should_not_exist.keylog"))
+    response = connection.return_value.getresponse.return_value.__enter__.return_value
+    response.headers.get_all.side_effect = lambda key: (
+        ["application/json", "text/html"] if key == "Content-Type" else []
+    )
+    with pytest.raises(upstox_fetch.FetchError, match="ambiguous Content-Type"):
+        upstox_fetch.fetch_receipt(ObjectStore(tmp_path), QUERY, SecretStr("synthetic-token"))
+    ctx = connection.call_args.kwargs["context"]
+    assert getattr(ctx, "keylog_filename", None) is None
+    assert not (tmp_path / "should_not_exist.keylog").exists()

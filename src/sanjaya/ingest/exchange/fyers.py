@@ -56,8 +56,11 @@ def decode(payload: bytes, query: EodQuery, *, observed_at: datetime) -> EodBatc
         data = loads_strict_json(payload)
         if (
             not isinstance(data, dict)
+            or not set(data) <= {"s", "code", "message", "candles"}
             or data.get("s") != "ok"
-            or data.get("code") != 200
+            or type(data.get("code")) is not int
+            or data["code"] != 200
+            or data.get("message", "") != ""
             or not isinstance(rows := data.get("candles"), list)
         ):
             raise ValueError("invalid response envelope")

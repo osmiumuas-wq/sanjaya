@@ -2,7 +2,9 @@
 
 import argparse
 import re
+import ssl
 import sys
+import time
 from datetime import UTC, datetime
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
@@ -27,8 +29,14 @@ def fetch_receipt(store: ObjectStore, query: EodQuery, analytics_token: SecretSt
     if query.end >= datetime.now(IST).date():
         raise FetchError("Choose completed historical dates in the Indian trading timezone")
     request = upstox.plan(query)
-    connection = HTTPSConnection("api.upstox.com", timeout=15)
+    connection: HTTPSConnection | None = None
     try:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.check_hostname = True
+        context.verify_mode = ssl.CERT_REQUIRED
+        context.load_default_certs()
+        connection = HTTPSConnection("api.upstox.com", timeout=15, context=context)
         connection.request(
             "GET",
             request.path,
@@ -45,6 +53,19 @@ def fetch_receipt(store: ObjectStore, query: EodQuery, analytics_token: SecretSt
                 raise FetchError("Upstox rate limit reached. Wait before retrying")
             if response.status != 200:
                 raise FetchError("Upstox did not return a successful history response")
+            raw_ct = response.headers.get_all("Content-Type")
+            if isinstance(raw_ct, list) and len(raw_ct) != 1:
+                raise FetchError("Upstox returned ambiguous Content-Type headers")
+            raw_te = response.headers.get_all("Transfer-Encoding")
+            raw_cl = response.headers.get_all("Content-Length")
+            te_list = raw_te if isinstance(raw_te, list) else []
+            cl_list = raw_cl if isinstance(raw_cl, list) else []
+            if len(cl_list) > 1 or (te_list and cl_list):
+                raise FetchError("Upstox returned conflicting HTTP framing headers")
+            if te_list and (len(te_list) != 1 or te_list[0].strip().lower() != "chunked"):
+                raise FetchError("Upstox returned an unsupported Transfer-Encoding")
+            if cl_list and response.length is None:
+                raise FetchError("Upstox returned an invalid Content-Length header")
             if response.headers.get_content_type() != "application/json" or response.getheader(
                 "Content-Encoding"
             ) not in (None, "identity"):
@@ -52,14 +73,33 @@ def fetch_receipt(store: ObjectStore, query: EodQuery, analytics_token: SecretSt
             size = response.length
             if size is not None and not 0 < size <= MAX_PAYLOAD_BYTES:
                 raise FetchError("Upstox response exceeds the allowed size or is empty")
-            raw = response.read(MAX_PAYLOAD_BYTES + 1)
+            if size is None and not getattr(response, "chunked", False) and (te_list or cl_list):
+                raise FetchError("Upstox response lacks valid HTTP framing")
+            deadline = time.monotonic() + 15.0
+            chunks: list[bytes] = []
+            total = 0
+            while True:
+                if time.monotonic() > deadline:
+                    raise FetchError("Upstox history response timed out")
+                remaining = MAX_PAYLOAD_BYTES + 1 - total
+                chunk = response.read(min(65536, remaining))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                total += len(chunk)
+                if total > MAX_PAYLOAD_BYTES:
+                    break
+                if size is not None and total >= size:
+                    break
+            raw = b"".join(chunks)
             if not 0 < len(raw) <= MAX_PAYLOAD_BYTES or (size is not None and len(raw) != size):
                 raise FetchError("Upstox response is empty, oversized or incomplete")
             observed_at = datetime.now(UTC)
     except (OSError, HTTPException):
         raise FetchError("Could not retrieve Upstox historical candles") from None
     finally:
-        connection.close()
+        if connection is not None:
+            connection.close()
     return archive(
         store,
         raw,

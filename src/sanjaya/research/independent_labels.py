@@ -21,7 +21,15 @@ from pydantic import (
     model_validator,
 )
 
-Ref = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+Ref = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=300,
+        pattern=r"^[^\x00-\x1f\x7f]+$",
+    ),
+]
 Digest = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 Clock = Annotated[AwareDatetime, AfterValidator(lambda stamp: stamp.astimezone(UTC))]
 Amount = Annotated[Decimal, Field(allow_inf_nan=False)]
@@ -156,13 +164,10 @@ def freeze_reference(
     if frozen_at.tzinfo is None or frozen_at.utcoffset() is None:
         raise ValueError("reference freeze time must be timezone-aware")
     at = frozen_at.astimezone(UTC)
+    validated = [ReferenceLabel.model_validate(item) for item in labels]
     visible = tuple(
         sorted(
-            (
-                ReferenceLabel.model_validate(item)
-                for item in labels
-                if item.labelled_at.astimezone(UTC) <= at
-            ),
+            (item for item in validated if item.labelled_at <= at),
             key=lambda item: (item.endpoint.endpoint_id, item.adjudicator_ref.casefold()),
         )
     )

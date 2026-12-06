@@ -3,13 +3,14 @@
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from hashlib import sha256
 from itertools import pairwise
 from typing import Annotated, Literal, Self
 
 from pydantic import (
+    AfterValidator,
     AwareDatetime,
     BaseModel,
     ConfigDict,
@@ -48,6 +49,7 @@ EvidenceKind = Literal[
     "address_similarity",
 ]
 LinkStatus = Literal["proposed", "needs_review", "confirmed", "rejected"]
+Clock = Annotated[AwareDatetime, AfterValidator(lambda stamp: stamp.astimezone(UTC))]
 Ref = Annotated[
     str,
     StringConstraints(
@@ -88,7 +90,7 @@ class IdentifierComparison(_Record):
 class LinkEvidence(_Record):
     source_ref: Ref
     kind: EvidenceKind
-    observed_at: AwareDatetime
+    observed_at: Clock
     identifiers: IdentifierComparison | None = None
 
     @model_validator(mode="after")
@@ -108,7 +110,7 @@ class LinkReview(_Record):
     verdict: Literal["confirmed", "rejected"]
     reviewer_ref: Ref
     evidence_refs: tuple[Ref, ...] = Field(min_length=1)
-    reviewed_at: AwareDatetime
+    reviewed_at: Clock
 
 
 class EntityLink(_Record):
@@ -255,10 +257,11 @@ def score_identity(record: IdentityLinks, labels: Sequence[IdentityLabel]) -> Id
 def _validate_evidence_time(record: IdentityLinks, committed_at: datetime) -> None:
     if committed_at.tzinfo is None or committed_at.utcoffset() is None:
         raise ValueError("commit time must be timezone-aware")
+    cutoff = committed_at.astimezone(UTC)
     for link in record.links:
-        if any(evidence.observed_at > committed_at for evidence in link.evidence):
+        if any(evidence.observed_at.astimezone(UTC) > cutoff for evidence in link.evidence):
             raise ValueError("cannot publish future identity evidence")
-        if link.review is not None and link.review.reviewed_at > committed_at:
+        if link.review is not None and link.review.reviewed_at.astimezone(UTC) > cutoff:
             raise ValueError("cannot publish a future identity review")
 
 
@@ -332,6 +335,6 @@ def read_identity(snapshot: GenerationSnapshot, artifact_id: str) -> IdentityLin
         raise MissingDependencyError("identity artifact was absent from the requested generation")
     if node.freshness != "current":
         raise StaleGenerationError("identity links are stale in the requested generation")
-    if node.committed_at > snapshot.committed_at:
+    if node.committed_at.astimezone(UTC) > snapshot.committed_at.astimezone(UTC):
         raise ValueError("identity artifact was committed after the snapshot")
     return _decode_identity(node)

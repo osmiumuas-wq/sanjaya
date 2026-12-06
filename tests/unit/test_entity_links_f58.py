@@ -351,3 +351,23 @@ def test_read_rejects_untyped_claims_and_future_evidence_in_imported_identity() 
         read_identity(snapshot, "claim")
     with pytest.raises(ValueError, match="future"):
         read_identity(snapshot, "future")
+
+
+def test_dst_repeated_hour_evidence_cannot_bypass_review_ordering() -> None:
+    from zoneinfo import ZoneInfo
+
+    ny = ZoneInfo("America/New_York")
+    # 01:30 fold=1 is 06:30 UTC (LATER than 01:35 fold=0 which is 05:35 UTC).
+    later_evidence = LinkEvidence(
+        source_ref="dst-ev",
+        kind="direct_assertion",
+        observed_at=datetime(2026, 11, 1, 1, 30, fold=1, tzinfo=ny),
+    )
+    earlier_review = LinkReview(
+        verdict="confirmed",
+        reviewer_ref="rev",
+        evidence_refs=("dst-ev",),
+        reviewed_at=datetime(2026, 11, 1, 1, 35, fold=0, tzinfo=ny),
+    )
+    with pytest.raises(ValueError, match="precede review"):
+        link("dst-link", evidence=(later_evidence,), review=earlier_review)

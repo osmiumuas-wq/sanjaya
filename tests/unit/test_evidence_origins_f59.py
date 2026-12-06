@@ -236,3 +236,47 @@ def test_invalid_graphs_fail_closed(problem: str) -> None:
         citations = (*citations, cited("a"))
     with pytest.raises(ValueError):
         EvidenceGraph(claim_ref="invalid", traces=traces, edges=edges, citations=citations)
+
+
+def test_dangling_review_parent_and_pre_parent_review_are_blocked() -> None:
+    # Dangling LineageReview.parent_ids fails closed on graph validation.
+    dangling = Trace(
+        trace_id="child",
+        source_ref="s",
+        observed_at=T0,
+        lineage=LineageReview(parent_ids=("ghost",), evidence_ref="rev", reviewed_at=T0),
+    )
+    with pytest.raises(ValueError, match="unknown or self trace"):
+        EvidenceGraph(claim_ref="c", traces=(dangling,), edges=(), citations=())
+
+    # Review signed BEFORE parent trace was observed keeps child unresolved.
+    late_parent = Trace(
+        trace_id="p",
+        source_ref="sp",
+        observed_at=T0 + timedelta(minutes=10),
+        origin=Origin(key="orig-p", group="G", group_evidence="ev-g"),
+    )
+    early_child = Trace(
+        trace_id="c",
+        source_ref="sc",
+        observed_at=T0,
+        lineage=LineageReview(parent_ids=("p",), evidence_ref="rev", reviewed_at=T0),
+    )
+    graph = EvidenceGraph(
+        claim_ref="claim-1",
+        traces=(late_parent, early_child),
+        edges=(
+            Derivation(
+                child="c",
+                parent="p",
+                kind="reproduction",
+                evidence_ref="e1",
+                observed_at=T0,
+                preserves_claim=True,
+            ),
+        ),
+        citations=(ClaimEvidence(trace_id="c", stance="supports", observed_at=T0),),
+    )
+    report = analyse_origins(graph, as_of=T0 + timedelta(minutes=10))
+    assert "c" in report.unresolved_documents
+    assert report.independent_support == ()

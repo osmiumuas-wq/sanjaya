@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
 from fractions import Fraction
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -15,6 +15,7 @@ from pydantic import (
     Field,
     StrictInt,
     StringConstraints,
+    model_validator,
 )
 
 from sanjaya.engines.accounting import AccountingScopeMeta
@@ -47,6 +48,14 @@ class ShareInterval(_Input):
     treasury: Annotated[StrictInt, Field(ge=0)]
     source_ref: Ref
     known_at: Clock
+
+    @model_validator(mode="after")
+    def _valid_interval(self) -> Self:
+        if self.end < self.start:
+            raise ValueError("share interval end cannot precede start")
+        if self.treasury > self.issued:
+            raise ValueError("treasury shares cannot exceed issued shares")
+        return self
 
 
 class CapitalChange(_Input):
@@ -143,10 +152,7 @@ def _contributions(
 ) -> tuple[ShareContribution, ...] | None:
     scope = vintage.scope
     changes = vintage.capital_changes
-    dated = {
-        (item.kind, item.effective_on, Fraction(item.post_shares, item.pre_shares), item.source_ref)
-        for item in changes
-    }
+    dated = {(item.kind, item.effective_on) for item in changes}
     if (
         len(dated) != len(changes)
         or len({item.change_id for item in changes}) != len(changes)
@@ -154,6 +160,7 @@ def _contributions(
             item.known_at > at
             or item.effective_on > at.astimezone(IST).date()
             or (item.kind == "bonus" and item.post_shares <= item.pre_shares)
+            or (item.kind == "split" and item.post_shares == item.pre_shares)
             for item in changes
         )
     ):
@@ -168,6 +175,7 @@ def _contributions(
             or row.end > scope.period_end
             or row.treasury > row.issued
             or row.known_at > at
+            or row.known_at.astimezone(IST).date() < row.end
         ):
             return None
         factor = Fraction(1)
@@ -197,11 +205,8 @@ def earnings_per_share(versions: Sequence[EarningsVintage], *, as_of: datetime) 
     if as_of.tzinfo is None or as_of.utcoffset() is None:
         raise ValueError("earnings cut-off must be timezone-aware")
     cutoff = as_of.astimezone(UTC)
-    visible = [
-        EarningsVintage.model_validate_json(item.model_dump_json())
-        for item in versions
-        if item.scope.known_at.astimezone(UTC) <= cutoff
-    ]
+    validated = [EarningsVintage.model_validate_json(item.model_dump_json()) for item in versions]
+    visible = [item for item in validated if item.scope.known_at.astimezone(UTC) <= cutoff]
     if not visible:
         return EarningsPerShare("unresolved", issues=("no published earnings vintage",))
     if len({_reporting_basis(item) for item in visible}) != 1:
@@ -236,9 +241,11 @@ def earnings_per_share(versions: Sequence[EarningsVintage], *, as_of: datetime) 
         vintage.dilution_review_ref is None
         or vintage.dilution_review_at is None
         or vintage.dilution_review_at > at
+        or vintage.dilution_review_at.astimezone(IST).date() < scope.period_end
         or len({item.effect_id for item in effects}) != len(effects)
         or any(
             item.known_at > at
+            or item.known_at.astimezone(IST).date() < scope.period_end
             or item.basis_ref != vintage.share_basis_ref
             or set(item.capital_change_ids) != change_ids
             or len(item.capital_change_ids) != len(change_ids)

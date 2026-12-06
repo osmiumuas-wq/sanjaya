@@ -114,6 +114,12 @@ class EvidenceGraph(_Record):
         traces = {trace.trace_id: trace for trace in self.traces}
         if len(traces) != len(self.traces):
             raise ValueError("duplicate evidence trace identifier")
+        for trace in self.traces:
+            if trace.lineage is not None and any(
+                parent_id not in traces or parent_id == trace.trace_id
+                for parent_id in trace.lineage.parent_ids
+            ):
+                raise ValueError("lineage review references an unknown or self trace")
         seen_edges: set[tuple[str, str, str]] = set()
         parents: dict[str, list[Derivation]] = defaultdict(list)
         for edge in self.edges:
@@ -193,6 +199,7 @@ def analyse_origins(graph: EvidenceGraph, *, as_of: datetime) -> OriginReport:
                 edge.parent in incomplete
                 or not edge.preserves_claim
                 or edge.observed_at > review.reviewed_at
+                or traces[edge.parent].observed_at > review.reviewed_at
                 for edge in edges
             )
         ):

@@ -99,8 +99,17 @@ def test_refuse_false_success_and_naive_timestamp() -> None:
             angelone.decode(payload, query("321"), observed_at=OBSERVED)
     for payload in (
         FYERS.replace(b'"code":200', b'"code":400'),
+        FYERS.replace(b'"code":200', b'"code":200.0'),
+        FYERS.replace(b'"message":""', b'"message":"partial"'),
+        FYERS.replace(b'"message":""', b'"message":"","nextTime":1796409000'),
         FYERS.replace(b"1796322600", b"1796322600000"),
         FYERS.replace(b"104.01", b'"104.01"'),
     ):
         with pytest.raises(AdapterError):
             fyers.decode(payload, query("NSE:FIXTURE-EQ"), observed_at=OBSERVED)
+    for payload in (
+        ANGEL.replace(b'"message":"SUCCESS"', b'"message":"FAILED"'),
+        ANGEL.replace(b'"errorcode":""', b'"errorcode":"","truncated":true'),
+    ):
+        with pytest.raises(AdapterError):
+            angelone.decode(payload, query("321"), observed_at=OBSERVED)

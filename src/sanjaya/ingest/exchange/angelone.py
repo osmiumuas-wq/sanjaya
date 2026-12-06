@@ -47,7 +47,9 @@ def decode(payload: bytes, query: EodQuery, *, observed_at: datetime) -> EodBatc
         data = loads_strict_json(payload)
         if (
             not isinstance(data, dict)
+            or not set(data) <= {"status", "message", "errorcode", "data"}
             or data.get("status") is not True
+            or data.get("message", "SUCCESS") != "SUCCESS"
             or data.get("errorcode") != ""
             or not isinstance(rows := data.get("data"), list)
         ):

@@ -22,7 +22,15 @@ from pydantic import (
 from sanjaya.ingest.exchange.eod import IST
 
 Prices = Literal["real", "nominal"]
-Ref = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+Ref = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=300,
+        pattern=r"^[^\x00-\x1f\x7f]+$",
+    ),
+]
 Currency = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
 Money = Annotated[Decimal, Field(allow_inf_nan=False)]
 NonNegative = Annotated[Decimal, Field(ge=0, allow_inf_nan=False)]
@@ -123,6 +131,12 @@ class TaxAssumption(_Input):
     effective_to: date
     annual_rate: Annotated[Decimal, Field(ge=0, le=1, allow_inf_nan=False)]
     known_at: Clock
+
+    @model_validator(mode="after")
+    def _valid_effective_window(self) -> Self:
+        if self.effective_from > self.effective_to:
+            raise ValueError("tax assumption effective_from cannot exceed effective_to")
+        return self
 
 
 class AnnualCashFlow(_Input):

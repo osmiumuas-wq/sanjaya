@@ -12,7 +12,15 @@ from sanjaya.engines.accounting import IssuerSector
 from sanjaya.ingest.exchange.eod import IST
 
 Amount = Annotated[Decimal, Field(allow_inf_nan=False)]
-Ref = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+Ref = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=300,
+        pattern=r"^[^\x00-\x1f\x7f]+$",
+    ),
+]
 Currency = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
 
 
