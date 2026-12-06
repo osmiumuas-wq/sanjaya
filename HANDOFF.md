@@ -1,13 +1,15 @@
 # HANDOFF: where the work stands
 
-Working now: chatgpt (6 December 2026, 08:08 IST; M88 per-share earnings)
-Last updated: 6 December 2026, by chatgpt (M88 offline accounting EPS)
+Working now: chatgpt (6 December 2026, 08:13 IST; L03 growth funding)
+Last updated: 6 December 2026, by chatgpt (L03 offline growth funding)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- L03 offline: `engines/growth_funding.py` implements the dated industrial steady-state check. The plan's 100 NOPAT, 4% growth and 10% return fixture implies 40 reinvestment and 60 FCF. The bridge separates expected accrual-based FCF from available cash and quantifies funding gaps. Eight focused tests and all 516 tests passed, with Ruff and Pyright clean.
 
 - M88 offline: `engines/per_share.py` reconstructs basic and diluted EPS from dated outstanding shares, reviewed capital changes and individually disclosed dilution effects. It preserves source vintages, share-day terms and inclusion decisions. Review fixes address reuse of vintage IDs, duplicate or invalid bonuses, unobserved dilution reviews and ambient Decimal rounding traps. The eleven focused tests and all 508 tests passed, with Ruff and Pyright clean.
 
@@ -166,11 +168,11 @@ No code task is actively in progress. T0.12 is complete. T0.14's source-independ
 
 ## Next step
 
-The Upstox token remains absent. Continue with L03 in §34.2. Use the steady-state fixture with NOPAT 100, growth 4%, incremental return 10%, reinvestment 40 and FCF 60.
+The Upstox token remains absent. Continue with L04 in §34.2. Verify the one-year 110 cash flow and 10% enterprise rate fixture, basis mismatch refusal and the explicit equity bridge.
 
 When the owner configures `UPSTOX_ANALYTICS_TOKEN` in local `.env`, run the sample command in `docs/vendor-eod-adapters.md` for one verified NSE or BSE listing and a completed date range. Reopen the receipt and check its adjustment conventions before comparing it. If the token remains unavailable, continue the offline queue below.
 
-The offline queue now continues with **`L03`–`L04`** after the F58, F59, M87 and M88 synthetic steps. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
+The offline queue now continues with **`L04`** after the F58, F59, M87, M88 and L03 synthetic steps. T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
 
 ## Waiting on the owner
 
