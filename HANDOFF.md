@@ -1,6 +1,6 @@
 # HANDOFF: where the work stands
 
-Working now: nobody
+Working now: antigravity (6 December 2026, 11:27 IST)
 Last updated: 6 December 2026, by antigravity (M89/M90/M92/M93 + F60/F61 offline cores and full audit hardening pass)
 
 ## Current task
@@ -8,6 +8,8 @@ Last updated: 6 December 2026, by antigravity (M89/M90/M92/M93 + F60/F61 offline
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- F62 offline causal assumption dossiers (Chapter 31.3, capability 62): added `src/sanjaya/research/causal_dossiers.py` (`CausalGraph`, `CausalAnalysisRegistration`, `CausalObservation`, `NegativeControlCheck`, `GraphCausalEstimate`, `CausalDossierReport`, `check_backdoor_identification`, `evaluate_causal_dossier`) and `tests/unit/test_causal_dossiers_f62.py` (`2` tests). Implements cycle-checked causal DAGs, exact Pearl backdoor d-separation marking unobserved-confounder and post-treatment-mediator DAGs `unidentified`, pre-registered high-precision Decimal OLS estimation across primary and alternative plausible graphs, placebo-treatment and pre-treatment-outcome negative controls, sensitivity bias bounds, and explicit residual identification uncertainty.
 
 - M89/M90/M92/M93 and F60/F61 world-class audit hardening pass: resolved every verified Critical/High/Medium finding from parallel read-only `silent-failure-hunter` and `type-design-analyzer` audits across all six new modules:
   - `synthetic_histories.py` (M92): bound `rounding_tolerance`, `generator_version`, and canonical `visible_inputs_sha256` inside `SealedTruthBundle` and `compute_salted_commitment`; blocked pre-registered seed reuse in `BlindedCohortRegistry`; enforced temporal `known_at` / `frozen_at` ordering on `FrozenCandidateOutput`; verified `pre_split_total_equity_value`, `pre_split_per_share_value`, and internal total-equity invariance; replaced substring import check with AST inspection (`ast.parse`); isolated Decimal arithmetic; and added strict `__post_init__` invariants on all reports.
