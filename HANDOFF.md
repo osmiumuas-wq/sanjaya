@@ -1,13 +1,25 @@
 # HANDOFF: where the work stands
 
-Working now: antigravity (6 December 2026, 14:18 IST)
-Last updated: 6 December 2026, by antigravity (Wave B F62–F65 offline cores and full audit hardening pass; 572 tests passing)
+Working now: nobody
+Last updated: 6 December 2026, by antigravity (F66/F67/F69–F73 hardening + L06–L10 offline cores complete; 612 tests passing)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- L10 offline inverse-valuation feasible sets & consensus provenance (Chapter 34.2, `9e82a09`): added `src/sanjaya/engines/inverse_valuation.py` (`InverseValuationConstraints`, `MarginGrowthHypothesis`, `LicensedConsensusRecord`, `SanjayaForecastRecord`, `InverseValuationReport`, `compute_implied_equity_price`, `solve_inverse_valuation_feasible_set`) and `tests/unit/test_inverse_valuation_l10.py` (`2` tests). Retains all price-compatible `(margin, growth)` paths with concrete `separating_evidence_needed`, keeps absent consensus `unknown` beside licensed consensus, implied paths and SANJAYA's forecast, and rejects inverse-fit skill claims.
+
+- L09 offline statutory vs intangible scenario separation (Chapter 34.2 / ADR-046, `37bd598`): added `src/sanjaya/engines/scenario_intangibles.py` (`StatutoryAccountsInput`, `LabelledIntangibleScenario`, `ExclusiveValuationScenarios`, `evaluate_scenario_intangibles`, `select_exclusive_valuation_scenario`) and `tests/unit/test_scenario_intangibles_l09.py` (`2` tests). Keeps statutory cash and filed earnings fixed alongside labelled research capitalisation, returns `unavailable` for undisclosed spend, blocks additive going-concern + liquidation sums, and retains the ADR-046 conservative lower-basis floor.
+
+- L08 offline evidence independence, incentive clustering & UPSI controls (Chapter 34.2, `ff1b057`): added `src/sanjaya/research/evidence_incentives.py` (`EvidenceSubmission`, `EvidenceIndependenceReport`, `evaluate_evidence_independence`) and `tests/unit/test_evidence_incentives_l08.py` (`4` tests). Collapses two dealer relays to `1` origin, clusters executive + paid adviser confirmations to `1` without inferring misconduct, excludes unauthorised collection, and triggers immediate UPSI holds blocking publication.
+
+- L07 offline thesis-to-driver traceability & repricing invariance (Chapter 34.2, `31b483e` / `__test__` warning cleanup in `ff1b057`): added `src/sanjaya/engines/thesis_trace.py` (`TestableClaimNode`, `PriceSensitiveMechanism`, `ThesisSnapshot`, `ThesisVersionLedger`, `reprice_thesis_snapshot`, `evaluate_narrative_cash_flow_proposal`) and `tests/unit/test_thesis_trace_l07.py` (`3` tests). Binds claims to `driver`, `horizon`, `observation` and `disconfirming_event`, holds independent operating forecasts invariant on repricing while isolating evidenced price-sensitive mechanisms, refuses unsupported upbeat narratives, and preserves prior thesis versions for exact replay.
+
+- L06 offline relevant-market boundaries & group-exposure bridges (Chapter 34.2, `4ac5e66`): added `src/sanjaya/engines/competitive_boundaries.py` (`MarketBoundaryDefinition`, `MarketClaim`, `BoundaryAssessment`, `assess_competitive_boundary`) and `tests/unit/test_competitive_boundaries_l06.py` (`4` tests). Marks missing-denominator claims `unresolved`, blocks unchanged national share from dismissing a local-market entrant, and requires explicit contribution bridges for `1%`-revenue hero products.
+
+- F66/F67/F69–F73 Frontier audit hardening pass (`be6abde`): hardened all 7 recently landed Chapter 31 Frontier modules (`disagreement.py`, `prospective_alternatives.py`, `change_impact.py`, `adversarial_scenarios.py`, `research_capsules.py`, `operator_queue.py`, `research_budget.py`) with exact even-length Decimal medians, ineligible zero-weight guards, validate-before-mutate ledgers, non-burning target-slice validation, duplicate-key / NaN JSON rejection, value-prefix telemetry redaction, exact microsecond duration Decimal arithmetic, idempotent resolve checks, and Cyrillic/Greek/zero-width homoglyph normalisation (`25` targeted Frontier tests passing).
 
 - F69 offline research budget allocation (Chapter 31.3, capability 69 — completes all 16 Chapter 31 capabilities `F58`–`F73`): added `src/sanjaya/research/research_budget.py` (`ResearchBudgetLimits`, `ResearchActionProposal`, `RegisteredActionOutcome`, `ResearchBudgetReport`, `allocate_research_budget`, `update_action_yield_from_registered_outcomes`) and `tests/unit/test_research_budget_f69.py` (`2` tests). Prioritises decisive low-cost checks over costly challengers within money/wall-time/attention ceilings, debits provider timeouts honestly without crediting fake uncertainty reduction, enforces strict read-only interface boundaries, learns yields strictly from registered outcomes, and stops cleanly on `completed_queue`, `budget_exhausted`, or `insufficient_marginal_value`.
 
@@ -218,14 +230,13 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
-No code task is half-written. All six Chapter 35 evaluation contracts (`Q01`–`Q06`), all eight Chapter 33 issuer-economics & validation cores (`M86`–`M93`), nine of sixteen Frontier delivery cores (`F68`, `F58`–`F65`), five of eighteen Literature checks (`L01`–`L05`), and all Phase 1 v0 offline skeletons (`T1.1`–`T1.5`) have committed, audit-hardened offline implementations and unit tests (`572` tests passing on Windows / Python 3.12.14). Real datasets, external custody/DB wiring, E2/E12 integration, and admission remain open awaiting O1/O2/O3/O5.
+No code task is half-written. All six Chapter 35 evaluation contracts (`Q01`–`Q06`), all eight Chapter 33 issuer-economics & validation cores (`M86`–`M93`), all sixteen Chapter 31 Frontier delivery cores (`F58`–`F73`), ten of eighteen Literature checks (`L01`–`L10`), and all Phase 1 v0 offline skeletons (`T1.1`–`T1.5`) have committed, audit-hardened offline implementations and unit tests (`612` tests passing on Windows / Python 3.12.14). Real datasets, external custody/DB wiring, E2/E12 integration, and admission remain open awaiting O1/O2/O3/O5.
 
 ## Next step
 
-The Upstox token remains absent (`UPSTOX_ANALYTICS_TOKEN` not configured in local `.env`). Continue the remaining **32 offline contract cores** in `TASKS.md` order:
-1. Remaining Frontier queue (`7` items): `F66` (Disagreement attribution — completes Wave B), then Wave C (`F67`, `F70`, `F71`, `F72`, `F73`) and Wave D (`F69`).
-2. Remaining Literature checks (`13` items): `L06`–`L18`.
-3. Autonomous operation queue (`12` items): `A74`–`A85`.
+The Upstox token remains absent (`UPSTOX_ANALYTICS_TOKEN` not configured in local `.env`). Continue the remaining **20 offline contract cores** in `TASKS.md` order:
+1. Remaining Literature checks (`8` items): `L11` (Masked economic-equivalence, repeatability and independent accuracy checks; extends `M91`/`M92`), then `L12`–`L18`.
+2. Autonomous operation queue (`12` items): `A74`–`A85`.
 
 When the owner configures `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clears O1 with NSE Data & Analytics / LSEG / TrueData API), run the sample command in `docs/vendor-eod-adapters.md` for one verified NSE or BSE listing and a completed date range, reopen the receipt, and verify adjustment conventions before moving to live T0.10/T0.13/T0.14 gates.
 
