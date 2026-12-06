@@ -1,13 +1,15 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 6 December 2026, by antigravity (completed O5 public GitHub remote `https://github.com/osmiumuas-wq/sanjaya` and verified all 3 hosted CI jobs passing on run 47674472699)
+Last updated: 6 December 2026, by antigravity (recorded O1/O2/O3/T0.5 owner dispositions in docs/owner-dispositions.md; 735 tests, dependency evidence, release gate, and O5 hosted CI passing; live Docker stack awaits manual Docker Desktop launch)
 
 ## Current task
 
-All deterministic Python modules, security boundaries, Chapter 20 operational manifests, TLA+ formal checks, unified release-gate checks (`scripts/check_release_gate.py`), and `O5` public GitHub repository/CI verification (`https://github.com/osmiumuas-wq/sanjaya`, run `47674472699`) are complete and passing (`735 passed`, `0` pyright/ruff errors, `5` TLC formal checks passing, `7/7` release-gate checks passing, all 3 hosted CI jobs green). Remaining milestones are external / owner-gated under `O1`–`O3` and `T0.5` plus starting Docker Desktop for live stack verification (`scripts/check_stack.py`).
+All deterministic Python modules, security boundaries, Chapter 20 operational manifests, TLA+ formal checks, unified release-gate checks (`scripts/check_release_gate.py`), `O5` public GitHub repository/CI verification (`https://github.com/osmiumuas-wq/sanjaya`, run `47674472699`), and `O1`/`O2`/`O3`/`T0.5` owner dispositions (`docs/owner-dispositions.md`) are complete and passing (`735 passed`, `0` pyright/ruff errors, `5` TLC formal checks passing, `7/7` release-gate checks passing, all 3 hosted CI jobs green). Remaining immediate owner actions are: (a) starting Docker Desktop interactively (`com.docker.service` is `Stopped`/`Manual`) so `docker compose` and `scripts/check_stack.py` can verify live Postgres/Valkey/Dagster containers, and (b) saving `UPSTOX_ANALYTICS_TOKEN` directly into local git-ignored `.env` for the first live Upstox EOD receipt check.
 
 ## Done
+
+- Owner dispositions recorded (`docs/owner-dispositions.md`): recorded owner confirmation that `O1` starts with the free Upstox Analytics Token route (`UPSTOX_ANALYTICS_TOKEN` stored strictly in local `.env`, deferring NSE Data & Analytics / LSEG / TrueData commercial comparators), `O2` selects Zerodha Kite (primary) + Upstox (backup) under manual daily 2FA login only (DDPI/static IP pending before `A2`), `O3` keeps `A1` paper-only mode (`constitution/mandate.template.json` unsigned, zero real orders), and `T0.5` approves current development lockfile dependencies strictly for private personal non-distributed use while all four external candidates remain unadmitted (`735 passed`, `0` pyright/ruff errors, `check_dependencies.py` and `check_release_gate.py` passing).
 
 - Owner prerequisite `O5` GitHub remote & hosted CI verified (`47674472699`): created public repository `https://github.com/osmiumuas-wq/sanjaya`, set `origin`, pushed `main` (`61d0e24`), and verified GitHub Actions workflow run `47674472699` (`https://github.com/osmiumuas-wq/sanjaya/actions/runs/47674472699`) completed cleanly with `conclusion=success` across all three jobs (`Python 3.12 / ubuntu-24.04`, `Python 3.12 / windows-2025`, and `Order state machine / TLC`).
 
@@ -344,17 +346,18 @@ Real market/filing datasets, external Postgres/object-store custody wiring, E2/E
 
 ## Next step
 
-**100% of local/offline Python engineering, audit hardening, formal TLA+ verification, governance & Chapter 20 ops manifests, 12-tool read-only MCP interface, Crown Scorecard, `A0`/`A1` Golden-Day replay harnesses, unified release-gate checks, and `O5` GitHub hosted CI are complete and verified (`735` tests + `5` TLC checks + `7` release-gate checks + all 3 hosted CI jobs passing).** Remaining milestones require starting Docker Desktop locally and completing owner prerequisites `O1`–`O3` and `T0.5`:
-1. Start Docker Desktop and run `docker compose up -d --wait --wait-timeout 180` + `docker compose exec -T dagster-webserver python scripts/check_stack.py verify t02_20261205_a`.
-2. Configure `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clear `O1` with NSE Data & Analytics / LSEG / TrueData API), run the sample fetch in `docs/vendor-eod-adapters.md`, reopen the receipt, and verify adjustment conventions before `T0.10`/`T0.13`/`T0.14` live gates.
-3. Complete broker/DDPI/static-IP setup (`O2`), sign the mandate in `constitution/` (`O3`), clear dependency reviews (`T0.5`), and start the live `Dagster` + `PostgreSQL` `A0`/`A1` campaign (`A84`).
+**100% of local/offline Python engineering, audit hardening, formal TLA+ verification, governance & Chapter 20 ops manifests, 12-tool read-only MCP interface, Crown Scorecard, `A0`/`A1` Golden-Day replay harnesses, unified release-gate checks, `O5` GitHub hosted CI, and `O1`/`O2`/`O3`/`T0.5` owner dispositions (`docs/owner-dispositions.md`) are complete and verified (`735` tests + `7` release-gate checks + dependency evidence passing; hosted CI `47674472699` + `5` TLC checks green).** Remaining immediate actions require local interactive launch/credentials:
+1. Start Docker Desktop manually on Windows (non-elevated shell launch left `com.docker.service` `Stopped`/`Manual`) and then run `docker compose up -d --wait --wait-timeout 180` + verify with `scripts/check_stack.py`.
+2. Save `UPSTOX_ANALYTICS_TOKEN` directly in local git-ignored `.env`, then run the first live Upstox EOD fetch, reopen its receipt (`ObjectStore`), and verify adjustment conventions (`T0.10`/`T0.14` prerequisites).
+3. Before any future live `A2` pilot: complete DDPI/static-IP setup (`O2`), clear a second independent market-data comparator if required (`O1`/`T0.14`), sign `constitution/mandate.template.json` (`O3`), and begin the `Dagster` + `PostgreSQL` `A0`/`A1` campaign (`A84`).
 
 ## Waiting on the owner
 
-- O1 alternatives: owner selected Upstox, Angel One and FYERS for evaluation. Generate the Upstox Analytics Token manually and store it only in `.env`. Account access and rights for the comparators remain unresolved.
-- O1: owner selected **LSEG**, **TrueData**, and **NSE Data & Analytics** on 5 December 2026. Browser inspection confirmed the owner's logged-in TrueData Workspace plan (`Free`, `Personal`) has no API access (`"Important: Workspace plans do not include any API access. API access requires separate application and approval."`) and `/market-data-apis` still bars virtual/paper trading. NSE Data & Analytics and LSEG require owner contact/entity details, one-off archive + recurring budget decisions, written A0/A1 licensing confirmation (NSE `Non-Display Policy §§1.2–1.3` and `Policy §7.4`), and for NSE SFTP a static public IP + SSH RSA public key (`ports 7010/6010`). GDFL remains uncontracted and the free Upstox route is described above. T0.10, T0.13 and the real T0.14 gate remain blocked until an entitled primary source (plus independent second source for T0.14) and sample files are cleared.
-- O2: choose the brokers, and set up DDPI and a static IP.
-- O3: draft the mandate.
+- Live local Docker stack: launch **Docker Desktop** manually from Windows (PowerShell non-elevated `Start-Process` could not start `com.docker.service`, which is `Manual`/`Stopped`).
+- O1 (`UPSTOX_ANALYTICS_TOKEN`): save `UPSTOX_ANALYTICS_TOKEN=...` directly into local git-ignored `.env` (never paste into chat). Primary route chosen is Upstox Analytics Token; commercial comparators (NSE Data & Analytics / LSEG / TrueData API) are deferred in `docs/owner-dispositions.md` until needed for dual-source `T0.14` / `A2`.
+- O2 (Broker onboarding recorded): Zerodha Kite (primary) + Upstox (backup) recorded in `docs/owner-dispositions.md`; DDPI and static IP remain pending prior to any live `A2` pilot.
+- O3 (Autonomy mandate recorded): staying in `A1` paper-only mode (`constitution/mandate.template.json` stays `signed: false`, zero real orders) recorded in `docs/owner-dispositions.md`; owner signature required only when promoting to `A2`.
+- T0.5 (Dependency licence disposition recorded): private personal non-distributed lockfile use recorded in `docs/owner-dispositions.md`; all four external candidates (`pykiteconnect`, `docling`, `arelle`, `qlib`) stay unadmitted.
 - O5 (completed for CI execution; branch protection optional): public GitHub remote `https://github.com/osmiumuas-wq/sanjaya` created and `main` pushed; hosted CI run `47674472699` passed all three jobs (`Python 3.12 / ubuntu-24.04`, `Python 3.12 / windows-2025`, `Order state machine / TLC`). Optional: enable branch protection rules on `main`.
 - O6: owner approved `antigravity:` as this assistant's name/commit prefix on 5 December 2026 (`AGENTS.md` itself still names only `claude` and `chatgpt`, and a prior session used `deepseek:`). Amend `AGENTS.md` when convenient if more than two assistants remain permanent.
 
