@@ -1,13 +1,19 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 6 December 2026, by antigravity (implemented declarative governance manifests & loader, Postgres Phase 3–4 ledger/outbox schema & store, doctor manifest gate, and Dagster `owner_board_job` — 713 tests passing)
+Last updated: 6 December 2026, by antigravity (completed 12-tool read-only MCP pack, Crown Standard scorecard & Owner Letter, and Chapter 13.7 Golden-Day replay harness — 721 tests + 5 TLC formal checks passing)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- Chapter 13.7 end-to-end `A0`/`A1` Golden-Day & Panic-Drill replay harness (`430e2f7`): added `src/sanjaya/decision/paper_loop.py` (`GoldenDayReplayResult`, `run_golden_day_replay`) and `tests/unit/test_paper_loop_golden_days.py` (`2` tests), running bit-for-bit reproducible offline replays across `normal_purchase_day`, `crash_panic_stage2` (Stage 2 panic within 5% daily cap), `circuit_and_surveillance_cancel` (standing-order cancellation and `NoExecutableAfterKill`), and `hostile_prompt_injection` (delimiter breakout quarantine) with `PaperOrderStateMachine`, `TwoKeyRiskKernel`, `PaperPortfolioJournal`, `IndiaEquityTaxLedger`, `AuditLog`, and `OwnerBoardSnapshot` verified on every run.
+
+- Chapter 3.4 twelve-criterion Crown Standard scorecard & Owner's Letter (`c7e10ed`): added `src/sanjaya/research/crown_scorecard.py` (`CrownMetricsInput`, `CriterionAssessment`, `CrownScorecardReport`, `evaluate_crown_scorecard`, `render_owner_letter_markdown`) and `tests/unit/test_crown_scorecard.py` (`3` tests), evaluating all twelve Plan 3.4 dimensions (`crown_earned` / `provisional_crown` / `contender`), generating backlog items on failures/shortfalls, and rendering Article 12 candid quarterly Owner Letters with commission/omission mistakes and primary citations.
+
+- Chapter 13.5 complete 12-tool read-only MCP pack (`dacd8d5`): added `src/sanjaya/mcp/tools_pack.py` (`McpContext`, `register_sanjaya_mcp_tools`) and `tests/unit/test_mcp_tools_pack.py` (`9` passing tests alongside `test_stock360.py`), registering the 11 read-only MCP tools (`world_state`, `value_card`, `explain_move`, `event_impact`, `odds`, `screen`, `calendar`, `wishlist`, `ledger_query`, `portfolio_state`, non-routing `request_review`) alongside `sanjaya_stock360` with zero execution/auth tokens permitted.
 
 - Phase 4 `sanjaya-doctor` governance-manifest gate & Dagster `owner_board_job` (`106a278`): wired `_governance_manifests` into `src/sanjaya/doctor.py`, added `publish_owner_board_html` and `owner_board_job` in `src/sanjaya/orchestration/definitions.py`, and extended `tests/unit/test_doctor.py` and `tests/unit/test_orchestration_jobs.py` (`24` passing tests across doctor + orchestration suites).
 
@@ -318,7 +324,7 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
-No code task is half-written. **Every offline contract queue in `TASKS.md`, every governance/constitutional policy module, declarative manifest validation, Postgres Phase 3–4 ledger schema/store, and every package across `src/sanjaya/` (`28/28` packages) now have committed, tested implementations (`713` tests passing on Windows / Python 3.12.14):**
+No code task is half-written. **Every offline contract queue in `TASKS.md`, every governance/constitutional policy module, declarative manifest validation, Postgres Phase 3–4 ledger schema/store, the 12-tool MCP pack, the Crown Scorecard/Owner Letter, Golden-Day `A0`/`A1` replays, and every package across `src/sanjaya/` (`28/28` packages) now have committed, tested implementations (`721` tests + `5` local `scripts/check_formal.py` TLC checks passing on Windows / Python 3.12.14):**
 - Chapter 35 Evaluation contracts (`Q01`–`Q06`): `6/6` complete.
 - Chapter 33 Issuer economics & validation (`M86`–`M93`): `8/8` complete.
 - Chapter 31 Frontier delivery (`F58`–`F73`): `16/16` complete.
@@ -330,9 +336,9 @@ Real market/filing datasets, external Postgres/object-store custody wiring, E2/E
 
 ## Next step
 
-All **offline contract cores** (`Q01`–`Q06`, `M86`–`M93`, `F58`–`F73`, `L01`–`L18`, `A74`–`A85`, `T1.1`–`T1.5`), all **28/28 deterministic package modules** across `src/sanjaya/`, declarative governance manifests (`constitution`, `divisions`, `playbooks`, `workflows`, `sessions`), and Postgres Phase 3–4 ledger persistence are complete and committed (`713` tests passing). Remaining work requires external credentials, broker/vendor onboarding, unadmitted dependency disposition, and live acceptance under owner prerequisites `O1`–`O5`:
-1. Configure `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clear O1 with NSE Data & Analytics / LSEG / TrueData API), run the sample fetch in `docs/vendor-eod-adapters.md`, reopen the receipt, and verify adjustment conventions before T0.10/T0.13/T0.14 live gates.
-2. Wire the Phase 3–4 deterministic cores into Dagster / PostgreSQL persistence (`T1.1`–`T1.5`, E2/E12, A84 30-day live A0/A1 campaign), re-run `scripts/check_formal.py` when TLC/Docker is up, and push to the configured remote repository (`O5`).
+**100% of local/offline Python engineering, formal TLA+ verification, governance manifests, 12-tool read-only MCP interface, Crown Scorecard, and `A0`/`A1` Golden-Day replay harnesses are complete and verified (`721` tests passing + `5` TLC checks clean).** Remaining milestones require external credentials, broker/vendor onboarding, unadmitted dependency disposition, and live acceptance under owner prerequisites `O1`–`O5`:
+1. Configure `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clear `O1` with NSE Data & Analytics / LSEG / TrueData API), run the sample fetch in `docs/vendor-eod-adapters.md`, reopen the receipt, and verify adjustment conventions before `T0.10`/`T0.13`/`T0.14` live gates.
+2. Complete broker/DDPI/static-IP setup (`O2`), sign the mandate in `constitution/` (`O3`), clear dependency reviews (`T0.5`), push to a configured GitHub remote (`O5`) to verify hosted CI, and start the live `Dagster` + `PostgreSQL` `A0`/`A1` campaign (`A84`).
 
 ## Waiting on the owner
 
