@@ -1,13 +1,29 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 6 December 2026, by antigravity (F66/F67/F69–F73 hardening + L06–L10 offline cores complete; 612 tests passing)
+Last updated: 6 December 2026, by antigravity (all 18 Literature contracts L01–L18 offline cores complete; 628 tests passing)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- L18 offline obligation SLIs, stale readiness & bounded learning (Chapter 34.4, `815a585`): added `src/sanjaya/autopilot/bounded_learning_sli.py` (`ObligationOutcomeRecord`, `ObligationSLIReport`, `ReadinessVerdict`, `PostEffectRecoveryVerdict`, `DistributionShiftAction`, `BoundedLearningPrediction`, `evaluate_obligation_slis`, `evaluate_process_readiness`, `reconcile_post_effect_crash`, `respond_to_distribution_shift`, `score_bounded_learning_predictions`) and `tests/unit/test_bounded_learning_l18.py` (`2` tests). Completes all 18 Chapter 34 Literature contracts (`L01`–`L18`).
+
+- L17 offline out-of-support joint stress testing (Chapter 34.3, `1abc015`): added `src/sanjaya/backtest/stress_no_false_prob.py` (`HypotheticalJointShock`, `PositionFactorExposure`, `StressClaimRule`, `OutOfSupportStressReport`, `evaluate_out_of_support_stress`, `classify_curriculum_evidence`) and `tests/unit/test_stress_no_false_prob_l17.py` (`2` tests). Quantifies nominal/real purchasing-power stress losses and broken claims while keeping rare-event probabilities `unestimated`.
+
+- L16 offline comparable net outcomes & Carino linking (Chapter 34.3, `02a7819`): added `src/sanjaya/backtest/net_outcomes.py` (`NetOutcomePeriod`, `PeriodOutcomeBreakdown`, `NetOutcomeReport`, `evaluate_comparable_net_outcomes`) and `tests/unit/test_net_outcomes_l16.py` (`2` tests). Reconciles identical-twin flows/dates/currency, `100 -> 110 - 1 = 109` fees, zero-cost zero active return, Carino multi-period linking, and separate impairment labels.
+
+- L15 offline operational forecast baselines & archive immutability (Chapter 34.3, `1082efd`): added `src/sanjaya/research/forecast_baselines.py` (`FrozenBaselineSpec`, `PairedForecastEntry`, `ImmutableForecastArchive`, `generate_baseline_forecasts`, `compare_against_frozen_baseline`) and `tests/unit/test_forecast_baselines_l15.py` (`2` tests). Matches repeating quarterly patterns exactly, prevents history rewrites, and aligns origins/targets/horizons/maturity masks.
+
+- L14 offline label-interval purging & embargo validation (Chapter 34.3, `1c796f4`): added `src/sanjaya/backtest/overlap_validation.py` (`LabelledObservation`, `TrainingOnlyScaler`, `PurgedEmbargoedSplit`, `CumulativeHoldoutTracker`, `intervals_overlap`, `build_purged_embargoed_split`) and `tests/unit/test_overlap_validation_l14.py` (`2` tests). Enforces `closed` vs `half_open_right` boundaries, purges label overlap, applies calendar/session embargoes, fits scalers strictly on training rows, and tracks cumulative holdout exposure limits.
+
+- L13 offline frozen-cohort Coffee Can screens & survivorship checks (Chapter 34.3, `bbf6447`): added `src/sanjaya/backtest/screen_selection_bias.py` (`AnnualFundamentalRow`, `CohortCompanyRecord`, `FrozenCohortScreenReport`, `CuratedCollectionAssessment`, `freeze_and_evaluate_coffee_can_cohort`, `assess_curated_winner_collection`) and `tests/unit/test_screen_selection_bias_l13.py` (`2` tests). Retains delisted/failed members and missing filings in denominators, rejects single failed years despite high averages, and constrains curated collections to hypothesis generation.
+
+- L12 offline outcome-blinded process grades & common-deadline revisions (Chapter 34.3, `2f84026`): added `src/sanjaya/research/process_review.py` (`ProcessRubricScore`, `FrozenProcessGrade`, `ForecastRevision`, `ForecastRevisionCase`, `freeze_process_grade`, `verify_outcome_reversal_invariance`, `score_revisions_at_common_deadline`) and `tests/unit/test_process_review_l12.py` (`2` tests). Preserves SHA-256 frozen ex ante process scores across outcome reversals and limits scoring to one active forecast per mature eligible case at common deadlines.
+
+- L11 offline behavioural invariance, reviewer variation & oracle accuracy (Chapter 34.3, `624fb69`): added `src/sanjaya/research/behavioural_invariance.py` (`EconomicCore`, `CosmeticFrame`, `OwnerOverrideRecord`, `ReviewerJudgementObservation`, `evaluate_cosmetic_invariance`, `apply_owner_override`, `evaluate_reviewer_variation_and_accuracy`) and `tests/unit/test_behavioural_invariance_l11.py` (`2` tests). Keeps valuations invariant across cosmetic reframing, routes substantive overrides to new cases, and fails shared unit errors against independent oracles despite reviewer consensus.
 
 - L10 offline inverse-valuation feasible sets & consensus provenance (Chapter 34.2, `9e82a09`): added `src/sanjaya/engines/inverse_valuation.py` (`InverseValuationConstraints`, `MarginGrowthHypothesis`, `LicensedConsensusRecord`, `SanjayaForecastRecord`, `InverseValuationReport`, `compute_implied_equity_price`, `solve_inverse_valuation_feasible_set`) and `tests/unit/test_inverse_valuation_l10.py` (`2` tests). Retains all price-compatible `(margin, growth)` paths with concrete `separating_evidence_needed`, keeps absent consensus `unknown` beside licensed consensus, implied paths and SANJAYA's forecast, and rejects inverse-fit skill claims.
 
@@ -230,13 +246,12 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
-No code task is half-written. All six Chapter 35 evaluation contracts (`Q01`–`Q06`), all eight Chapter 33 issuer-economics & validation cores (`M86`–`M93`), all sixteen Chapter 31 Frontier delivery cores (`F58`–`F73`), ten of eighteen Literature checks (`L01`–`L10`), and all Phase 1 v0 offline skeletons (`T1.1`–`T1.5`) have committed, audit-hardened offline implementations and unit tests (`612` tests passing on Windows / Python 3.12.14). Real datasets, external custody/DB wiring, E2/E12 integration, and admission remain open awaiting O1/O2/O3/O5.
+No code task is half-written. All six Chapter 35 evaluation contracts (`Q01`–`Q06`), all eight Chapter 33 issuer-economics & validation cores (`M86`–`M93`), all sixteen Chapter 31 Frontier delivery cores (`F58`–`F73`), all eighteen Chapter 34 Literature contracts (`L01`–`L18`), and all Phase 1 v0 offline skeletons (`T1.1`–`T1.5`) have committed, verified offline implementations and unit tests (`628` tests passing on Windows / Python 3.12.14). Real datasets, external custody/DB wiring, E2/E12 integration, and admission remain open awaiting O1/O2/O3/O5.
 
 ## Next step
 
-The Upstox token remains absent (`UPSTOX_ANALYTICS_TOKEN` not configured in local `.env`). Continue the remaining **20 offline contract cores** in `TASKS.md` order:
-1. Remaining Literature checks (`8` items): `L11` (Masked economic-equivalence, repeatability and independent accuracy checks; extends `M91`/`M92`), then `L12`–`L18`.
-2. Autonomous operation queue (`12` items): `A74`–`A85`.
+The Upstox token remains absent (`UPSTOX_ANALYTICS_TOKEN` not configured in local `.env`). Continue the remaining **12 offline contract cores** in `TASKS.md` order:
+1. Autonomous operation queue (`12` items): `A74`–`A85` (Chapter 32 capabilities 74–85, starting with `A74`).
 
 When the owner configures `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clears O1 with NSE Data & Analytics / LSEG / TrueData API), run the sample command in `docs/vendor-eod-adapters.md` for one verified NSE or BSE listing and a completed date range, reopen the receipt, and verify adjustment conventions before moving to live T0.10/T0.13/T0.14 gates.
 
