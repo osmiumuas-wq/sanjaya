@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 
 from sanjaya.engines.disclosure_changes import (
+    SCALE_MULTIPLIERS,
     AnnotatedMaterialChange,
     ChangeKind,
     DisclosedMetric,
@@ -253,3 +254,53 @@ def test_detects_all_semantic_disclosure_change_categories_and_scores_annotation
     other_entity = _base_snapshot(entity_id="INE999Z01019")
     with pytest.raises(DisclosureComparisonError, match="different entities"):
         compare_filing_versions(old, other_entity)
+
+    # Report growth map and SCALE_MULTIPLIERS must be immutable.
+    with pytest.raises(TypeError):
+        report.metric_growth_rates["injected"] = Decimal("9.99")  # type: ignore[index]
+    with pytest.raises(TypeError):
+        SCALE_MULTIPLIERS["crores"] = Decimal("1")  # type: ignore[index]
+
+    # Per-metric currency mismatch must block growth_calculation_permitted consistently.
+    usd_new = _base_snapshot(filing_id="AR-USD").model_copy(
+        update={
+            "metrics": (
+                DisclosedMetric(
+                    metric_key="revenue",
+                    fact_id="AR-USD:rev",
+                    page_number=12,
+                    value=Decimal("1000"),
+                    unit_scale="crores",
+                    currency="USD",
+                ),
+            )
+        }
+    )
+    curr_rep = compare_filing_versions(old, usd_new, comparison_kind="revision")
+    assert curr_rep.growth_calculation_permitted is False
+    assert curr_rep.metric_growth_rates == {}
+    assert any(r.startswith("metric_currency_mismatch:") for r in curr_rep.growth_block_reasons)
+
+    # Duplicate predicted false alerts are counted rather than silently deduplicated.
+    dup_summary = evaluate_disclosure_diff_annotations(
+        [
+            DocumentDiffEvaluationInput(
+                document_id="doc-dup",
+                predicted_keys=(
+                    ("metric_omitted", "ebitda"),
+                    ("metric_omitted", "ebitda"),
+                    ("metric_omitted", "ebitda"),
+                ),
+                gold_changes=(
+                    AnnotatedMaterialChange(
+                        document_id="doc-dup",
+                        change_kind="metric_omitted",
+                        item_key="ebitda",
+                    ),
+                ),
+                reviewer_seconds=Decimal("10"),
+            )
+        ]
+    )
+    assert dup_summary.matched_material_changes == 1
+    assert dup_summary.false_alert_count == 2

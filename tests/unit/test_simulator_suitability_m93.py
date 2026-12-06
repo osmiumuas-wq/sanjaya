@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from sanjaya.backtest.simulator_suitability import (
     IssuerHistoryPanel,
     PanelObservation,
+    SimulatorSuitabilityError,
     SimulatorValidityContract,
     build_block_bootstrap_challenger,
     build_circular_shift_negative_control,
@@ -155,6 +156,23 @@ def test_marginal_only_simulator_fails_joint_risk_but_supports_hypothetical_stre
     assert report.intended_use_statuses["joint_risk_probability"] == "failed"
     assert report.intended_use_statuses["hypothetical_stress_scenario"] == "supported"
     assert report.declared_use_status == "failed"
+
+    # Verdict mapping must be immutable (cannot tamper with failed verdict in place).
+    with pytest.raises(TypeError):
+        report.intended_use_statuses["joint_risk_probability"] = "supported"  # type: ignore[index]
+
+    # Float seeds are refused.
+    with pytest.raises(SimulatorSuitabilityError, match="non-negative integer"):
+        build_circular_shift_negative_control(observed, seed=1.5)  # type: ignore[arg-type]
+
+    # Simulated path leaking dates inside calibration window is refused.
+    leaky_obs = tuple(
+        o.model_copy(update={"observed_on": o.observed_on - timedelta(days=365 * 4)})
+        for o in observed.observations
+    )
+    leaky_path = IssuerHistoryPanel(panel_id="leaky", observations=leaky_obs)
+    with pytest.raises(SimulatorSuitabilityError, match="calibration window"):
+        evaluate_simulator_suitability(contract, observed, (leaky_path,))
 
 
 def test_circular_shift_negative_control_passes_while_destructive_iid_shuffle_is_rejected() -> None:

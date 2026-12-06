@@ -6,11 +6,11 @@ Implements capability 93 (ADR-072):
   method, acceptance bounds, and minimum historical sample size.
 - Evaluates marginal revenue/margin behaviour alongside within-issuer persistence,
   cross-issuer shock clustering, and joint revenue/margin contractions against both
-  observed series and a deterministic block-bootstrap challenger.
-- Supports within-regime circular-shift negative controls that preserve marginal and
-  within-issuer serial structure while breaking common-time alignment, and explicitly
-  rejects destructive negative controls (e.g. per-step i.i.d. shuffles) that destroy
-  within-issuer persistence.
+  observed series and a deterministic regime-respecting block-bootstrap challenger.
+- Supports within-regime independent circular-shift negative controls that preserve
+  marginal and within-issuer serial structure while breaking common-time alignment, and
+  explicitly rejects destructive negative controls (e.g. per-step i.i.d. shuffles) that
+  destroy within-issuer persistence.
 - Enforces that a marginal-only model cannot be admitted for ``joint_risk_probability``
   estimation while still allowing explicitly hypothetical stress scenarios, and ensures
   repeated synthetic paths never fabricate additional independent historical evidence.
@@ -19,12 +19,12 @@ Implements capability 93 (ADR-072):
 from __future__ import annotations
 
 import itertools
-import math
 import random
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
+from types import MappingProxyType
 from typing import Annotated, Literal, Self
 
 from pydantic import (
@@ -52,9 +52,15 @@ IntendedUse = Literal[
 SuitabilityStatus = Literal["supported", "failed", "insufficient_evidence"]
 BlockResamplingMethod = Literal["moving_block", "circular_block", "stationary_block"]
 
+_ALL_USES: frozenset[IntendedUse] = frozenset(
+    {"joint_risk_probability", "marginal_distribution", "hypothetical_stress_scenario"}
+)
+_ALL_STATUSES: frozenset[SuitabilityStatus] = frozenset(
+    {"supported", "failed", "insufficient_evidence"}
+)
 ZERO = Decimal("0")
 ONE = Decimal("1")
-TWO = Decimal("2")
+NEG_ONE = Decimal("-1")
 _CTX = Context(prec=28, rounding=ROUND_HALF_EVEN)
 
 
@@ -69,6 +75,22 @@ class _Record(BaseModel):
         hide_input_in_errors=True,
         revalidate_instances="always",
     )
+
+
+def _check_finite(value: Decimal, name: str) -> None:
+    if not isinstance(value, Decimal) or not value.is_finite():
+        raise SimulatorSuitabilityError(f"{name} must be a finite Decimal")
+
+
+def _check_range(value: Decimal, name: str, lo: Decimal, hi: Decimal) -> None:
+    _check_finite(value, name)
+    if value < lo or value > hi:
+        raise SimulatorSuitabilityError(f"{name} must lie in [{lo}, {hi}]")
+
+
+def _check_pos_int(value: int, name: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise SimulatorSuitabilityError(f"{name} must be a positive integer")
 
 
 def _mean(values: Sequence[Decimal]) -> Decimal:
@@ -101,7 +123,8 @@ def _lag1_autocorr(series: Sequence[Decimal]) -> Decimal | None:
         denom = (dx * dy).sqrt()
         if denom == ZERO:
             return None
-        return num / denom
+        val = num / denom
+        return max(NEG_ONE, min(ONE, val))
 
 
 class SimulatorValidityContract(_Record):
@@ -234,6 +257,33 @@ class PanelStatistics:
     cross_issuer_shock_clustering: Decimal
     joint_revenue_margin_contraction_rate: Decimal
 
+    def __post_init__(self) -> None:
+        _check_finite(self.marginal_revenue_mean, "marginal_revenue_mean")
+        _check_finite(self.marginal_margin_mean, "marginal_margin_mean")
+        _check_finite(self.marginal_revenue_std, "marginal_revenue_std")
+        _check_finite(self.marginal_margin_std, "marginal_margin_std")
+        if self.marginal_revenue_std < ZERO or self.marginal_margin_std < ZERO:
+            raise SimulatorSuitabilityError("standard deviations cannot be negative")
+        _check_range(
+            self.within_issuer_revenue_persistence,
+            "within_issuer_revenue_persistence",
+            NEG_ONE,
+            ONE,
+        )
+        _check_range(
+            self.within_issuer_margin_persistence,
+            "within_issuer_margin_persistence",
+            NEG_ONE,
+            ONE,
+        )
+        _check_range(self.cross_issuer_shock_clustering, "cross_issuer_shock_clustering", ZERO, ONE)
+        _check_range(
+            self.joint_revenue_margin_contraction_rate,
+            "joint_revenue_margin_contraction_rate",
+            ZERO,
+            ONE,
+        )
+
 
 @dataclass(frozen=True)
 class NegativeControlResult:
@@ -253,6 +303,32 @@ class NegativeControlResult:
     control_margin_persistence: Decimal
     rejection_reasons: tuple[str, ...]
 
+    def __post_init__(self) -> None:
+        if not self.control_kind.strip():
+            raise SimulatorSuitabilityError("control_kind cannot be empty")
+        expected_valid = (
+            self.marginal_preserved
+            and self.persistence_preserved
+            and self.clustering_materially_reduced
+        )
+        if self.valid_negative_control is not expected_valid:
+            raise SimulatorSuitabilityError(
+                "valid_negative_control contradicts component check flags"
+            )
+        if self.valid_negative_control and self.rejection_reasons:
+            raise SimulatorSuitabilityError("valid negative control cannot carry rejection_reasons")
+        if not self.valid_negative_control and not self.rejection_reasons:
+            raise SimulatorSuitabilityError("invalid negative control must state rejection_reasons")
+        _check_range(self.observed_clustering, "observed_clustering", ZERO, ONE)
+        _check_range(self.control_clustering, "control_clustering", ZERO, ONE)
+        _check_finite(self.clustering_reduction, "clustering_reduction")
+        _check_range(
+            self.observed_revenue_persistence, "observed_revenue_persistence", NEG_ONE, ONE
+        )
+        _check_range(self.control_revenue_persistence, "control_revenue_persistence", NEG_ONE, ONE)
+        _check_range(self.observed_margin_persistence, "observed_margin_persistence", NEG_ONE, ONE)
+        _check_range(self.control_margin_persistence, "control_margin_persistence", NEG_ONE, ONE)
+
 
 @dataclass(frozen=True)
 class SimulatorSuitabilityReport:
@@ -262,7 +338,7 @@ class SimulatorSuitabilityReport:
     simulator_version: str
     declared_use: IntendedUse
     declared_use_status: SuitabilityStatus
-    intended_use_statuses: dict[IntendedUse, SuitabilityStatus]
+    intended_use_statuses: Mapping[IntendedUse, SuitabilityStatus]
     historical_sample_size: int
     synthetic_path_count: int
     historical_standard_error_factor: Decimal
@@ -275,6 +351,43 @@ class SimulatorSuitabilityReport:
     challenger_stats: PanelStatistics
     negative_control: NegativeControlResult
     failure_reasons: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not self.simulator_id.strip() or not self.simulator_version.strip():
+            raise SimulatorSuitabilityError("simulator_id and simulator_version cannot be empty")
+        frozen_statuses: dict[IntendedUse, SuitabilityStatus] = dict(self.intended_use_statuses)
+        if set(frozen_statuses) != _ALL_USES:
+            raise SimulatorSuitabilityError(
+                "intended_use_statuses must cover all three IntendedUse categories"
+            )
+        for status_val in frozen_statuses.values():
+            if status_val not in _ALL_STATUSES:
+                raise SimulatorSuitabilityError(f"invalid SuitabilityStatus: {status_val!r}")
+        object.__setattr__(self, "intended_use_statuses", MappingProxyType(frozen_statuses))
+
+        if self.declared_use not in _ALL_USES:
+            raise SimulatorSuitabilityError(f"invalid declared_use: {self.declared_use!r}")
+        if self.declared_use_status != frozen_statuses[self.declared_use]:
+            raise SimulatorSuitabilityError(
+                "declared_use_status must match intended_use_statuses[declared_use]"
+            )
+        _check_pos_int(self.historical_sample_size, "historical_sample_size")
+        _check_pos_int(self.synthetic_path_count, "synthetic_path_count")
+        _check_finite(self.historical_standard_error_factor, "historical_standard_error_factor")
+        if self.historical_standard_error_factor <= ZERO:
+            raise SimulatorSuitabilityError("historical_standard_error_factor must be positive")
+        # Hard M93 invariant: joint_risk_probability CANNOT be supported without ALL checks.
+        if frozen_statuses["joint_risk_probability"] == "supported" and not (
+            self.marginal_passed
+            and self.persistence_passed
+            and self.shock_clustering_passed
+            and self.joint_contraction_passed
+            and self.negative_control.valid_negative_control
+        ):
+            raise SimulatorSuitabilityError(
+                "joint_risk_probability cannot be supported unless marginal, dependence, "
+                "and negative-control checks all pass"
+            )
 
 
 def _panel_grid(
@@ -307,11 +420,8 @@ def compute_panel_statistics(
 ) -> PanelStatistics:
     """Compute marginal, within-issuer persistence, cross-issuer clustering, and joint stats."""
     panel = IssuerHistoryPanel.model_validate(panel)
-    if (
-        not revenue_contraction_threshold.is_finite()
-        or not margin_contraction_threshold.is_finite()
-    ):
-        raise SimulatorSuitabilityError("contraction thresholds must be finite")
+    _check_finite(revenue_contraction_threshold, "revenue_contraction_threshold")
+    _check_finite(margin_contraction_threshold, "margin_contraction_threshold")
 
     issuers, periods, grid = _panel_grid(panel)
     revs = [grid[(i, p)].revenue_growth for i in issuers for p in periods]
@@ -324,15 +434,13 @@ def compute_panel_statistics(
         m_series = [grid[(i, p)].margin_change for p in periods]
         r_acf = _lag1_autocorr(r_series)
         m_acf = _lag1_autocorr(m_series)
-        if r_acf is not None:
-            rev_acfs.append(r_acf)
-        if m_acf is not None:
-            margin_acfs.append(m_acf)
-
-    if not rev_acfs or not margin_acfs:
-        raise SimulatorSuitabilityError(
-            "cannot compute within-issuer persistence on zero-variance series"
-        )
+        if r_acf is None or m_acf is None:
+            raise SimulatorSuitabilityError(
+                f"issuer {i!r} has zero-variance revenue or margin series; cannot compute "
+                "within-issuer persistence"
+            )
+        rev_acfs.append(r_acf)
+        margin_acfs.append(m_acf)
 
     n_issuers = len(issuers)
     total_pairs = Decimal(n_issuers * (n_issuers - 1) // 2)
@@ -366,6 +474,11 @@ def compute_panel_statistics(
     )
 
 
+def _validate_seed(seed: int) -> None:
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise SimulatorSuitabilityError("seed must be a non-negative integer")
+
+
 def build_circular_shift_negative_control(
     panel: IssuerHistoryPanel,
     *,
@@ -377,8 +490,7 @@ def build_circular_shift_negative_control(
     within-issuer serial persistence while disrupting cross-issuer common-time alignment.
     """
     panel = IssuerHistoryPanel.model_validate(panel)
-    if isinstance(seed, bool) or seed < 0:
-        raise SimulatorSuitabilityError("seed must be a non-negative integer")
+    _validate_seed(seed)
     rng = random.Random(seed)  # noqa: S311
     issuers, periods, grid = _panel_grid(panel)
     period_regime = {p: grid[(issuers[0], p)].regime for p in periods}
@@ -388,12 +500,19 @@ def build_circular_shift_negative_control(
     new_obs: list[PanelObservation] = []
     for block in blocks:
         block_len = len(block)
-        # Assign distinct staggered shifts across issuers so common-time shocks disperse
-        # cleanly even for small issuer panels.
-        base_offset = rng.randrange(block_len) if block_len > 1 else 0
-        stride = max(1, block_len // len(issuers)) if block_len > 1 else 0
-        for idx, issuer_id in enumerate(issuers):
-            shift = (base_offset + idx * stride) % block_len if block_len > 1 else 0
+        if block_len <= 1:
+            shifts = [0] * len(issuers)
+        elif len(issuers) <= block_len:
+            # Draw distinct per-issuer shifts independently from the seed while guaranteeing
+            # issuers are dispersed across distinct offsets (breaking common-time alignment).
+            shifts = rng.sample(range(block_len), len(issuers))
+        else:
+            # Balanced coverage of all offsets shuffled by the seed.
+            pool = [k % block_len for k in range(len(issuers))]
+            rng.shuffle(pool)
+            shifts = pool
+
+        for issuer_id, shift in zip(issuers, shifts, strict=True):
             for pos, target_period in enumerate(block):
                 src_period = block[(pos - shift) % block_len]
                 src = grid[(issuer_id, src_period)]
@@ -425,8 +544,7 @@ def build_iid_shuffle_negative_control(
     this transformation when persistence matters to the comparison.
     """
     panel = IssuerHistoryPanel.model_validate(panel)
-    if isinstance(seed, bool) or seed < 0:
-        raise SimulatorSuitabilityError("seed must be a non-negative integer")
+    _validate_seed(seed)
     rng = random.Random(seed)  # noqa: S311
     issuers, periods, grid = _panel_grid(panel)
     period_regime = {p: grid[(issuers[0], p)].regime for p in periods}
@@ -495,40 +613,41 @@ def evaluate_negative_control(
     )
 
     reasons: list[str] = []
-    marginal_ok = (
-        abs(obs_stats.marginal_revenue_mean - ctrl_stats.marginal_revenue_mean)
-        <= contract.marginal_mean_tolerance
-        and abs(obs_stats.marginal_revenue_std - ctrl_stats.marginal_revenue_std)
-        <= contract.marginal_std_tolerance
-        and abs(obs_stats.marginal_margin_mean - ctrl_stats.marginal_margin_mean)
-        <= contract.marginal_mean_tolerance
-        and abs(obs_stats.marginal_margin_std - ctrl_stats.marginal_margin_std)
-        <= contract.marginal_std_tolerance
-    )
-    if not marginal_ok:
-        reasons.append("marginal_statistics_altered")
-
-    persistence_ok = (
-        abs(
-            obs_stats.within_issuer_revenue_persistence
-            - ctrl_stats.within_issuer_revenue_persistence
-        )
-        <= contract.negative_control_persistence_tolerance
-        and abs(
-            obs_stats.within_issuer_margin_persistence - ctrl_stats.within_issuer_margin_persistence
-        )
-        <= contract.negative_control_persistence_tolerance
-    )
-    if not persistence_ok:
-        reasons.append("destroyed_within_issuer_persistence")
-
     with localcontext(_CTX):
-        reduction = obs_stats.cross_issuer_shock_clustering - (
-            ctrl_stats.cross_issuer_shock_clustering
+        marginal_ok = (
+            abs(obs_stats.marginal_revenue_mean - ctrl_stats.marginal_revenue_mean)
+            <= contract.marginal_mean_tolerance
+            and abs(obs_stats.marginal_revenue_std - ctrl_stats.marginal_revenue_std)
+            <= contract.marginal_std_tolerance
+            and abs(obs_stats.marginal_margin_mean - ctrl_stats.marginal_margin_mean)
+            <= contract.marginal_mean_tolerance
+            and abs(obs_stats.marginal_margin_std - ctrl_stats.marginal_margin_std)
+            <= contract.marginal_std_tolerance
         )
-    clustering_reduced = reduction >= contract.negative_control_clustering_reduction_min
-    if not clustering_reduced:
-        reasons.append("insufficient_shared_timing_reduction")
+        if not marginal_ok:
+            reasons.append("marginal_statistics_altered")
+
+        persistence_ok = (
+            abs(
+                obs_stats.within_issuer_revenue_persistence
+                - ctrl_stats.within_issuer_revenue_persistence
+            )
+            <= contract.negative_control_persistence_tolerance
+            and abs(
+                obs_stats.within_issuer_margin_persistence
+                - ctrl_stats.within_issuer_margin_persistence
+            )
+            <= contract.negative_control_persistence_tolerance
+        )
+        if not persistence_ok:
+            reasons.append("destroyed_within_issuer_persistence")
+
+        reduction = (
+            obs_stats.cross_issuer_shock_clustering - ctrl_stats.cross_issuer_shock_clustering
+        )
+        clustering_reduced = reduction >= contract.negative_control_clustering_reduction_min
+        if not clustering_reduced:
+            reasons.append("insufficient_shared_timing_reduction")
 
     return NegativeControlResult(
         control_kind=control_kind,
@@ -547,65 +666,99 @@ def evaluate_negative_control(
     )
 
 
+def _sample_block_indices(
+    block: Sequence[int],
+    *,
+    method: BlockResamplingMethod,
+    block_length: int,
+    rng: random.Random,
+) -> list[int]:
+    n = len(block)
+    b_len = min(block_length, n)
+    sampled: list[int] = []
+    while len(sampled) < n:
+        if method == "moving_block":
+            max_start = max(0, n - b_len)
+            start_pos = rng.randint(0, max_start)
+            chunk = [block[start_pos + k] for k in range(b_len)]
+        elif method == "stationary_block":
+            start_pos = rng.randrange(n)
+            p_stop = 1.0 / b_len
+            chunk = []
+            cur = start_pos
+            while len(chunk) < n - len(sampled):
+                chunk.append(block[cur % n])
+                cur += 1
+                if rng.random() < p_stop:
+                    break
+        else:  # circular_block
+            start_pos = rng.randrange(n)
+            chunk = [block[(start_pos + k) % n] for k in range(b_len)]
+        sampled.extend(chunk)
+    return sampled[:n]
+
+
 def build_block_bootstrap_challenger(
     observed_panel: IssuerHistoryPanel,
     contract: SimulatorValidityContract,
 ) -> tuple[IssuerHistoryPanel, ...]:
-    """Generate deterministic common-time block-bootstrap challenger paths from observed series."""
+    """Generate deterministic regime-respecting block-bootstrap challenger paths."""
     observed_panel = IssuerHistoryPanel.model_validate(observed_panel)
     contract = SimulatorValidityContract.model_validate(contract)
     rng = random.Random(contract.random_seed)  # noqa: S311
     issuers, periods, grid = _panel_grid(observed_panel)
-    n_periods = len(periods)
-    block_len = min(contract.block_length, n_periods)
     period_regime = {p: grid[(issuers[0], p)].regime for p in periods}
     period_date = {p: grid[(issuers[0], p)].observed_on for p in periods}
+    blocks = _regime_blocks(periods, period_regime)
 
     paths: list[IssuerHistoryPanel] = []
     for path_idx in range(contract.challenger_paths):
-        sampled_src_periods: list[int] = []
-        while len(sampled_src_periods) < n_periods:
-            if contract.block_resampling_method == "moving_block":
-                max_start = max(0, n_periods - block_len)
-                start_pos = rng.randint(0, max_start)
-                chunk = [periods[start_pos + k] for k in range(block_len)]
-            elif contract.block_resampling_method == "stationary_block":
-                start_pos = rng.randrange(n_periods)
-                # Geometric block length with mean block_len
-                p_stop = 1.0 / block_len
-                chunk = []
-                cur = start_pos
-                while len(chunk) < n_periods - len(sampled_src_periods):
-                    chunk.append(periods[cur % n_periods])
-                    cur += 1
-                    if rng.random() < p_stop:
-                        break
-            else:  # circular_block
-                start_pos = rng.randrange(n_periods)
-                chunk = [periods[(start_pos + k) % n_periods] for k in range(block_len)]
-            sampled_src_periods.extend(chunk)
-        sampled_src_periods = sampled_src_periods[:n_periods]
-
-        obs_list: list[PanelObservation] = []
-        for target_period, src_period in zip(periods, sampled_src_periods, strict=True):
-            for issuer_id in issuers:
-                src = grid[(issuer_id, src_period)]
-                obs_list.append(
-                    PanelObservation(
-                        issuer_id=issuer_id,
-                        period_index=target_period,
-                        observed_on=period_date[target_period],
-                        regime=period_regime[target_period],
-                        revenue_growth=src.revenue_growth,
-                        margin_change=src.margin_change,
+        candidate_panel: IssuerHistoryPanel | None = None
+        # Retry up to 20 times if a random draw lands on a zero-variance resampled path.
+        for _attempt in range(20):
+            sampled_src_periods: list[int] = []
+            for block in blocks:
+                sampled_src_periods.extend(
+                    _sample_block_indices(
+                        block,
+                        method=contract.block_resampling_method,
+                        block_length=contract.block_length,
+                        rng=rng,
                     )
                 )
-        paths.append(
-            IssuerHistoryPanel(
+            obs_list: list[PanelObservation] = []
+            for target_period, src_period in zip(periods, sampled_src_periods, strict=True):
+                for issuer_id in issuers:
+                    src = grid[(issuer_id, src_period)]
+                    obs_list.append(
+                        PanelObservation(
+                            issuer_id=issuer_id,
+                            period_index=target_period,
+                            observed_on=period_date[target_period],
+                            regime=period_regime[target_period],
+                            revenue_growth=src.revenue_growth,
+                            margin_change=src.margin_change,
+                        )
+                    )
+            panel = IssuerHistoryPanel(
                 panel_id=f"{observed_panel.panel_id}-bootstrap-{path_idx}",
                 observations=tuple(obs_list),
             )
-        )
+            try:
+                compute_panel_statistics(
+                    panel,
+                    revenue_contraction_threshold=contract.revenue_contraction_threshold,
+                    margin_contraction_threshold=contract.margin_contraction_threshold,
+                )
+            except SimulatorSuitabilityError:
+                continue
+            candidate_panel = panel
+            break
+        if candidate_panel is None:
+            raise SimulatorSuitabilityError(
+                "block-bootstrap challenger failed to sample a non-degenerate path after 20 retries"
+            )
+        paths.append(candidate_panel)
     return tuple(paths)
 
 
@@ -657,12 +810,20 @@ def evaluate_simulator_suitability(
     - Repeated synthetic paths cannot create additional independent historical evidence:
       ``historical_sample_size`` and ``historical_standard_error_factor`` depend strictly
       on observed history, never on ``len(simulated_paths)``.
+    - Challenger statistics from the block-bootstrap baseline are reported alongside
+      candidate statistics for diagnostic comparison.
     """
     contract = SimulatorValidityContract.model_validate(contract)
     observed_panel = IssuerHistoryPanel.model_validate(observed_panel)
     if not simulated_paths:
         raise SimulatorSuitabilityError("simulated_paths cannot be empty")
     validated_paths = tuple(IssuerHistoryPanel.model_validate(p) for p in simulated_paths)
+
+    if observed_panel.period_count < contract.horizon_periods:
+        raise SimulatorSuitabilityError(
+            f"observed_panel has {observed_panel.period_count} periods < "
+            f"contract.horizon_periods={contract.horizon_periods}"
+        )
 
     for obs in observed_panel.observations:
         if obs.observed_on < contract.evaluation_start or obs.observed_on > contract.evaluation_end:
@@ -679,6 +840,21 @@ def evaluate_simulator_suitability(
             raise SimulatorSuitabilityError(
                 "simulated path issuer_count must match observed_panel issuer_count"
             )
+        if path.period_count != observed_panel.period_count:
+            raise SimulatorSuitabilityError(
+                "simulated path period_count must match observed_panel period_count"
+            )
+        for obs in path.observations:
+            if obs.regime != contract.regime:
+                raise SimulatorSuitabilityError(
+                    f"simulated path {path.panel_id!r} regime {obs.regime!r} "
+                    f"does not match contract {contract.regime!r}"
+                )
+            if obs.observed_on <= contract.calibration_end:
+                raise SimulatorSuitabilityError(
+                    f"simulated path {path.panel_id!r} leaks observations inside the "
+                    "calibration window"
+                )
 
     obs_stats = compute_panel_statistics(
         observed_panel,
@@ -711,40 +887,40 @@ def evaluate_simulator_suitability(
 
     historical_n = observed_panel.period_count
     with localcontext(_CTX):
-        se_factor = ONE / Decimal(str(math.sqrt(historical_n)))
-
-    marginal_ok = (
-        abs(obs_stats.marginal_revenue_mean - cand_stats.marginal_revenue_mean)
-        <= contract.marginal_mean_tolerance
-        and abs(obs_stats.marginal_revenue_std - cand_stats.marginal_revenue_std)
-        <= contract.marginal_std_tolerance
-        and abs(obs_stats.marginal_margin_mean - cand_stats.marginal_margin_mean)
-        <= contract.marginal_mean_tolerance
-        and abs(obs_stats.marginal_margin_std - cand_stats.marginal_margin_std)
-        <= contract.marginal_std_tolerance
-    )
-    persistence_ok = (
-        abs(
-            obs_stats.within_issuer_revenue_persistence
-            - cand_stats.within_issuer_revenue_persistence
+        se_factor = ONE / Decimal(historical_n).sqrt()
+        marginal_ok = (
+            abs(obs_stats.marginal_revenue_mean - cand_stats.marginal_revenue_mean)
+            <= contract.marginal_mean_tolerance
+            and abs(obs_stats.marginal_revenue_std - cand_stats.marginal_revenue_std)
+            <= contract.marginal_std_tolerance
+            and abs(obs_stats.marginal_margin_mean - cand_stats.marginal_margin_mean)
+            <= contract.marginal_mean_tolerance
+            and abs(obs_stats.marginal_margin_std - cand_stats.marginal_margin_std)
+            <= contract.marginal_std_tolerance
         )
-        <= contract.persistence_tolerance
-        and abs(
-            obs_stats.within_issuer_margin_persistence - cand_stats.within_issuer_margin_persistence
+        persistence_ok = (
+            abs(
+                obs_stats.within_issuer_revenue_persistence
+                - cand_stats.within_issuer_revenue_persistence
+            )
+            <= contract.persistence_tolerance
+            and abs(
+                obs_stats.within_issuer_margin_persistence
+                - cand_stats.within_issuer_margin_persistence
+            )
+            <= contract.persistence_tolerance
         )
-        <= contract.persistence_tolerance
-    )
-    clustering_ok = (
-        abs(obs_stats.cross_issuer_shock_clustering - cand_stats.cross_issuer_shock_clustering)
-        <= contract.shock_clustering_tolerance
-    )
-    joint_ok = (
-        abs(
-            obs_stats.joint_revenue_margin_contraction_rate
-            - cand_stats.joint_revenue_margin_contraction_rate
+        clustering_ok = (
+            abs(obs_stats.cross_issuer_shock_clustering - cand_stats.cross_issuer_shock_clustering)
+            <= contract.shock_clustering_tolerance
         )
-        <= contract.joint_contraction_tolerance
-    )
+        joint_ok = (
+            abs(
+                obs_stats.joint_revenue_margin_contraction_rate
+                - cand_stats.joint_revenue_margin_contraction_rate
+            )
+            <= contract.joint_contraction_tolerance
+        )
 
     failures: list[str] = []
     if historical_n < contract.min_historical_periods:

@@ -103,3 +103,32 @@ def test_m90_assumption_free_bounds_2_success_4_fail_4_missing_and_sensitivity_f
         compute_competing_incidence(
             _contract(), (_case("dup", "completed"), _case("dup", "completed"))
         )
+
+    # Case past horizon_days cannot remain still_open, and unmatured case cannot be missing mature.
+    expired_open = CaseFollowUp(
+        case_id="expired-open",
+        entered_at=T0,
+        last_verified_at=T0 + timedelta(days=1095),
+        status="still_open",
+    )
+    with pytest.raises(CompetingOutcomeError, match="still_open"):
+        compute_missing_outcome_bounds(_contract(), (expired_open,), threshold=Decimal("0.5"))
+
+    early_missing = _case("too-early-missing", "unknown_ascertainment")
+    with pytest.raises(CompetingOutcomeError, match="unknown_ascertainment"):
+        compute_missing_outcome_bounds(
+            _contract(),
+            (early_missing,),
+            threshold=Decimal("0.5"),
+            as_of=T0 + timedelta(days=400),
+        )
+
+    # Zero-missingness exact 0.50 resolves consistently as below_threshold (not exceeding 0.5).
+    exact_half = (
+        _case("h-1", "completed", binary_outcome=True),
+        _case("h-2", "withdrawn", binary_outcome=False),
+    )
+    half_rep = compute_missing_outcome_bounds(_contract(), exact_half, threshold=Decimal("0.5"))
+    assert half_rep.lower_bound == Decimal("0.5")
+    assert half_rep.upper_bound == Decimal("0.5")
+    assert half_rep.threshold_verdict == "below_threshold"

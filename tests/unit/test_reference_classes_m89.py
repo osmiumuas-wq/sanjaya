@@ -10,6 +10,7 @@ import pytest
 from sanjaya.odds.reference_classes import (
     CohortMemberRecord,
     ReferenceClassCohort,
+    ReferenceClassError,
     check_group_split_overlap,
     compare_pooling_estimators,
     query_reference_group,
@@ -145,3 +146,17 @@ def test_m89_unseen_group_fallback_and_business_group_split_overlap() -> None:
                 ),
             ),
         )
+
+    # Mismatched cohort/report pair is refused in query_reference_group.
+    with pytest.raises(ReferenceClassError, match="does not match"):
+        query_reference_group(fallback_cohort, rep_abs, reference_group="unseen_sector")
+
+    # Large prior_strength avoids float64 overflow and keeps strictly non-degenerate CI.
+    huge_prior = fallback_cohort.model_copy(
+        update={"cohort_id": "rc-huge-prior", "prior_strength": Decimal("1e160")}
+    )
+    huge_rep = compare_pooling_estimators(huge_prior)
+    assert huge_rep.group_estimates[0].ci_low < huge_rep.group_estimates[0].ci_high
+    assert huge_rep.group_estimates[0].ci_high - huge_rep.group_estimates[0].ci_low < Decimal(
+        "0.01"
+    )

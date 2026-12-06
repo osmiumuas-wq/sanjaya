@@ -5,15 +5,17 @@ Implements capability 92 (ADR-072):
   share counts, 2-for-1 split invariance, and delayed restatements) that deliberately avoids
   importing production accounting/EPS/valuation helpers whose behaviour it evaluates.
 - Separates candidate-visible inputs from secret evaluation storage (generator version, truth,
-  seed, secret salt) bound by a salted SHA-256 cryptographic commitment.
-- Refuses to reveal or score until candidate outputs are frozen, verifies the commitment on
-  reveal, and rejects seed/cohort reuse by adaptive descendants.
+  seed, secret salt, rounding tolerance, and visible-inputs digest) bound by a salted SHA-256
+  cryptographic commitment.
+- Refuses to reveal or score until candidate outputs are frozen, verifies the commitment and
+  visible inputs on reveal, and rejects seed/cohort reuse by adaptive descendants.
 - Supports named fault injection (unit scaling, closing shares, look-ahead time filtering,
   unpropagated correction) and explicitly records detection vs surviving mutations.
 """
 
 from __future__ import annotations
 
+import ast
 import json
 import random
 import re
@@ -42,8 +44,15 @@ Ref = Annotated[
         strip_whitespace=True, min_length=1, max_length=300, pattern=r"^[^\x00-\x1f\x7f]+$"
     ),
 ]
+SecretSalt = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=16, max_length=300, pattern=r"^[^\x00-\x1f\x7f]+$"
+    ),
+]
 Digest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 Money = Annotated[Decimal, Field(allow_inf_nan=False)]
+PositiveDecimal = Annotated[Decimal, Field(gt=0, allow_inf_nan=False)]
 NonNegative = Annotated[Decimal, Field(ge=0, allow_inf_nan=False)]
 
 GENERATOR_VERSION = "sanjaya-m92-synthetic-v1"
@@ -53,6 +62,16 @@ FaultKind = Literal[
     "lookahead_time_fault",
     "unpropagated_correction_fault",
 ]
+_VALID_FAULTS: frozenset[str] = frozenset(
+    {
+        "unit_scaling_fault",
+        "closing_shares_fault",
+        "lookahead_time_fault",
+        "unpropagated_correction_fault",
+    }
+)
+_CTX = Context(prec=28, rounding=ROUND_HALF_EVEN)
+_ZERO = Decimal("0")
 
 
 class SyntheticHistoryError(ValueError):
@@ -69,8 +88,15 @@ class _Record(BaseModel):
 
 
 def _to_decimal(value: Fraction) -> Decimal:
-    with localcontext(Context(prec=28, rounding=ROUND_HALF_EVEN)):
+    with localcontext(_CTX):
         return Decimal(value.numerator) / Decimal(value.denominator)
+
+
+def _check_finite_decimal(value: Decimal, name: str, *, non_negative: bool = False) -> None:
+    if not isinstance(value, Decimal) or not value.is_finite():
+        raise SyntheticHistoryError(f"{name} must be a finite Decimal")
+    if non_negative and value < _ZERO:
+        raise SyntheticHistoryError(f"{name} cannot be negative")
 
 
 class SyntheticShareSlice(_Record):
@@ -111,9 +137,19 @@ class SyntheticFilingEvent(_Record):
     supersedes_filing_id: Ref | None = None
 
     @model_validator(mode="after")
-    def _valid_period(self) -> Self:
+    def _valid_period_and_slices(self) -> Self:
         if self.period_end < self.period_start:
             raise ValueError("period_end cannot precede period_start")
+        if self.supersedes_filing_id is not None and self.supersedes_filing_id == self.filing_id:
+            raise ValueError("filing cannot supersede itself")
+        ordered = sorted(self.share_slices, key=lambda s: (s.start, s.end))
+        prev_end: date | None = None
+        for sl in ordered:
+            if sl.start < self.period_start or sl.end > self.period_end:
+                raise ValueError("share_slices must fall within [period_start, period_end]")
+            if prev_end is not None and sl.start <= prev_end:
+                raise ValueError("share_slices cannot overlap")
+            prev_end = sl.end
         return self
 
 
@@ -123,7 +159,7 @@ class SyntheticTruthRecord(_Record):
     issuer_id: Ref
     initial_closing_cash: Money
     restated_closing_cash: Money
-    initial_weighted_shares: Money
+    initial_weighted_shares: PositiveDecimal
     initial_basic_eps: Money
     restated_basic_eps: Money
     pre_split_total_equity_value: Money
@@ -143,6 +179,34 @@ class CandidateVisibleBundle(_Record):
     equity_discount_rate: Annotated[Decimal, Field(gt=0, lt=1, allow_inf_nan=False)]
     rounding_tolerance: NonNegative = Decimal("0.0001")
 
+    @model_validator(mode="after")
+    def _unique_filings(self) -> Self:
+        ids = [f.filing_id for f in self.filings]
+        if len(set(ids)) != len(ids):
+            raise ValueError("duplicate filing_id in CandidateVisibleBundle")
+        return self
+
+
+def compute_visible_inputs_sha256(
+    *,
+    cohort_id: str,
+    generator_version: str,
+    filings: tuple[SyntheticFilingEvent, ...],
+    equity_discount_rate: Decimal,
+    rounding_tolerance: Decimal,
+) -> str:
+    """Canonical SHA-256 digest of all candidate-visible inputs and tolerances."""
+    payload = {
+        "schema": "sanjaya-m92-visible-inputs-v1",
+        "cohort_id": cohort_id.strip(),
+        "generator_version": generator_version.strip(),
+        "equity_discount_rate": str(equity_discount_rate),
+        "rounding_tolerance": str(rounding_tolerance),
+        "filings": [f.model_dump(mode="json") for f in filings],
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return sha256(encoded).hexdigest()
+
 
 class SealedTruthBundle(_Record):
     """Access-controlled evaluation bundle storing seed, salt and ground truth separately."""
@@ -150,7 +214,9 @@ class SealedTruthBundle(_Record):
     cohort_id: Ref
     generator_version: Ref
     seed: StrictInt
-    secret_salt: Ref
+    secret_salt: SecretSalt
+    rounding_tolerance: NonNegative
+    visible_inputs_sha256: Digest
     truth: SyntheticTruthRecord
     commitment_sha256: Digest
 
@@ -161,6 +227,8 @@ class SealedTruthBundle(_Record):
             generator_version=self.generator_version,
             seed=self.seed,
             secret_salt=self.secret_salt,
+            rounding_tolerance=self.rounding_tolerance,
+            visible_inputs_sha256=self.visible_inputs_sha256,
             truth=self.truth,
         )
         if self.commitment_sha256 != expected:
@@ -186,6 +254,14 @@ class FrozenCandidateOutput(_Record):
     post_split_total_equity_value: Money
     post_split_per_share_value: Money
 
+    @model_validator(mode="after")
+    def _temporal_order(self) -> Self:
+        if self.pre_restatement_as_of >= self.post_restatement_as_of:
+            raise ValueError("pre_restatement_as_of must strictly precede post_restatement_as_of")
+        if self.post_restatement_as_of > self.frozen_at:
+            raise ValueError("post_restatement_as_of cannot postdate frozen_at")
+        return self
+
 
 @dataclass(frozen=True)
 class BlindedCheckOutcome:
@@ -197,6 +273,17 @@ class BlindedCheckOutcome:
     observed: Decimal
     tolerance: Decimal
     detail: str
+
+    def __post_init__(self) -> None:
+        if not self.check_name.strip():
+            raise SyntheticHistoryError("check_name cannot be empty")
+        if not isinstance(self.passed, bool):
+            raise SyntheticHistoryError("passed must be bool")
+        _check_finite_decimal(self.expected, "expected")
+        _check_finite_decimal(self.observed, "observed")
+        _check_finite_decimal(self.tolerance, "tolerance", non_negative=True)
+        if not self.detail.strip():
+            raise SyntheticHistoryError("detail cannot be empty")
 
 
 @dataclass(frozen=True)
@@ -212,6 +299,23 @@ class BlindedEvaluationReport:
     passed_all: bool
     checks: tuple[BlindedCheckOutcome, ...]
 
+    def __post_init__(self) -> None:
+        if not self.cohort_id.strip() or not self.candidate_id.strip():
+            raise SyntheticHistoryError("cohort_id and candidate_id cannot be empty")
+        if not isinstance(self.commitment_verified, bool) or not isinstance(self.passed_all, bool):
+            raise SyntheticHistoryError("commitment_verified and passed_all must be bool")
+        if self.frozen_at.tzinfo is None or self.frozen_at.utcoffset() is None:
+            raise SyntheticHistoryError("frozen_at must be timezone-aware")
+        if self.revealed_at.tzinfo is None or self.revealed_at.utcoffset() is None:
+            raise SyntheticHistoryError("revealed_at must be timezone-aware")
+        if self.revealed_at.astimezone(UTC) < self.frozen_at.astimezone(UTC):
+            raise SyntheticHistoryError("revealed_at cannot precede frozen_at")
+        if not self.checks:
+            raise SyntheticHistoryError("checks cannot be empty")
+        expected_passed = self.commitment_verified and all(c.passed for c in self.checks)
+        if self.passed_all is not expected_passed:
+            raise SyntheticHistoryError("passed_all contradicts commitment_verified and checks")
+
 
 @dataclass(frozen=True)
 class FaultMutationReport:
@@ -222,6 +326,16 @@ class FaultMutationReport:
     detecting_checks: tuple[str, ...]
     surviving_mutation: bool
 
+    def __post_init__(self) -> None:
+        if self.fault_kind not in _VALID_FAULTS:
+            raise SyntheticHistoryError(f"unknown fault_kind: {self.fault_kind!r}")
+        if not isinstance(self.detected, bool) or not isinstance(self.surviving_mutation, bool):
+            raise SyntheticHistoryError("detected and surviving_mutation must be bool")
+        if self.detected is not bool(self.detecting_checks):
+            raise SyntheticHistoryError("detected must match whether detecting_checks is non-empty")
+        if self.surviving_mutation is self.detected:
+            raise SyntheticHistoryError("surviving_mutation must be the negation of detected")
+
 
 def compute_salted_commitment(
     *,
@@ -229,17 +343,22 @@ def compute_salted_commitment(
     generator_version: str,
     seed: int,
     secret_salt: str,
+    rounding_tolerance: Decimal,
+    visible_inputs_sha256: str,
     truth: SyntheticTruthRecord,
 ) -> str:
     """Compute canonical SHA-256 salted commitment over the secret evaluation bundle."""
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise SyntheticHistoryError("seed must be an integer, not bool")
+    _check_finite_decimal(rounding_tolerance, "rounding_tolerance", non_negative=True)
     payload = {
-        "schema": "sanjaya-m92-commitment-v1",
+        "schema": "sanjaya-m92-commitment-v2",
         "cohort_id": cohort_id.strip(),
         "generator_version": generator_version.strip(),
         "seed": seed,
         "secret_salt": secret_salt.strip(),
+        "rounding_tolerance": str(rounding_tolerance),
+        "visible_inputs_sha256": visible_inputs_sha256.strip(),
         "truth": truth.model_dump(mode="json"),
     }
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -272,6 +391,7 @@ def generate_blinded_issuer_history(
         raise SyntheticHistoryError("base_year must be an integer in [2000, 2090]")
     if re.search(r"[\x00-\x1f\x7f]", secret_salt) or len(secret_salt.strip()) < 16:
         raise SyntheticHistoryError("secret_salt must be printable and at least 16 characters")
+    _check_finite_decimal(rounding_tolerance, "rounding_tolerance", non_negative=True)
 
     rng = random.Random(seed)  # noqa: S311
     issuer_id = f"SYNTH-{cohort_id.strip().upper()}-{rng.randint(1000, 9999)}"
@@ -283,33 +403,33 @@ def generate_blinded_issuer_history(
     initial_known = datetime(base_year, 5, 15, 10, 0, tzinfo=UTC)
     restated_known = initial_known + timedelta(days=90)
 
-    opening = Decimal(rng.randint(80, 150))
-    ocf = Decimal(rng.randint(25, 60))
-    icf = -Decimal(rng.randint(10, 30))
-    fcf = -Decimal(rng.randint(5, 15))
-    fx = Decimal(rng.randint(1, 5))
-    initial_closing = opening + ocf + icf + fcf + fx
+    with localcontext(_CTX):
+        opening = Decimal(rng.randint(80, 150))
+        ocf = Decimal(rng.randint(25, 60))
+        icf = -Decimal(rng.randint(10, 30))
+        fcf = -Decimal(rng.randint(5, 15))
+        fx = Decimal(rng.randint(1, 5))
+        initial_closing = opening + ocf + icf + fcf + fx
 
-    restated_fx = fx + Decimal(rng.randint(2, 6))
-    restated_closing = opening + ocf + icf + fcf + restated_fx
+        restated_fx = fx + Decimal(rng.randint(2, 6))
+        restated_closing = opening + ocf + icf + fcf + restated_fx
 
-    shares_h1 = rng.randint(80, 120)
-    shares_h2 = shares_h1 + rng.randint(10, 40)
-    days_h1 = (mid_end - period_start).days + 1
-    days_h2 = (period_end - mid_next).days + 1
-    total_days = days_h1 + days_h2
-    weighted_shares_frac = Fraction(shares_h1 * days_h1 + shares_h2 * days_h2, total_days)
+        shares_h1 = rng.randint(80, 120)
+        shares_h2 = shares_h1 + rng.randint(10, 40)
+        days_h1 = (mid_end - period_start).days + 1
+        days_h2 = (period_end - mid_next).days + 1
+        total_days = days_h1 + days_h2
+        weighted_shares_frac = Fraction(shares_h1 * days_h1 + shares_h2 * days_h2, total_days)
 
-    initial_profit = Decimal(rng.randint(180, 320))
-    restated_profit = initial_profit - Decimal(rng.randint(10, 30))
-    initial_eps_frac = Fraction(initial_profit) / weighted_shares_frac
-    restated_eps_frac = Fraction(restated_profit) / weighted_shares_frac
+        initial_profit = Decimal(rng.randint(180, 320))
+        restated_profit = initial_profit - Decimal(rng.randint(10, 30))
+        initial_eps_frac = Fraction(initial_profit) / weighted_shares_frac
+        restated_eps_frac = Fraction(restated_profit) / weighted_shares_frac
 
-    # Fixed perpetual/1-period valuation rule: total_equity = restated_profit / discount_rate.
-    discount_rate = Decimal("0.10")
-    total_equity_frac = Fraction(restated_profit) / Fraction(discount_rate)
-    pre_split_per_share_frac = total_equity_frac / weighted_shares_frac
-    post_split_per_share_frac = pre_split_per_share_frac / Fraction(split_factor)
+        discount_rate = Decimal("0.10")
+        total_equity_frac = Fraction(restated_profit) / Fraction(discount_rate)
+        pre_split_per_share_frac = total_equity_frac / weighted_shares_frac
+        post_split_per_share_frac = pre_split_per_share_frac / Fraction(split_factor)
 
     f1 = SyntheticFilingEvent(
         filing_id=f"{cohort_id}:f1-initial",
@@ -353,6 +473,14 @@ def generate_blinded_issuer_history(
         supersedes_filing_id=f1.filing_id,
     )
 
+    filings = (f1, f2)
+    visible_inputs_digest = compute_visible_inputs_sha256(
+        cohort_id=cohort_id,
+        generator_version=GENERATOR_VERSION,
+        filings=filings,
+        equity_discount_rate=discount_rate,
+        rounding_tolerance=rounding_tolerance,
+    )
     truth = SyntheticTruthRecord(
         issuer_id=issuer_id,
         initial_closing_cash=initial_closing,
@@ -371,13 +499,15 @@ def generate_blinded_issuer_history(
         generator_version=GENERATOR_VERSION,
         seed=seed,
         secret_salt=secret_salt,
+        rounding_tolerance=rounding_tolerance,
+        visible_inputs_sha256=visible_inputs_digest,
         truth=truth,
     )
     visible = CandidateVisibleBundle(
         cohort_id=cohort_id,
         generator_version=GENERATOR_VERSION,
         commitment_sha256=commitment,
-        filings=(f1, f2),
+        filings=filings,
         equity_discount_rate=discount_rate,
         rounding_tolerance=rounding_tolerance,
     )
@@ -386,6 +516,8 @@ def generate_blinded_issuer_history(
         generator_version=GENERATOR_VERSION,
         seed=seed,
         secret_salt=secret_salt,
+        rounding_tolerance=rounding_tolerance,
+        visible_inputs_sha256=visible_inputs_digest,
         truth=truth,
         commitment_sha256=commitment,
     )
@@ -397,6 +529,7 @@ class BlindedCohortRegistry:
 
     def __init__(self) -> None:
         self._revealed_cohorts: set[str] = set()
+        self._registered_seeds: set[int] = set()
         self._revealed_seeds: set[int] = set()
         self._sealed_by_cohort: dict[str, SealedTruthBundle] = {}
 
@@ -406,11 +539,13 @@ class BlindedCohortRegistry:
             raise SyntheticHistoryError(
                 f"cohort_id {sealed.cohort_id!r} already registered or revealed"
             )
-        if sealed.seed in self._revealed_seeds:
+        if sealed.seed in self._revealed_seeds or sealed.seed in self._registered_seeds:
             raise SyntheticHistoryError(
-                f"seed {sealed.seed} was already revealed; adaptive descendants need fresh seeds"
+                f"seed {sealed.seed} already registered or revealed; "
+                "adaptive descendants need fresh seeds"
             )
         self._sealed_by_cohort[sealed.cohort_id] = sealed
+        self._registered_seeds.add(sealed.seed)
 
     def reveal_and_verify(
         self,
@@ -442,22 +577,54 @@ class BlindedCohortRegistry:
             raise SyntheticHistoryError(
                 f"cohort {visible.cohort_id!r} already revealed; reuse requires a fresh cohort"
             )
+        if sealed.seed in self._revealed_seeds:
+            raise SyntheticHistoryError(
+                f"seed {sealed.seed} already revealed; reuse requires a fresh seed"
+            )
+        if visible.generator_version != sealed.generator_version:
+            raise SyntheticHistoryError("visible generator_version mismatches sealed bundle")
+        if visible.rounding_tolerance != sealed.rounding_tolerance:
+            raise SyntheticHistoryError("visible rounding_tolerance mismatches sealed bundle")
+
+        actual_visible_digest = compute_visible_inputs_sha256(
+            cohort_id=visible.cohort_id,
+            generator_version=visible.generator_version,
+            filings=visible.filings,
+            equity_discount_rate=visible.equity_discount_rate,
+            rounding_tolerance=visible.rounding_tolerance,
+        )
+        if actual_visible_digest != sealed.visible_inputs_sha256:
+            raise SyntheticHistoryError("visible inputs digest mismatches sealed bundle commitment")
 
         recomputed = compute_salted_commitment(
             cohort_id=sealed.cohort_id,
             generator_version=sealed.generator_version,
             seed=sealed.seed,
             secret_salt=sealed.secret_salt,
+            rounding_tolerance=sealed.rounding_tolerance,
+            visible_inputs_sha256=sealed.visible_inputs_sha256,
             truth=sealed.truth,
         )
         if recomputed != visible.commitment_sha256:
             raise SyntheticHistoryError("revealed bundle fails salted commitment verification")
 
+        # Validate point-in-time evaluation clocks against the filings' known_at timestamps.
+        if len(visible.filings) >= 2:
+            f_initial, f_restated = visible.filings[0], visible.filings[1]
+            if not (f_initial.known_at <= output.pre_restatement_as_of < f_restated.known_at):
+                raise SyntheticHistoryError(
+                    "pre_restatement_as_of must fall in [initial.known_at, restated.known_at)"
+                )
+            if output.post_restatement_as_of < f_restated.known_at:
+                raise SyntheticHistoryError(
+                    "post_restatement_as_of cannot precede restated filing known_at"
+                )
+
         # Mark cohort & seed permanently revealed so adaptive descendants cannot reuse them.
         self._revealed_cohorts.add(sealed.cohort_id)
         self._revealed_seeds.add(sealed.seed)
 
-        tol = visible.rounding_tolerance
+        tol = sealed.rounding_tolerance
         truth = sealed.truth
         checks: list[BlindedCheckOutcome] = []
 
@@ -496,6 +663,16 @@ class BlindedCohortRegistry:
             output.post_restatement_basic_eps,
         )
         _check(
+            "pre_split_total_equity",
+            truth.pre_split_total_equity_value,
+            output.pre_split_total_equity_value,
+        )
+        _check(
+            "pre_split_per_share",
+            truth.pre_split_per_share_value,
+            output.pre_split_per_share_value,
+        )
+        _check(
             "split_invariance_total_equity",
             truth.post_split_total_equity_value,
             output.post_split_total_equity_value,
@@ -505,9 +682,12 @@ class BlindedCohortRegistry:
             truth.post_split_per_share_value,
             output.post_split_per_share_value,
         )
+        _check(
+            "internal_split_total_equity_invariance",
+            output.pre_split_total_equity_value,
+            output.post_split_total_equity_value,
+        )
 
-        # Also explicitly check internal split invariance: post_split_total == pre_split_total
-        # and post_split_per_share * split_factor == pre_split_per_share.
         scaled_per_share = _to_decimal(
             Fraction(output.post_split_per_share_value) * Fraction(truth.split_factor)
         )
@@ -534,32 +714,36 @@ def inject_named_fault(
     fault_kind: FaultKind,
 ) -> FrozenCandidateOutput:
     """Mutate a clean candidate output with one named Chapter 33.3 fault for mutation testing."""
+    clean_output = FrozenCandidateOutput.model_validate(clean_output)
+    visible = CandidateVisibleBundle.model_validate(visible)
     f1 = visible.filings[0]
-    if fault_kind == "unit_scaling_fault":
-        return clean_output.model_copy(
-            update={
-                "pre_restatement_closing_cash": clean_output.pre_restatement_closing_cash
-                * Decimal("10")
-            }
-        )
-    if fault_kind == "closing_shares_fault":
-        closing_shares = Decimal(f1.share_slices[-1].shares)
-        wrong_eps = _to_decimal(Fraction(f1.attributable_profit) / Fraction(closing_shares))
-        return clean_output.model_copy(update={"pre_restatement_basic_eps": wrong_eps})
-    if fault_kind == "lookahead_time_fault":
-        return clean_output.model_copy(
-            update={
-                "pre_restatement_closing_cash": clean_output.post_restatement_closing_cash,
-                "pre_restatement_basic_eps": clean_output.post_restatement_basic_eps,
-            }
-        )
-    # unpropagated_correction_fault: post-restatement output stays stale at pre-restatement values.
-    return clean_output.model_copy(
-        update={
-            "post_restatement_closing_cash": clean_output.pre_restatement_closing_cash,
-            "post_restatement_basic_eps": clean_output.pre_restatement_basic_eps,
-        }
-    )
+    with localcontext(_CTX):
+        if fault_kind == "unit_scaling_fault":
+            return clean_output.model_copy(
+                update={
+                    "pre_restatement_closing_cash": clean_output.pre_restatement_closing_cash
+                    * Decimal("10")
+                }
+            )
+        if fault_kind == "closing_shares_fault":
+            closing_shares = Decimal(f1.share_slices[-1].shares)
+            wrong_eps = _to_decimal(Fraction(f1.attributable_profit) / Fraction(closing_shares))
+            return clean_output.model_copy(update={"pre_restatement_basic_eps": wrong_eps})
+        if fault_kind == "lookahead_time_fault":
+            return clean_output.model_copy(
+                update={
+                    "pre_restatement_closing_cash": clean_output.post_restatement_closing_cash,
+                    "pre_restatement_basic_eps": clean_output.post_restatement_basic_eps,
+                }
+            )
+        if fault_kind == "unpropagated_correction_fault":
+            return clean_output.model_copy(
+                update={
+                    "post_restatement_closing_cash": clean_output.pre_restatement_closing_cash,
+                    "post_restatement_basic_eps": clean_output.pre_restatement_basic_eps,
+                }
+            )
+    raise SyntheticHistoryError(f"unknown fault_kind: {fault_kind!r}")
 
 
 def evaluate_fault_detection(
@@ -567,6 +751,8 @@ def evaluate_fault_detection(
     report: BlindedEvaluationReport,
 ) -> FaultMutationReport:
     """Summarise which independent checks caught an injected fault (or flag surviving mutation)."""
+    if fault_kind not in _VALID_FAULTS:
+        raise SyntheticHistoryError(f"unknown fault_kind: {fault_kind!r}")
     failed = tuple(c.check_name for c in report.checks if not c.passed)
     return FaultMutationReport(
         fault_kind=fault_kind,
@@ -577,12 +763,33 @@ def evaluate_fault_detection(
 
 
 def verify_no_production_engine_imports(module_source: str) -> tuple[str, ...]:
-    """Guardrail verifying the M92 generator avoids importing production calculation helpers."""
-    forbidden = (
-        "sanjaya.engines.accounting",
-        "sanjaya.engines.per_share",
-        "sanjaya.engines.consolidation",
-        "sanjaya.engines.valuation_basis",
-        "sanjaya.engines.growth_funding",
+    """AST guardrail verifying the M92 generator avoids importing production calculation helpers."""
+    forbidden_modules = frozenset(
+        {
+            "accounting",
+            "per_share",
+            "consolidation",
+            "valuation_basis",
+            "growth_funding",
+            "fundamentals",
+        }
     )
-    return tuple(name for name in forbidden if name in module_source)
+    tree = ast.parse(module_source)
+    violations: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                parts = alias.name.split(".")
+                if "engines" in parts and any(p in forbidden_modules for p in parts):
+                    violations.append(alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            mod = node.module or ""
+            mod_parts = mod.split(".") if mod else []
+            imported_names = [a.name for a in node.names]
+            if "engines" in mod_parts:
+                if any(p in forbidden_modules for p in mod_parts):
+                    violations.append(mod)
+                for name in imported_names:
+                    if name in forbidden_modules or name == "*":
+                        violations.append(f"{mod}.{name}" if mod else name)
+    return tuple(sorted(set(violations)))

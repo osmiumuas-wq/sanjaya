@@ -4,7 +4,8 @@ Implements capability 90 (ADR-072):
 - Declares an explicit estimand contract (entry time, at-risk population, mutually
   exclusive terminal events, horizon, and last verified observation).
 - Separates ``completed``, ``withdrawn``, ``other_competing``, ``still_open`` (pending),
-  and ``unknown_ascertainment`` (missing mature outcomes) cleanly in the schema.
+  and ``unknown_ascertainment`` (missing mature outcomes) cleanly in the schema and
+  enforces horizon/maturity consistency against ``contract.horizon_days``.
 - Computes competing-risk cumulative incidence over the full at-risk cohort (10 cases
   with 6 withdrawn and 4 completed yields ``0.4``, never ``1.0``) with sum across
   mutually exclusive causes guaranteed ``<= 1``.
@@ -17,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
 from fractions import Fraction
 from typing import Annotated, Literal, Self
@@ -53,6 +54,7 @@ ThresholdVerdict = Literal["above_threshold", "below_threshold", "unresolved"]
 
 ZERO = Decimal("0")
 ONE = Decimal("1")
+_CTX = Context(prec=28, rounding=ROUND_HALF_EVEN)
 
 
 class CompetingOutcomeError(ValueError):
@@ -69,8 +71,18 @@ class _Record(BaseModel):
 
 
 def _dec(value: Fraction) -> Decimal:
-    with localcontext(Context(prec=28, rounding=ROUND_HALF_EVEN)):
+    with localcontext(_CTX):
         return Decimal(value.numerator) / Decimal(value.denominator)
+
+
+def _check_non_bool_int(value: int, name: str, *, minimum: int = 0) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise CompetingOutcomeError(f"{name} must be an integer >= {minimum}")
+
+
+def _check_unit_decimal(value: Decimal, name: str) -> None:
+    if not isinstance(value, Decimal) or not value.is_finite() or value < ZERO or value > ONE:
+        raise CompetingOutcomeError(f"{name} must be a finite Decimal in [0, 1]")
 
 
 class CompetingOutcomeContract(_Record):
@@ -136,10 +148,33 @@ class CompetingIncidenceReport:
     completion_upper_bound: Decimal
 
     def __post_init__(self) -> None:
-        if self.total_terminal_incidence > ONE:
-            raise CompetingOutcomeError(
-                "cumulative incidences across mutually exclusive causes cannot exceed 1"
-            )
+        if not self.estimand_id.strip():
+            raise CompetingOutcomeError("estimand_id cannot be empty")
+        _check_non_bool_int(self.at_risk_count, "at_risk_count", minimum=1)
+        _check_non_bool_int(self.completed_count, "completed_count", minimum=0)
+        _check_non_bool_int(self.withdrawn_count, "withdrawn_count", minimum=0)
+        _check_non_bool_int(self.other_competing_count, "other_competing_count", minimum=0)
+        _check_non_bool_int(self.still_open_count, "still_open_count", minimum=0)
+        _check_non_bool_int(
+            self.unknown_ascertainment_count, "unknown_ascertainment_count", minimum=0
+        )
+        total = (
+            self.completed_count
+            + self.withdrawn_count
+            + self.other_competing_count
+            + self.still_open_count
+            + self.unknown_ascertainment_count
+        )
+        if total != self.at_risk_count:
+            raise CompetingOutcomeError("status counts must sum exactly to at_risk_count")
+        for field_name in (
+            "completion_incidence",
+            "withdrawal_incidence",
+            "other_competing_incidence",
+            "total_terminal_incidence",
+            "completion_upper_bound",
+        ):
+            _check_unit_decimal(getattr(self, field_name), field_name)
         if self.completion_incidence > self.completion_upper_bound:
             raise CompetingOutcomeError("completion_incidence cannot exceed upper bound")
 
@@ -152,6 +187,14 @@ class SensitivityEvaluation:
     assumed_missing_success_rate: Decimal
     implied_proportion: Decimal
     exceeds_threshold: bool
+
+    def __post_init__(self) -> None:
+        if not self.scenario_name.strip():
+            raise CompetingOutcomeError("scenario_name cannot be empty")
+        _check_unit_decimal(self.assumed_missing_success_rate, "assumed_missing_success_rate")
+        _check_unit_decimal(self.implied_proportion, "implied_proportion")
+        if not isinstance(self.exceeds_threshold, bool):
+            raise CompetingOutcomeError("exceeds_threshold must be bool")
 
 
 @dataclass(frozen=True)
@@ -171,10 +214,92 @@ class MissingOutcomeBoundsReport:
     sensitivity_results: tuple[SensitivityEvaluation, ...]
     conclusion_changes_under_sensitivity: bool
 
+    def __post_init__(self) -> None:
+        if not self.estimand_id.strip():
+            raise CompetingOutcomeError("estimand_id cannot be empty")
+        _check_non_bool_int(self.cohort_size, "cohort_size", minimum=1)
+        _check_non_bool_int(self.observed_success_count, "observed_success_count", minimum=0)
+        _check_non_bool_int(self.observed_failure_count, "observed_failure_count", minimum=0)
+        _check_non_bool_int(self.missing_mature_count, "missing_mature_count", minimum=0)
+        _check_non_bool_int(self.pending_count, "pending_count", minimum=0)
+        total = (
+            self.observed_success_count
+            + self.observed_failure_count
+            + self.missing_mature_count
+            + self.pending_count
+        )
+        if total != self.cohort_size:
+            raise CompetingOutcomeError("case counts must sum exactly to cohort_size")
+        if (
+            self.observed_success_count + self.observed_failure_count + self.missing_mature_count
+            == 0
+        ):
+            raise CompetingOutcomeError("matured cohort size cannot be zero")
+        _check_unit_decimal(self.lower_bound, "lower_bound")
+        _check_unit_decimal(self.upper_bound, "upper_bound")
+        _check_unit_decimal(self.threshold, "threshold")
+        if self.lower_bound > self.upper_bound:
+            raise CompetingOutcomeError("lower_bound cannot exceed upper_bound")
+        if self.lower_bound > self.threshold:
+            expected_verdict: ThresholdVerdict = "above_threshold"
+        elif self.upper_bound <= self.threshold:
+            expected_verdict = "below_threshold"
+        else:
+            expected_verdict = "unresolved"
+        if self.threshold_verdict != expected_verdict:
+            raise CompetingOutcomeError(
+                f"threshold_verdict {self.threshold_verdict!r} contradicts bounds/threshold"
+            )
+        expected_flips = len({s.exceeds_threshold for s in self.sensitivity_results}) > 1
+        if self.conclusion_changes_under_sensitivity is not expected_flips:
+            raise CompetingOutcomeError(
+                "conclusion_changes_under_sensitivity does not match sensitivity_results"
+            )
+
+
+def _validate_horizon_consistency(
+    contract: CompetingOutcomeContract,
+    cases: Sequence[CaseFollowUp],
+    as_of: datetime | None,
+) -> None:
+    horizon = timedelta(days=contract.horizon_days)
+    as_of_utc: datetime | None = None
+    if as_of is not None:
+        if as_of.tzinfo is None or as_of.utcoffset() is None:
+            raise CompetingOutcomeError("as_of must be timezone-aware")
+        as_of_utc = as_of.astimezone(UTC)
+
+    for case in cases:
+        if as_of_utc is not None:
+            if case.entered_at > as_of_utc:
+                raise CompetingOutcomeError(f"case {case.case_id!r} entered_at postdates as_of")
+            if case.last_verified_at > as_of_utc:
+                raise CompetingOutcomeError(
+                    f"case {case.case_id!r} last_verified_at postdates as_of"
+                )
+        elapsed_verified = case.last_verified_at - case.entered_at
+        elapsed_eval = (as_of_utc - case.entered_at) if as_of_utc is not None else elapsed_verified
+        if case.status == "still_open" and (elapsed_verified >= horizon or elapsed_eval >= horizon):
+            raise CompetingOutcomeError(
+                f"case {case.case_id!r} passed horizon_days={contract.horizon_days} and cannot "
+                "remain classified as still_open"
+            )
+        if (
+            case.status == "unknown_ascertainment"
+            and as_of_utc is not None
+            and elapsed_eval < horizon
+        ):
+            raise CompetingOutcomeError(
+                f"case {case.case_id!r} has not reached horizon_days={contract.horizon_days} "
+                "at as_of and cannot be classified as unknown_ascertainment (missing mature)"
+            )
+
 
 def compute_competing_incidence(
     contract: CompetingOutcomeContract,
     cases: Sequence[CaseFollowUp],
+    *,
+    as_of: datetime | None = None,
 ) -> CompetingIncidenceReport:
     """Compute mutually exclusive cumulative incidences over the full at-risk cohort."""
     contract = CompetingOutcomeContract.model_validate(contract)
@@ -183,6 +308,7 @@ def compute_competing_incidence(
     validated = [CaseFollowUp.model_validate(c) for c in cases]
     if len({c.case_id for c in validated}) != len(validated):
         raise CompetingOutcomeError("duplicate case_id in cohort")
+    _validate_horizon_consistency(contract, validated, as_of)
 
     n = len(validated)
     completed = sum(1 for c in validated if c.status == "completed")
@@ -219,22 +345,24 @@ def compute_missing_outcome_bounds(
     *,
     threshold: Decimal,
     scenarios: Sequence[SensitivityScenario] = (),
+    as_of: datetime | None = None,
 ) -> MissingOutcomeBoundsReport:
     """Compute assumption-free [lower, upper] bounds for realised binary cohort proportion.
 
     Keeps pending (``still_open``) targets strictly distinct from genuinely missing mature
-    outcomes (``unknown_ascertainment``), evaluates whether ``threshold`` is resolved under
+    outcomes (``unknown_ascertainment``), validates maturity consistency against
+    ``contract.horizon_days``, evaluates whether ``threshold`` is resolved under
     assumption-free bounds, and exposes when predeclared sensitivity assumptions flip the
     threshold verdict.
     """
     contract = CompetingOutcomeContract.model_validate(contract)
-    if not threshold.is_finite() or threshold < ZERO or threshold > ONE:
-        raise CompetingOutcomeError("threshold must be finite and in [0, 1]")
+    _check_unit_decimal(threshold, "threshold")
     if not cases:
         raise CompetingOutcomeError("cohort cannot be empty")
     validated = [CaseFollowUp.model_validate(c) for c in cases]
     if len({c.case_id for c in validated}) != len(validated):
         raise CompetingOutcomeError("duplicate case_id in cohort")
+    _validate_horizon_consistency(contract, validated, as_of)
 
     validated_scenarios = [SensitivityScenario.model_validate(s) for s in scenarios]
     if len({s.scenario_name for s in validated_scenarios}) != len(validated_scenarios):
@@ -259,9 +387,10 @@ def compute_missing_outcome_bounds(
     high_frac = Fraction(successes + len(missing_mature), mature_total)
     thresh_frac = Fraction(threshold)
 
+    # Consistent with the strict `implied_proportion > threshold` decision predicate.
     if low_frac > thresh_frac:
         verdict: ThresholdVerdict = "above_threshold"
-    elif high_frac < thresh_frac:
+    elif high_frac <= thresh_frac:
         verdict = "below_threshold"
     else:
         verdict = "unresolved"

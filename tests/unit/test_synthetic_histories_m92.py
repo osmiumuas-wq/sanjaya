@@ -105,8 +105,20 @@ def test_m92_blinded_commitment_freeze_before_reveal_and_split_invariance() -> N
         seed=20261206,
         secret_salt=salt_2,
     )
-    with pytest.raises(SyntheticHistoryError, match="already revealed"):
+    with pytest.raises(SyntheticHistoryError, match="already registered or revealed"):
         registry.register_sealed(same_seed_sealed)
+
+    # Pre-registering two distinct cohorts with the same seed before any reveal is also refused.
+    fresh_reg = BlindedCohortRegistry()
+    _, c1 = generate_blinded_issuer_history(
+        cohort_id="m92-prereg-1", seed=777, secret_salt=f"salt-prereg-{'01':0>8}"
+    )
+    _, c2 = generate_blinded_issuer_history(
+        cohort_id="m92-prereg-2", seed=777, secret_salt=f"salt-prereg-{'02':0>8}"
+    )
+    fresh_reg.register_sealed(c1)
+    with pytest.raises(SyntheticHistoryError, match="already registered or revealed"):
+        fresh_reg.register_sealed(c2)
 
 
 @pytest.mark.parametrize(
@@ -155,12 +167,11 @@ def test_m92_generator_avoids_importing_production_engines_and_rejects_tampered_
         / "research"
         / "synthetic_histories.py"
     )
-    code_lines = [
-        line
-        for line in src.read_text(encoding="utf-8").splitlines()
-        if line.strip().startswith(("import ", "from "))
-    ]
-    assert verify_no_production_engine_imports("\n".join(code_lines)) == ()
+    # AST checker inspects full source (no false match on string literals) and catches real imports.
+    assert verify_no_production_engine_imports(src.read_text(encoding="utf-8")) == ()
+    assert verify_no_production_engine_imports("from sanjaya.engines import accounting\n") == (
+        "sanjaya.engines.accounting",
+    )
 
     tamper_salt = f"fixture-salt-{'99':0>8}"
     visible, sealed = generate_blinded_issuer_history(
@@ -179,3 +190,27 @@ def test_m92_generator_avoids_importing_production_engines_and_rejects_tampered_
             revealed_at=bad_out.frozen_at + timedelta(seconds=10),
         )
     assert bad_out.frozen_at.tzinfo == UTC
+
+    # Tampering with rounding_tolerance on visible bundle is caught before reveal.
+    tol_tampered = visible.model_copy(update={"rounding_tolerance": Decimal("1000000")})
+    clean_out = _solve_visible(visible)
+    with pytest.raises(SyntheticHistoryError, match="rounding_tolerance"):
+        registry.reveal_and_verify(
+            tol_tampered,
+            clean_out,
+            revealed_at=clean_out.frozen_at + timedelta(seconds=10),
+        )
+
+    # Corrupted pre_split_total_equity_value fails verification (cannot pass silently).
+    corrupt_pre_eq = clean_out.model_copy(
+        update={"pre_split_total_equity_value": Decimal("-999999")}
+    )
+    report_corrupt = registry.reveal_and_verify(
+        visible,
+        corrupt_pre_eq,
+        revealed_at=corrupt_pre_eq.frozen_at + timedelta(seconds=10),
+    )
+    assert report_corrupt.passed_all is False
+    failed_names = {c.check_name for c in report_corrupt.checks if not c.passed}
+    assert "pre_split_total_equity" in failed_names
+    assert "internal_split_total_equity_invariance" in failed_names

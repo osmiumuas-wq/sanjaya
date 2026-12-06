@@ -62,7 +62,18 @@ def test_sector_outage_frequency_change_and_issuer_omission_are_separated() -> N
         PeriodSpec(period_key="Q1FY26", period_end=date(2025, 6, 30), cadence="quarterly"),
         PeriodSpec(period_key="Q2FY26", period_end=date(2025, 9, 30), cadence="quarterly"),
     )
-    calendar = build_expected_calendar([rule], issuers, periods, source_id="exchange-feed")
+    # Default calendar omits superseded quarterly slots for semi-annual SME-1.
+    default_cal = build_expected_calendar([rule], issuers, periods, source_id="exchange-feed")
+    assert all(slot.entity_id != "SME-1" for slot in default_cal)
+
+    # Explicit cadence-transition audit retains legacy slots and marks SME-1 ceased_reporting.
+    calendar = build_expected_calendar(
+        [rule],
+        issuers,
+        periods,
+        source_id="exchange-feed",
+        include_superseded_cadences=True,
+    )
 
     # Whole IT sector affected by vendor outage on evaluation date 2025-09-15;
     # Q2FY26 ends 2025-09-30 -> due 2025-11-14 -> not_yet_due (explicitly right-censored).
@@ -180,3 +191,55 @@ def test_coverage_by_entity_period_field_licence_and_extraction_failure() -> Non
             as_of=date(2025, 9, 1),
             censoring_assumption="   ",
         )
+
+    # Report coverage maps are immutable, and datetime-as-date on as_of is refused.
+    with pytest.raises(TypeError):
+        report.entity_coverage["A"] = Decimal("0")  # type: ignore[index]
+    with pytest.raises(DisclosureCoverageError, match="calendar date"):
+        evaluate_disclosure_coverage(
+            calendar,
+            observed,
+            issuers=issuers,
+            as_of=datetime(2025, 9, 1, 0, 0, tzinfo=UTC),
+        )
+
+    # Future cessation must NOT leak backward into an earlier point-in-time as_of view.
+    future_delist = (
+        IssuerReportingPattern(
+            entity_id="DEL-1",
+            sector="Auto",
+            active_frequency="quarterly",
+            ceased_reporting_on=date(2025, 9, 1),
+            ceased_reporting_reason="Voluntary delisting effective 2025-09-01",
+        ),
+    )
+    fut_periods = (
+        PeriodSpec(period_key="Q2FY26", period_end=date(2025, 9, 30), cadence="quarterly"),
+    )
+    fut_cal = build_expected_calendar([rule], future_delist, fut_periods, source_id="feed-1")
+    pit_rep = evaluate_disclosure_coverage(
+        fut_cal,
+        observed=(),
+        issuers=future_delist,
+        as_of=date(2025, 8, 1),
+    )
+    assert all(c.status == "not_yet_due" and c.is_right_censored for c in pit_rep.classifications)
+
+    # A brand-new outage started AFTER a slot's due_on cannot retroactively excuse an old omission.
+    late_outage = (
+        SourceStatusEvent(
+            source_id="feed-1",
+            sector_scope="Auto",
+            kind="outage",
+            started_at=datetime(2025, 9, 10, 0, 0, tzinfo=UTC),
+            evidence_ref="late-outage-999",
+        ),
+    )
+    old_omission_rep = evaluate_disclosure_coverage(
+        calendar[:1],
+        observed=(),
+        issuers=issuers,
+        source_incidents=late_outage,
+        as_of=date(2025, 9, 15),
+    )
+    assert all(c.status == "unresolved" for c in old_omission_rep.classifications)

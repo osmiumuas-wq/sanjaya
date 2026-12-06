@@ -17,10 +17,12 @@ Implements capability 60 (ADR-070):
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
+from types import MappingProxyType
 from typing import Annotated, Literal, Self
 
 from pydantic import (
@@ -60,12 +62,15 @@ ChangeKind = Literal[
 ]
 Severity = Literal["critical", "high", "medium", "info"]
 
-SCALE_MULTIPLIERS: dict[UnitScale, Decimal] = {
-    "units": Decimal("1"),
-    "thousands": Decimal("1000"),
-    "lakhs": Decimal("100000"),
-    "crores": Decimal("10000000"),
-}
+_VALID_COMPARISON_KINDS: frozenset[str] = frozenset({"revision", "period_over_period"})
+SCALE_MULTIPLIERS: Mapping[UnitScale, Decimal] = MappingProxyType(
+    {
+        "units": Decimal("1"),
+        "thousands": Decimal("1000"),
+        "lakhs": Decimal("100000"),
+        "crores": Decimal("10000000"),
+    }
+)
 ZERO = Decimal("0")
 _CTX = Context(prec=28, rounding=ROUND_HALF_EVEN)
 
@@ -81,6 +86,18 @@ class _Record(BaseModel):
         hide_input_in_errors=True,
         revalidate_instances="always",
     )
+
+
+def _check_non_bool_int(value: int, name: str, *, minimum: int = 0) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise DisclosureComparisonError(f"{name} must be an integer >= {minimum}")
+
+
+def _check_finite(value: Decimal, name: str, *, non_negative: bool = False) -> None:
+    if not isinstance(value, Decimal) or not value.is_finite():
+        raise DisclosureComparisonError(f"{name} must be a finite Decimal")
+    if non_negative and value < ZERO:
+        raise DisclosureComparisonError(f"{name} cannot be negative")
 
 
 class FactAnchor(_Record):
@@ -180,6 +197,22 @@ class DisclosureDifference:
     rationale: str
     blocks_growth_calculation: bool = False
 
+    def __post_init__(self) -> None:
+        if not self.item_key.strip() or not self.rationale.strip():
+            raise DisclosureComparisonError("item_key and rationale cannot be empty")
+        if (self.old_fact_id is None) != (self.old_page is None):
+            raise DisclosureComparisonError("old_fact_id and old_page must be paired")
+        if (self.new_fact_id is None) != (self.new_page is None):
+            raise DisclosureComparisonError("new_fact_id and new_page must be paired")
+        if self.old_fact_id is None and self.new_fact_id is None:
+            raise DisclosureComparisonError("difference must link at least one old or new anchor")
+        if self.old_page is not None:
+            _check_non_bool_int(self.old_page, "old_page", minimum=1)
+        if self.new_page is not None:
+            _check_non_bool_int(self.new_page, "new_page", minimum=1)
+        if not isinstance(self.blocks_growth_calculation, bool):
+            raise DisclosureComparisonError("blocks_growth_calculation must be bool")
+
 
 @dataclass(frozen=True)
 class RelocatedUnchangedFact:
@@ -191,6 +224,19 @@ class RelocatedUnchangedFact:
     new_fact_id: str
     new_page: int
     normalised_value: Decimal
+
+    def __post_init__(self) -> None:
+        if (
+            not self.item_key.strip()
+            or not self.old_fact_id.strip()
+            or not self.new_fact_id.strip()
+        ):
+            raise DisclosureComparisonError("relocated fact identifiers cannot be empty")
+        _check_non_bool_int(self.old_page, "old_page", minimum=1)
+        _check_non_bool_int(self.new_page, "new_page", minimum=1)
+        if self.old_page == self.new_page:
+            raise DisclosureComparisonError("relocated fact must move to a different page")
+        _check_finite(self.normalised_value, "normalised_value")
 
 
 @dataclass(frozen=True)
@@ -205,7 +251,26 @@ class DisclosureDiffReport:
     growth_block_reasons: tuple[str, ...]
     differences: tuple[DisclosureDifference, ...]
     relocated_unchanged_facts: tuple[RelocatedUnchangedFact, ...]
-    metric_growth_rates: dict[str, Decimal | None]
+    metric_growth_rates: Mapping[str, Decimal | None]
+
+    def __post_init__(self) -> None:
+        if self.comparison_kind not in _VALID_COMPARISON_KINDS:
+            raise DisclosureComparisonError(f"invalid comparison_kind: {self.comparison_kind!r}")
+        frozen_rates: dict[str, Decimal | None] = dict(self.metric_growth_rates)
+        for key, val in frozen_rates.items():
+            if val is not None:
+                _check_finite(val, f"metric_growth_rates[{key!r}]")
+        object.__setattr__(self, "metric_growth_rates", MappingProxyType(frozen_rates))
+
+        has_blocking_diff = any(d.blocks_growth_calculation for d in self.differences)
+        if self.growth_calculation_permitted and (self.growth_block_reasons or has_blocking_diff):
+            raise DisclosureComparisonError(
+                "growth_calculation_permitted cannot be True when blocking reasons or diffs exist"
+            )
+        if not self.growth_calculation_permitted and frozen_rates:
+            raise DisclosureComparisonError(
+                "metric_growth_rates must be empty when growth_calculation_permitted is False"
+            )
 
 
 class AnnotatedMaterialChange(_Record):
@@ -224,6 +289,20 @@ class DocumentDiffEvaluationInput(_Record):
     gold_changes: tuple[AnnotatedMaterialChange, ...]
     reviewer_seconds: NonNegativeDecimal
 
+    @model_validator(mode="after")
+    def _validate_doc_alignment(self) -> Self:
+        gold_pairs: set[tuple[str, str]] = set()
+        for g in self.gold_changes:
+            if g.document_id != self.document_id:
+                raise ValueError(
+                    f"gold change document_id {g.document_id!r} != {self.document_id!r}"
+                )
+            pair = (g.change_kind, g.item_key)
+            if pair in gold_pairs:
+                raise ValueError(f"duplicate gold annotation {pair!r} in {self.document_id!r}")
+            gold_pairs.add(pair)
+        return self
+
 
 @dataclass(frozen=True)
 class DisclosureEvalSummary:
@@ -237,6 +316,21 @@ class DisclosureEvalSummary:
     total_reviewer_seconds: Decimal
     mean_reviewer_seconds_per_document: Decimal
 
+    def __post_init__(self) -> None:
+        _check_non_bool_int(self.document_count, "document_count", minimum=1)
+        _check_non_bool_int(self.matched_material_changes, "matched_material_changes", minimum=0)
+        _check_non_bool_int(self.missed_material_changes, "missed_material_changes", minimum=0)
+        _check_non_bool_int(self.false_alert_count, "false_alert_count", minimum=0)
+        _check_finite(
+            self.false_alerts_per_document, "false_alerts_per_document", non_negative=True
+        )
+        _check_finite(self.total_reviewer_seconds, "total_reviewer_seconds", non_negative=True)
+        _check_finite(
+            self.mean_reviewer_seconds_per_document,
+            "mean_reviewer_seconds_per_document",
+            non_negative=True,
+        )
+
 
 def compare_filing_versions(
     old_filing: FilingDisclosureSnapshot,
@@ -246,10 +340,11 @@ def compare_filing_versions(
     value_tolerance: Decimal = ZERO,
 ) -> DisclosureDiffReport:
     """Compare two filing versions after aligning scope, period kind, currency, and units."""
+    if comparison_kind not in _VALID_COMPARISON_KINDS:
+        raise DisclosureComparisonError(f"invalid comparison_kind: {comparison_kind!r}")
     old_filing = FilingDisclosureSnapshot.model_validate(old_filing)
     new_filing = FilingDisclosureSnapshot.model_validate(new_filing)
-    if not value_tolerance.is_finite() or value_tolerance < ZERO:
-        raise DisclosureComparisonError("value_tolerance must be finite and non-negative")
+    _check_finite(value_tolerance, "value_tolerance", non_negative=True)
     if old_filing.entity_id != new_filing.entity_id:
         raise DisclosureComparisonError(
             f"cannot compare different entities: {old_filing.entity_id!r} vs "
@@ -281,7 +376,7 @@ def compare_filing_versions(
             )
         )
 
-    # 2. Period kind and currency alignment.
+    # 2. Period kind, period order, and currency alignment.
     if old_filing.period_kind != new_filing.period_kind:
         growth_block_reasons.append("period_kind_mismatch")
         diffs.append(
@@ -317,6 +412,24 @@ def compare_filing_versions(
                     f"revision dates do not align: "
                     f"{old_filing.period_start}..{old_filing.period_end} vs "
                     f"{new_filing.period_start}..{new_filing.period_end}"
+                ),
+                blocks_growth_calculation=True,
+            )
+        )
+    if comparison_kind == "period_over_period" and new_filing.period_end <= old_filing.period_end:
+        growth_block_reasons.append("period_order_not_increasing")
+        diffs.append(
+            DisclosureDifference(
+                change_kind="period_kind_mismatch",
+                item_key="period_order",
+                severity="critical",
+                old_fact_id=old_filing.scope_fact_id,
+                old_page=old_filing.scope_page_number,
+                new_fact_id=new_filing.scope_fact_id,
+                new_page=new_filing.scope_page_number,
+                rationale=(
+                    f"period_over_period requires new period_end ({new_filing.period_end}) > "
+                    f"old period_end ({old_filing.period_end})"
                 ),
                 blocks_growth_calculation=True,
             )
@@ -443,32 +556,34 @@ def compare_filing_versions(
         diffs=diffs,
     )
 
-    # 7. Contingent liabilities.
+    # 7 & 8. Contingent liabilities and core metrics (recording any per-metric currency block).
+    filing_aligned = not growth_block_reasons
     _diff_metrics(
         old_filing.contingent_liabilities,
         new_filing.contingent_liabilities,
         value_change_kind="contingent_liability_changed",
         omitted_kind="contingent_liability_changed",
         value_tolerance=value_tolerance,
-        comparable_values=not growth_block_reasons,
+        comparable_values=filing_aligned,
         diffs=diffs,
         relocated=relocated,
+        growth_block_reasons=growth_block_reasons,
     )
-
-    # 8. Core metrics (with unit detection, omission detection, page-move preservation,
-    #    and scope-guarded growth computation).
-    growth_permitted = not growth_block_reasons
     _diff_metrics(
         old_filing.metrics,
         new_filing.metrics,
         value_change_kind="metric_value_changed",
         omitted_kind="metric_omitted",
         value_tolerance=value_tolerance,
-        comparable_values=growth_permitted,
+        comparable_values=filing_aligned,
         diffs=diffs,
         relocated=relocated,
+        growth_block_reasons=growth_block_reasons,
     )
 
+    growth_permitted = not growth_block_reasons and not any(
+        d.blocks_growth_calculation for d in diffs
+    )
     growth_rates: dict[str, Decimal | None] = {}
     if growth_permitted:
         old_m = {m.metric_key: m for m in old_filing.metrics}
@@ -476,15 +591,9 @@ def compare_filing_versions(
         with localcontext(_CTX):
             for key in sorted(set(old_m) & set(new_m)):
                 om, nm = old_m[key], new_m[key]
-                if om.currency != nm.currency:
-                    growth_rates[key] = None
-                    continue
                 ov = om.normalised_value
                 nv = nm.normalised_value
-                if ov == ZERO:
-                    growth_rates[key] = None
-                else:
-                    growth_rates[key] = (nv - ov) / abs(ov)
+                growth_rates[key] = None if ov == ZERO else (nv - ov) / abs(ov)
 
     return DisclosureDiffReport(
         entity_id=old_filing.entity_id,
@@ -563,6 +672,7 @@ def _diff_metrics(
     comparable_values: bool,
     diffs: list[DisclosureDifference],
     relocated: list[RelocatedUnchangedFact],
+    growth_block_reasons: list[str],
 ) -> None:
     old_map = {m.metric_key: m for m in old_metrics}
     new_map = {m.metric_key: m for m in new_metrics}
@@ -601,6 +711,7 @@ def _diff_metrics(
                 )
         elif o is not None and n is not None:
             if o.currency != n.currency:
+                growth_block_reasons.append(f"metric_currency_mismatch:{key}")
                 diffs.append(
                     DisclosureDifference(
                         change_kind="currency_mismatch",
@@ -635,7 +746,9 @@ def _diff_metrics(
                 continue
             ov = o.normalised_value
             nv = n.normalised_value
-            if abs(nv - ov) > value_tolerance:
+            with localcontext(_CTX):
+                exceeds_tol = abs(nv - ov) > value_tolerance
+            if exceeds_tol:
                 diffs.append(
                     DisclosureDifference(
                         change_kind=value_change_kind,
@@ -678,16 +791,20 @@ def evaluate_disclosure_diff_annotations(
     false_alerts = 0
     total_time = ZERO
 
-    for doc in validated:
-        pred_set = set(doc.predicted_keys)
-        gold_set = {(g.change_kind, g.item_key) for g in doc.gold_changes}
-        matched += len(pred_set & gold_set)
-        missed += len(gold_set - pred_set)
-        false_alerts += len(pred_set - gold_set)
-        total_time += doc.reviewer_seconds
-
-    n_docs = Decimal(len(validated))
     with localcontext(_CTX):
+        for doc in validated:
+            pred_counts: Counter[tuple[ChangeKind, str]] = Counter(doc.predicted_keys)
+            gold_set: set[tuple[ChangeKind, str]] = {
+                (g.change_kind, g.item_key) for g in doc.gold_changes
+            }
+            doc_matched = sum(1 for key in gold_set if pred_counts[key] > 0)
+            matched += doc_matched
+            missed += len(gold_set) - doc_matched
+            # Count every unaligned alert AND every duplicate emission beyond 1 as a false alert.
+            false_alerts += sum(pred_counts.values()) - doc_matched
+            total_time += doc.reviewer_seconds
+
+        n_docs = Decimal(len(validated))
         return DisclosureEvalSummary(
             document_count=len(validated),
             matched_material_changes=matched,
