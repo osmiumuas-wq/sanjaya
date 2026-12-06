@@ -1,13 +1,25 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 6 December 2026, by antigravity (all 12 Chapter 32 Autonomy contracts A74–A85 offline cores complete — 100% of offline contract queues implemented; 651 tests passing)
+Last updated: 6 December 2026, by antigravity (implemented Phase 3–4 deterministic runtime cores across `risk`, `decision`, `standing`, `portfolio`, `tax`, `value`, and `doctor` verification; 663 tests passing)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- Phase 4 `sanjaya-doctor` Risk Kernel & Standing Book verification (`ac1c9e4`): wired `verify_tla_invariants` and `verify_standing_book_snapshot` into `src/sanjaya/doctor.py` (`_RiskStateBundle`, `_risk_limits`, `_standing_orders`, `risk_state_path`/`standing_book_path`, `--risk-state`/`--standing-book` CLI flags) with fail-closed `as_of` cutoff matching and mode consistency checks, retaining `"unavailable"` when snapshots are omitted (`tests/unit/test_doctor.py`, `20` tests).
+
+- Phase 3 deterministic Buffett Owner-Value Card (`0011962`): added `src/sanjaya/value/value_card.py` (`ValueCardInput`, `ValueCard`, `build_value_card`) and `tests/unit/test_value_card.py` (`2` tests), composing `OwnerEarningsEstimate` bounds and the ADR-046 `ScenarioSeparationReport` conservative cap (`min(reported, adjusted)`) so upward intangible capitalisation never raises intrinsic bounds or `buy_below_price_inr`, flagging missing maintenance evidence as `insufficient_evidence`, marking financials `inapplicable`, and enforcing `is_investment_advice=False`.
+
+- Phase 3 Indian cash-equity FIFO tax engine (`9ba0460`): added `src/sanjaya/tax/india_equity_tax.py` (`TaxLot`, `FIFOEquityLedger`, `estimate_pre_sale_tax`, `commit_sale`, `evaluate_ltcg_exemption_harvest`, `apply_demerger_cost_split`) and `tests/unit/test_india_equity_tax.py` (`2` tests), enforcing strict `> 12` calendar-month anniversary LTCG (12.5% above Rs 1,25,000 FY exemption) vs STCG (20%), exact `Decimal` pro-rata demerger cost-basis allocation, and `tax_blocks_broken_thesis_exit=False`.
+
+- Phase 3–4 double-entry `A1` paper portfolio journal (`d655564`): added `src/sanjaya/portfolio/paper_journal.py` (`PaperPortfolioJournal`, `PaperJournalEntry`, `JournalLine`, `verify_journal_entries`) and `tests/unit/test_paper_journal.py` (`2` tests), enforcing exact balanced debit/credit entries, SHA-256 tamper-evident hash chaining, no short positions, and non-negative cash (`NoLeverage`).
+
+- Phase 3–4 `A0`/`A1` paper order state machine & standing-order book (`2034383`): added `src/sanjaya/decision/order_state_machine.py`, `src/sanjaya/standing/standing_book.py` (`StandingBookSnapshot`, `StandingOrderBook`, `verify_standing_book_snapshot`), and `tests/unit/test_order_state_machine.py` (`2` tests including a seeded 500-step trace conformance fuzzer over all `formal/OrderStateMachine.tla` actions and six safety invariants).
+
+- Phase 3–4 ADR-034 Two-Key Risk Kernel (`643e057`): added `src/sanjaya/risk/models.py`, `src/sanjaya/risk/kernel_primary.py`, `src/sanjaya/risk/kernel_independent.py` (independent implementation with zero imports from `kernel_primary`), `src/sanjaya/risk/two_key.py`, and `tests/unit/test_two_key_risk_kernel.py` (`3` tests), enforcing fail-closed agreement across both keys, veto-window timing, caps, no leverage/shorts, kill switch, and SEBI retail price-band/volume/ASM-GSM gates.
 
 - A84 offline autonomous operations scorecard & 30-day campaign gates (Chapter 32.3/32.6, `75542b6`): added `src/sanjaya/autopilot/operations_scorecard.py` (`CampaignPreregisteredSLOs`, `DailyCampaignDayLog`, `ScriptedBaselineSummary`, `OperationsScorecardReport`, `evaluate_operations_scorecard`) and `tests/unit/test_operations_scorecard_a84.py` (`2` tests). Completes all 12 Chapter 32 Autonomous Operation capabilities (`A74`–`A85`).
 
@@ -270,7 +282,7 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
-No code task is half-written. **Every offline contract queue in `TASKS.md` now has a committed, tested offline implementation (`651` tests passing on Windows / Python 3.12.14):**
+No code task is half-written. **Every offline contract queue in `TASKS.md` and the Phase 3–4 deterministic runtime substrate (`risk`, `decision`, `standing`, `portfolio`, `tax`, `value`, and `doctor` verification) now have committed, tested implementations (`663` tests passing on Windows / Python 3.12.14):**
 - Chapter 35 Evaluation contracts (`Q01`–`Q06`): `6/6` complete.
 - Chapter 33 Issuer economics & validation (`M86`–`M93`): `8/8` complete.
 - Chapter 31 Frontier delivery (`F58`–`F73`): `16/16` complete.
@@ -282,9 +294,9 @@ Real market/filing datasets, external Postgres/object-store custody wiring, E2/E
 
 ## Next step
 
-All **offline contract cores** in `TASKS.md` (`Q01`–`Q06`, `M86`–`M93`, `F58`–`F73`, `L01`–`L18`, `A74`–`A85`, `T1.1`–`T1.5`) are complete (`0` remaining). Next work moves to live-data integration and runtime acceptance once owner prerequisites unblock:
+All **offline contract cores** (`Q01`–`Q06`, `M86`–`M93`, `F58`–`F73`, `L01`–`L18`, `A74`–`A85`, `T1.1`–`T1.5`) and the **Phase 3–4 deterministic runtime cores** (`risk`, `decision`, `standing`, `portfolio`, `tax`, `value`, `doctor` verification) are complete and committed. Next work moves to live-data integration and runtime acceptance once owner prerequisites unblock:
 1. Configure `UPSTOX_ANALYTICS_TOKEN` in local `.env` (or clear O1 with NSE Data & Analytics / LSEG / TrueData API), run the sample fetch in `docs/vendor-eod-adapters.md`, reopen the receipt, and verify adjustment conventions before T0.10/T0.13/T0.14 live gates.
-2. Wire existing offline cores into the Dagster / PostgreSQL / `sanjaya-doctor` runtime (`T1.1`–`T1.5`, E2/E12, A84 30-day live A0/A1 campaign) and push to the configured remote repository (`O5`).
+2. Wire the Phase 3–4 deterministic cores into Dagster / PostgreSQL persistence (`T1.1`–`T1.5`, E2/E12, A84 30-day live A0/A1 campaign), re-run `scripts/check_formal.py` when TLC/Docker is up, and push to the configured remote repository (`O5`).
 
 ## Waiting on the owner
 
