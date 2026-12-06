@@ -96,6 +96,7 @@ Start after the prerequisites in Chapter 31.7. The global limit is three frontie
 - [ ] F68 Evidence correction propagation (Chapter 31, capability 68).
   - Offline dependency DAG, stale-generation guard and atomic generation store added 5 December 2026: `src/sanjaya/ledger/propagation.py` (`ArtifactNode`, `EvidenceCorrection`, `GenerationSnapshot`, `PropagationReport`, `InFlightDossierHandle`, `EvidencePropagationGraph`) with `3` tests (`tests/unit/test_propagation_f68.py`) covering mid-dossier correction blocking stale commits, transitive stale marking, simultaneous corrections with topological recomputation and cost reporting, historical generation replay preservation when restoring a superseded source, missing dependency refusal, and cyclic lineage rejection. PostgreSQL persistence and orchestration runtime wiring remain open.
 - [ ] F58 Entity identity with uncertainty (Chapter 31, capability 58).
+  - 6 December 2026: added the [synthetic offline contract](docs/superpowers/plans/2026-12-06-f58-entity-links.md) for dated candidates, reviewed links, labelled error counts and F68 correction replay. E1 and People Graph integration, typed resolver merge/split events, the registered real-data comparison and admission remain open.
 - [ ] F59 Evidence independence analysis (Chapter 31, capability 59).
 - [ ] F60 Semantic disclosure changes (Chapter 31, capability 60).
 - [ ] F61 Disclosure coverage and missingness (Chapter 31, capability 61).

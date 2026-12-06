@@ -14,8 +14,41 @@ from sanjaya.ledger.propagation import (
     EvidenceCorrection,
     EvidencePropagationGraph,
     MissingDependencyError,
+    PropagationError,
     StaleGenerationError,
 )
+
+
+def test_generation_clock_cannot_regress_or_commit_future_corrections() -> None:
+    start = datetime(2026, 5, 1, 10, 0, tzinfo=IST)
+    graph = EvidencePropagationGraph(created_at=start)
+    later = start + timedelta(hours=1)
+    graph.register_artifact(artifact_id="source", kind="raw_fact", value="1", committed_at=later)
+    with pytest.raises(PropagationError, match="predates"):
+        graph.register_artifact(
+            artifact_id="late-write", kind="claim", value="x", committed_at=start
+        )
+    change = EvidenceCorrection(
+        correction_id="correct-source",
+        target_artifact_id="source",
+        new_value="2",
+        reason="synthetic correction",
+        corrected_at=later,
+    )
+    with pytest.raises(PropagationError, match="predates"):
+        graph.apply_corrections((change,), committed_at=start)
+    future = EvidenceCorrection(
+        correction_id="future-source",
+        target_artifact_id="source",
+        new_value="3",
+        reason="synthetic correction",
+        corrected_at=later + timedelta(minutes=1),
+    )
+    with pytest.raises(PropagationError, match="future correction"):
+        graph.apply_corrections((future,), committed_at=later)
+    assert graph.replay_generation(1).committed_at == later
+    assert tuple(graph.replay_generation(1).nodes) == ("source",)
+    assert graph.correction_history == ()
 
 
 def _recompute_join(node: ArtifactNode, parents: Mapping[str, ArtifactNode]) -> str:

@@ -21,13 +21,15 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
+from types import MappingProxyType
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 ArtifactKind = Literal[
     "raw_fact",
     "claim",
+    "identity_links",
     "feature",
     "model",
     "dossier",
@@ -85,6 +87,7 @@ class ArtifactNode(BaseModel):
     artifact_id: str = Field(min_length=1)
     kind: ArtifactKind
     generation: StrictInt = Field(ge=1)
+    committed_at: AwareDatetime
     value: str = Field(min_length=1)
     value_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     derived_from: tuple[str, ...] = ()
@@ -124,6 +127,9 @@ class GenerationSnapshot:
     committed_at: datetime
     nodes: Mapping[str, ArtifactNode]
     correction_ids: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "nodes", MappingProxyType(dict(self.nodes)))
 
 
 @dataclass(frozen=True)
@@ -212,6 +218,11 @@ class EvidencePropagationGraph:
                     visited.add(child)
                     queue.append(child)
 
+    def _check_commit_time(self, committed_at: datetime) -> None:
+        _require_aware("committed_at", committed_at)
+        if committed_at < self._generations[self._generation].committed_at:
+            raise PropagationError("commit predates the current generation")
+
     def register_artifact(
         self,
         *,
@@ -222,7 +233,7 @@ class EvidencePropagationGraph:
         committed_at: datetime,
     ) -> ArtifactNode:
         """Register an artifact in the current generation after dependency and cycle checks."""
-        _require_aware("committed_at", committed_at)
+        self._check_commit_time(committed_at)
         cleaned_id = _clean_text("artifact_id", artifact_id)
         cleaned_val = _clean_text("value", value)
         if cleaned_id in self._nodes:
@@ -248,6 +259,7 @@ class EvidencePropagationGraph:
             artifact_id=cleaned_id,
             kind=kind,
             generation=self._generation,
+            committed_at=committed_at.astimezone(UTC),
             value=cleaned_val,
             value_sha256=_value_digest(cleaned_val),
             derived_from=unique_parents,
@@ -421,12 +433,14 @@ class EvidencePropagationGraph:
         descendants are recomputed in topological order and committed cleanly as ``current``
         while preserving every prior generation for replay.
         """
-        _require_aware("committed_at", committed_at)
+        self._check_commit_time(committed_at)
         if not corrections:
             raise PropagationError("corrections cannot be empty")
 
         seen_targets: set[str] = set()
         for corr in corrections:
+            if corr.corrected_at > committed_at:
+                raise PropagationError("cannot commit a future correction")
             if corr.target_artifact_id not in self._nodes:
                 raise MissingDependencyError(
                     f"correction {corr.correction_id!r} targets unknown artifact "
@@ -464,6 +478,7 @@ class EvidencePropagationGraph:
                 artifact_id=old_node.artifact_id,
                 kind=old_node.kind,
                 generation=next_gen,
+                committed_at=committed_at.astimezone(UTC),
                 value=corr.new_value,
                 value_sha256=_value_digest(corr.new_value),
                 derived_from=old_node.derived_from,
@@ -489,6 +504,7 @@ class EvidencePropagationGraph:
                     artifact_id=old_desc.artifact_id,
                     kind=old_desc.kind,
                     generation=next_gen,
+                    committed_at=committed_at.astimezone(UTC),
                     value=new_val,
                     value_sha256=_value_digest(new_val),
                     derived_from=old_desc.derived_from,

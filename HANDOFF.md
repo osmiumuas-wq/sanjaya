@@ -1,13 +1,17 @@
 # HANDOFF: where the work stands
 
 Working now: nobody
-Last updated: 6 December 2026, by chatgpt (T0.10 broker end-of-day alternatives)
+Last updated: 6 December 2026, by chatgpt (F58 offline entity links)
 
 ## Current task
 
 P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation completed. T0.3 hosted execution awaits a GitHub remote (O5). T0.9 has all nine 6.7 breaks and all seven market charges verified; brokerage and the depository charge are contractual. T0.11 is complete: public and observed history, immutable snapshot manifests and the 30.3 fixtures. T0.12 is complete: a bar-quality scanner, `sanjaya-doctor` v0 and a static HTML dashboard; missing ledger and risk systems are `unavailable`, not passed. T0.14's source-independent reconciliation core is now complete: an explicit primary denominator, missing/mismatched coverage, extra-secondary warnings, a fail-closed CLI and doctor consumption, with 21 core tests and 6 doctor integration tests. The real 99.5% measurement, independent second source and restore drill still wait on O1, so T0.14 is not complete and T0.13's golden day cannot be recorded. T1.1–T1.5 and L01 have offline contracts; M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` with 31 tests. Their full tasks, real filings and E2/E12 integration remain open. No candidate dependency is admitted to runtime and `uv.lock` is unchanged.
 
 ## Done
+
+- F58 offline: `secmaster/entity_links.py` preserves dated candidate links, source references, optional calibrated scores and explicit reviews. Conflicting registry identifiers block confirmation. Reviewed canonical targets are terminal during overlapping intervals. The synthetic scorer counts false merges and missed matches separately. Dates, evidence format and relationship types are validated.
+- F58 integrates with F68 on its single writer. Correcting a link set checks the expected artifact digest and generation, preserves the previous versions and stales its descendants. Reads take a captured snapshot and check the evidence and review clocks against each artifact's own commit. F68 snapshots now have a read-only node map, and F68 rejects decreasing commit times and future corrections.
+- F58 review and verification: ran 13 focused F58/F68 tests, then all 471 Windows tests, Ruff lint/format, Pyright, dependency evidence and `git diff --check`. Review found the backdated-ledger, canonical cycle, invalid ownership and unchecked-score paths, all covered by regressions. Concurrent writers are outside the in-memory graph contract. See `docs/superpowers/plans/2026-12-06-f58-entity-links.md`.
 
 - T0.10 alternatives: `upstox_fetch.py` exposes a local command that reads a manually issued Analytics Token from explicit `.env`, requests one completed NSE/BSE window from the fixed HTTPS history endpoint, and archives the verified response as a receipt. Tests exercise successful archival and refusal of redirects, bad framing, oversized content, invalid credentials and current-day windows.
 - Angel One and FYERS offline request plans, decoders and receipt replay are available. Independent review caught two identity gaps. Angel One is gated at snapshot admission/replay until a dated token binding exists. FYERS checks the exact dated series. The security master and fresh PostgreSQL initialisation support BSE A/T groups. Legacy receipt serialisation matched the base revision byte for byte.
@@ -148,15 +152,19 @@ P1–P6 plan upgrades and T0.1–T0.9 plus T0.11–T0.12 implementation complete
 
 ## In progress
 
+No F58 code is half-written. The offline contract is ready. F58 still needs verified source mappings for E1 and the People Graph, explicit resolver merge/split events, a registered comparison against labelled Indian entities and admission.
+
 The alternative-source code is complete for this step. It awaits an entitled Upstox sample and a dated equity identity. Angel One and FYERS still need account access, permitted-use checks and live sample validation. Existing Postgres volumes need a versioned migration for the new provider and series constraints.
 
 No code task is actively in progress. T0.12 is complete. T0.14's source-independent reconciliation core (`src/sanjaya/reconciliation.py`), offline restore-drill verifier (`src/sanjaya/restore.py`), hash-chained `AuditLog` (`src/sanjaya/ledger/audit.py`), and `sanjaya-doctor` consumption (`--reconciliation`, `--restore`, `--audit-log`) are complete, while T0.14 itself remains open awaiting O1 real market datasets for the real 99.5% reconciliation and live Postgres WAL/base-backup drill. T0.10 offline protocol preparation, immutable receipt storage, historical security-master binding, offline Time Machine snapshot acceptance/replay, and Postgres 17 schema + DB persistence (`config/postgres-init.sql`, `src/sanjaya/ingest/exchange/pg_store.py`) are ready; the Upstox transport is ready for a first entitled sample and real archive ingestion awaits O1. On 5 December 2026, owner directed building out the offline software/build pipeline first while O1 procurement (**LSEG**, **TrueData**, **NSE Data & Analytics**) stays under Waiting on the owner. M86/L02/L05 now have an offline arithmetic core in `src/sanjaya/engines/accounting.py` (31 tests); their full tasks remain open for actual-versus-forecast provenance, bank/insurer equations, E2/E12 integration and real filings. T0.13's first golden day also needs T0.10, and its Streamlit pages would change `uv.lock` and need a full T0.5 admission.
 
 ## Next step
 
+If the Upstox token is still absent, start F59's offline origin graph from §31.2. Begin with synthetic fixtures for ten copied articles with one origin, two independent official records and an unknown lineage.
+
 When the owner configures `UPSTOX_ANALYTICS_TOKEN` in local `.env`, run the sample command in `docs/vendor-eod-adapters.md` for one verified NSE or BSE listing and a completed date range. Reopen the receipt and check its adjustment conventions before comparing it. If the token remains unavailable, continue the offline queue below.
 
-While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), all Phase 1 offline contracts (`T1.1`–`T1.5`), `L01`, the M86/L02/L05 arithmetic core, full 3-pass security/type/edge-case hardening, all six Chapter 35 evaluation contracts (`Q01`–`Q06`), and the `F68` evidence correction propagation foundation are built and verified. Next offline tasks in order: **`F58` (Entity identity with uncertainty, Chapter 31.2)** and **`F59` (Evidence independence analysis, Chapter 31.2)** (both unlocked by the `F68` foundation under Chapter 31.7), plus **`M87`–`M88` / `L03`–`L04`** (consolidation, per-share reconstruction, growth-reinvestment and valuation basis checks). T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
+While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakings, static IP/SSH key), all Phase 1 offline contracts (`T1.1`–`T1.5`), `L01`, the M86/L02/L05 arithmetic core, full 3-pass security/type/edge-case hardening, all six Chapter 35 evaluation contracts (`Q01`–`Q06`), and the `F68` evidence correction propagation foundation are built and verified. F58 has its offline core. After **`F59` (Evidence independence analysis, Chapter 31.2)**, the offline queue continues with **`M87`–`M88` / `L03`–`L04`** (consolidation, per-share reconstruction, growth-reinvestment and valuation basis checks). T0.10, T0.13 and the real T0.14 comparison/restore gate remain open awaiting O1.
 
 ## Waiting on the owner
 
@@ -194,6 +202,8 @@ While awaiting owner O1 inputs (budgets, contact/entity details, OTPs/undertakin
 - Deferred minor from review: the .env prerequisite paragraph in docs/development.md follows the initial command block; setup is documented, but ordering can be improved.
 
 ## How to run the tests
+
+Entity link and correction checks: `uv run --no-sync pytest tests/unit/test_entity_links_f58.py tests/unit/test_propagation_f68.py`.
 
 Broker history checks: `uv run --no-sync pytest tests/unit/test_upstox_fetch.py tests/unit/test_broker_eod_alternatives.py tests/unit/test_eod_receipts.py tests/unit/test_eod_acceptance.py`.
 
